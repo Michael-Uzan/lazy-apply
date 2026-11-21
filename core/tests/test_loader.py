@@ -73,7 +73,7 @@ class TestAgainstCommittedSample:
     def test_example_evidence_loads(self) -> None:
         """The sample data is the quickstart; it must stay parseable."""
         evidence = load_evidence_dir(EXAMPLE_DIR)
-        assert len(evidence) == 6
+        assert len(evidence) == 8
 
     def test_example_ids_are_readable(self) -> None:
         ids = {ev.evidence_id for ev in load_evidence_dir(EXAMPLE_DIR)}
@@ -82,4 +82,4 @@ class TestAgainstCommittedSample:
 
     def test_source_file_is_relative_to_the_directory(self) -> None:
         sources = {ev.source_file for ev in load_evidence_dir(EXAMPLE_DIR)}
-        assert sources == {"northwind.md", "orchid.md"}
+        assert sources == {"northwind.md", "orchid.md", "lazy-apply.md"}

@@ -26,7 +26,14 @@ class TestEvidenceList:
 
     def test_reports_the_total(self) -> None:
         result = runner.invoke(app, ["evidence", "list", "--data-dir", EXAMPLE])
-        assert "6 blocks" in result.output
+        assert "8 blocks" in result.output
+
+    def test_list_marks_project_evidence(self) -> None:
+        result = runner.invoke(app, ["evidence", "list", "--data-dir", EXAMPLE])
+
+        assert result.exit_code == 0
+        assert "ev_lazy-apply__" in result.stdout
+        assert "project" in result.stdout
 
 
 class TestEvidenceShow:

@@ -26,14 +26,14 @@ class TestIngest:
 
     def test_reports_counts(self, tmp_path) -> None:
         result = run("ingest", cache=str(tmp_path))
-        assert "6 blocks" in result.output
-        assert "6 embedded" in result.output
+        assert "8 blocks" in result.output
+        assert "8 embedded" in result.output
 
     def test_second_run_embeds_nothing(self, tmp_path) -> None:
         run("ingest", cache=str(tmp_path))
         result = run("ingest", cache=str(tmp_path))
         assert "0 embedded" in result.output
-        assert "6 cached" in result.output
+        assert "8 cached" in result.output
 
 
 class TestSearch:

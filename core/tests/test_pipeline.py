@@ -30,14 +30,14 @@ def settings():
 
 class TestFirstRun:
     def test_reports_every_block(self, settings, embedder, store) -> None:
-        assert ingest(settings, embedder=embedder, store=store).blocks == 6
+        assert ingest(settings, embedder=embedder, store=store).blocks == 8
 
     def test_embeds_everything(self, settings, embedder, store) -> None:
-        assert ingest(settings, embedder=embedder, store=store).embedded == 6
+        assert ingest(settings, embedder=embedder, store=store).embedded == 8
 
     def test_stores_everything(self, settings, embedder, store) -> None:
         ingest(settings, embedder=embedder, store=store)
-        assert store.count() == 6
+        assert store.count() == 8
 
     def test_creates_the_collection(self, settings, embedder, store) -> None:
         """Ingest must work against an empty store with no manual setup."""
@@ -53,11 +53,11 @@ class TestSecondRun:
     def test_does_not_duplicate(self, settings, embedder, store) -> None:
         ingest(settings, embedder=embedder, store=store)
         ingest(settings, embedder=embedder, store=store)
-        assert store.count() == 6
+        assert store.count() == 8
 
     def test_reports_cache_hits(self, settings, embedder, store) -> None:
         ingest(settings, embedder=embedder, store=store)
-        assert ingest(settings, embedder=embedder, store=store).cached == 6
+        assert ingest(settings, embedder=embedder, store=store).cached == 8
 
 
 class TestSearchable:

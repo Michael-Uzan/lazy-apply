@@ -32,7 +32,9 @@ def list_evidence(data_dir: DataDir = None) -> None:
     width = max(len(ev.evidence_id) for ev in evidence)
     for ev in evidence:
         tags = ", ".join(ev.tags) or "-"
-        typer.echo(f"{ev.evidence_id:<{width}}  {len(ev.body):>5} chars  {tags}")
+        typer.echo(
+            f"{ev.evidence_id:<{width}}  {ev.kind.value:<10}  {len(ev.body):>5} chars  {tags}"
+        )
 
     files = len({ev.source_file for ev in evidence})
     typer.echo(f"\n{len(evidence)} blocks from {files} file(s)")
