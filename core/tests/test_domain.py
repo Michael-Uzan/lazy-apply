@@ -145,3 +145,12 @@ class TestMakeEvidenceId:
         """Format and validation drifting apart is the failure this guards."""
         built = make_evidence_id("northwind", "trading-dashboard")
         assert TypeAdapter(EvidenceId).validate_python(built) == built
+
+
+def test_link_is_importable_without_profile() -> None:
+    """Evidence needs Link too, and profile.py already imports from evidence.py."""
+    from lazyapply_core.domain.links import Link
+
+    link = Link(label="Code", url="https://github.com/Michael-Uzan/lazy-apply")
+    assert link.label == "Code"
+    assert str(link.url).startswith("https://github.com/")

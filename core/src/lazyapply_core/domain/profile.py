@@ -8,16 +8,10 @@ part of the system that can invent.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, EmailStr, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr
 
 from lazyapply_core.domain.evidence import EndDate, YearMonth
-
-
-class Link(BaseModel):
-    model_config = ConfigDict(frozen=True)
-
-    label: str
-    url: HttpUrl
+from lazyapply_core.domain.links import Link
 
 
 class Education(BaseModel):

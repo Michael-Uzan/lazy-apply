@@ -18,8 +18,9 @@ from lazyapply_core.domain.fit import (
     RequirementMatch,
     Verdict,
 )
+from lazyapply_core.domain.links import Link
 from lazyapply_core.domain.pack import EvidencePack, RequirementEvidence
-from lazyapply_core.domain.profile import Education, Link, Position, Profile
+from lazyapply_core.domain.profile import Education, Position, Profile
 from lazyapply_core.domain.role import (
     Requirement,
     RequirementCategory,
