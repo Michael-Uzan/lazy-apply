@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ profile.name }}</title>
+<style>{{ stylesheet }}</style>
+</head>
+<body>
+
+<p class="name">{{ profile.name }}</p>
+<p class="contact">
+  {{ profile.phone }}
+  {%- for link in profile.links %} | <a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+  | {{ profile.email }}
+</p>
+
+<h2>Summary</h2>
+<p class="summary" data-budget="summary">{{ content.summary }}</p>
+
+{% if content.experience %}
+<h2>Experience</h2>
+{% for entry in content.experience %}
+<p class="entry-head">
+  {% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}
+  | {{ entry.period }} | {{ entry.detail }}
+</p>
+<ul>
+  {% for bullet in entry.bullets %}<li data-budget="bullet">{{ bullet.text }}</li>{% endfor %}
+</ul>
+{% endfor %}
+{% endif %}
+
+{% if profile.education %}
+<h2>Education</h2>
+{% for item in profile.education %}
+<p class="entry-head">
+  {% if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}
+  | {{ item.graduated }} | {{ item.degree }}
+</p>
+{% endfor %}
+{% endif %}
+
+{% if content.projects %}
+<h2>Projects</h2>
+{% for entry in content.projects %}
+<p class="entry-head">
+  {{ entry.label }} | {{ entry.period }}
+  {%- for link in entry.links %} | <a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+</p>
+<ul>
+  {% for bullet in entry.bullets %}<li data-budget="bullet">{{ bullet.text }}</li>{% endfor %}
+</ul>
+{% endfor %}
+{% endif %}
+
+{% if content.hobbies %}
+<h2>Hobbies</h2>
+<p class="hobbies" data-budget="hobbies">{{ content.hobbies }}</p>
+{% endif %}
+
+</body>
+</html>

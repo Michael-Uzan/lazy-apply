@@ -1,0 +1,37 @@
+@page {
+  size: {{ page }};
+  margin: {{ margin_in }}in;
+}
+
+body {
+  font-family: {{ font_stack }};
+  font-size: {{ body_pt }}pt;
+  line-height: {{ line_height }};
+  color: #000;
+  margin: 0;
+}
+
+.name {
+  font-size: {{ name_pt }}pt;
+  font-weight: bold;
+  margin: 0;
+}
+
+.contact {
+  font-size: {{ contact_pt }}pt;
+  font-weight: bold;
+  margin: 0 0 {{ line_pt }}pt 0;
+}
+
+h2 {
+  font-size: {{ section_pt }}pt;
+  font-weight: bold;
+  margin: {{ line_pt }}pt 0 0 0;
+}
+
+ul { margin: 0; padding-left: 1.2em; }
+li { margin: 0; }
+a { color: #000; text-decoration: none; }
+
+.entry-head { font-weight: bold; margin: 0; }
+.summary, .hobbies { margin: 0; }

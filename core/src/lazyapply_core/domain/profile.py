@@ -8,7 +8,7 @@ part of the system that can invent.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, HttpUrl
 
 from lazyapply_core.domain.evidence import EndDate, YearMonth
 from lazyapply_core.domain.links import Link
@@ -20,6 +20,7 @@ class Education(BaseModel):
     degree: str
     institution: str
     graduated: YearMonth
+    url: HttpUrl | None = None
 
 
 class Position(BaseModel):
@@ -29,6 +30,7 @@ class Position(BaseModel):
     title: str
     start: YearMonth
     end: EndDate
+    url: HttpUrl | None = None
 
 
 class Profile(BaseModel):
@@ -40,6 +42,7 @@ class Profile(BaseModel):
     headline: str
     location: str
     email: EmailStr
+    phone: str = ""
     links: tuple[Link, ...] = ()
     education: tuple[Education, ...] = ()
     positions: tuple[Position, ...] = ()
