@@ -4,6 +4,7 @@ This package imports nothing from its siblings and touches no network, no disk
 and no API. Everything here can be constructed in a test in one line.
 """
 
+from lazyapply_core.domain.cv import CvBullet, CvContent, CvEntry
 from lazyapply_core.domain.evidence import (
     EndDate,
     Evidence,
@@ -30,6 +31,9 @@ from lazyapply_core.domain.role import (
 )
 
 __all__ = [
+    "CvBullet",
+    "CvContent",
+    "CvEntry",
     "Education",
     "EndDate",
     "Evidence",
