@@ -123,3 +123,71 @@ class TestFailsLoudly:
         doc = "---\ncompany: X\nstart: 2022-13\n---\n\n## Block\nProse.\n"
         with pytest.raises(ParseError, match="2022-13"):
             parse(doc, "evidence/x.md")
+
+
+PROJECT_DOC = dedent("""\
+    ---
+    kind: project
+    name: Lazy Apply
+    start: 2026-11
+    end: present
+    links:
+      Code: https://github.com/Michael-Uzan/lazy-apply
+      App: https://lazy-apply.vercel.app
+    ---
+
+    ## Grounded RAG fit engine
+    tags: [rag, qdrant, voyage]
+
+    Built a citation-verified retrieval pipeline over hand-authored evidence.
+    """)
+
+
+class TestProjectEvidence:
+    def parse_project(self):
+        return parse_evidence(PROJECT_DOC, source_file="evidence/lazy-apply.md")
+
+    def test_kind_is_project(self) -> None:
+        from lazyapply_core.domain import EvidenceKind
+
+        assert self.parse_project()[0].kind is EvidenceKind.PROJECT
+
+    def test_name_replaces_company(self) -> None:
+        ev = self.parse_project()[0]
+        assert ev.name == "Lazy Apply"
+        assert ev.company is None
+        assert ev.context == "Lazy Apply"
+
+    def test_links_are_parsed_in_order(self) -> None:
+        links = self.parse_project()[0].links
+        assert [link.label for link in links] == ["Code", "App"]
+        assert str(links[0].url) == "https://github.com/Michael-Uzan/lazy-apply"
+
+    def test_project_name_leads_the_composed_text(self) -> None:
+        """The embedded text folds in the context, so a project matches on its name."""
+        assert self.parse_project()[0].composed_text.startswith(
+            "Lazy Apply — Grounded RAG fit engine"
+        )
+
+    def test_position_id_is_the_slugged_context(self) -> None:
+        assert self.parse_project()[0].position_id == "lazy-apply"
+
+    def test_employment_position_id_is_the_slugged_company(self) -> None:
+        assert parse()[0].position_id == "northwind-trading"
+
+
+class TestProjectErrors:
+    def test_project_without_a_name_is_rejected(self) -> None:
+        doc = PROJECT_DOC.replace("name: Lazy Apply\n", "")
+        with pytest.raises(ParseError, match=r"project .* needs a 'name'"):
+            parse_evidence(doc, source_file="evidence/lazy-apply.md")
+
+    def test_unknown_kind_is_rejected(self) -> None:
+        doc = PROJECT_DOC.replace("kind: project", "kind: hobby")
+        with pytest.raises(ParseError, match="unknown kind 'hobby'"):
+            parse_evidence(doc, source_file="evidence/lazy-apply.md")
+
+    def test_malformed_links_are_rejected(self) -> None:
+        doc = PROJECT_DOC.replace("https://lazy-apply.vercel.app", "not-a-url")
+        with pytest.raises(ParseError, match="invalid link 'App'"):
+            parse_evidence(doc, source_file="evidence/lazy-apply.md")

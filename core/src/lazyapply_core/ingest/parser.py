@@ -29,7 +29,7 @@ from typing import Any
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
-from lazyapply_core.domain import EndDate, Evidence, YearMonth, make_evidence_id
+from lazyapply_core.domain import EndDate, Evidence, EvidenceKind, Link, YearMonth, make_evidence_id
 from lazyapply_core.hashing import content_hash
 from lazyapply_core.ingest.slug import slugify
 
@@ -110,8 +110,15 @@ def _build(
     except ValueError as exc:
         raise ParseError(f"{source_file}: {exc}") from exc
 
+    kind = _read_kind(meta, source_file)
     company = _as_str(meta.get("company"))
-    composed = _compose(company=company, title=title, tags=tags, prose=prose)
+    name = _as_str(meta.get("name"))
+
+    if kind is EvidenceKind.PROJECT and not name:
+        raise ParseError(f"{source_file}: project evidence needs a 'name' in its front matter")
+
+    context = name if kind is EvidenceKind.PROJECT else company
+    composed = _compose(context=context, title=title, tags=tags, prose=prose)
 
     return Evidence(
         evidence_id=make_evidence_id(file_slug, title_slug),
@@ -119,7 +126,11 @@ def _build(
         body=prose,
         composed_text=composed,
         content_hash=content_hash(composed),
+        kind=kind,
         company=company,
+        name=name,
+        links=_read_links(meta, source_file),
+        position_id=slugify(context) if context else file_slug,
         role=_as_str(meta.get("role")),
         start=_validate(_YEAR_MONTH, meta.get("start"), "start", source_file),
         end=_validate(_END_DATE, meta.get("end"), "end", source_file),
@@ -128,13 +139,48 @@ def _build(
     )
 
 
-def _compose(*, company: str | None, title: str, tags: tuple[str, ...], prose: str) -> str:
+def _read_kind(meta: dict[str, Any], source_file: str) -> EvidenceKind:
+    raw = meta.get("kind")
+    if raw is None:
+        return EvidenceKind.EMPLOYMENT
+    try:
+        return EvidenceKind(str(raw))
+    except ValueError as exc:
+        allowed = ", ".join(k.value for k in EvidenceKind)
+        raise ParseError(
+            f"{source_file}: unknown kind {str(raw)!r} (expected one of: {allowed})"
+        ) from exc
+
+
+def _read_links(meta: dict[str, Any], source_file: str) -> tuple[Link, ...]:
+    """Parse the ``links:`` mapping, preserving author order.
+
+    Order is the author's call — "Code" before "App" reads better than
+    alphabetical — so the YAML mapping order is kept rather than sorted.
+    """
+    raw = meta.get("links")
+    if raw is None:
+        return ()
+    if not isinstance(raw, dict):
+        raise ParseError(f"{source_file}: 'links' must be a mapping of label to URL")
+
+    links: list[Link] = []
+    for label, url in raw.items():
+        try:
+            links.append(Link.model_validate({"label": str(label), "url": str(url)}))
+        except ValidationError as exc:
+            raise ParseError(f"{source_file}: invalid link {str(label)!r}: {url!r}") from exc
+    return tuple(links)
+
+
+def _compose(*, context: str | None, title: str, tags: tuple[str, ...], prose: str) -> str:
     """Build the text that actually gets embedded.
 
-    Requirement queries are terse ("5+ years of React"), so the company name
-    and tags are folded in — prose alone matches them poorly.
+    Requirement queries are terse ("5+ years of React"), so the context — an
+    employer or a project name — and the tags are folded in. Prose alone
+    matches them poorly.
     """
-    headline = f"{company} — {title}" if company else title
+    headline = f"{context} — {title}" if context else title
     lines = [headline]
     if tags:
         lines.append(f"tags: {', '.join(tags)}")
