@@ -7,9 +7,12 @@ that is the entire reason the evidence files are hand-authored.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from lazyapply_core.domain.links import Link
 
 #: Calendar month, e.g. "2023-05". Day-level precision is noise for a CV.
 YearMonth = Annotated[str, StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
@@ -36,6 +39,18 @@ def make_evidence_id(file_slug: str, title_slug: str) -> str:
     here; two definitions of one format drift apart eventually.
     """
     return f"{_PREFIX}_{file_slug}{_SEPARATOR}{title_slug}"
+
+
+class EvidenceKind(StrEnum):
+    """What a block of evidence belongs to.
+
+    Both kinds are retrieved, matched and cited identically. The distinction
+    exists because they render differently on a CV: employment carries a job
+    title, a project carries links.
+    """
+
+    EMPLOYMENT = "employment"
+    PROJECT = "project"
 
 
 class Evidence(BaseModel):
@@ -67,9 +82,31 @@ class Evidence(BaseModel):
     start: YearMonth | None = None
     end: EndDate | None = None
 
+    kind: EvidenceKind = EvidenceKind.EMPLOYMENT
+
+    name: str | None = None
+    """Project name. ``None`` for employment, where the company is the label."""
+
+    links: tuple[Link, ...] = ()
+    """Code / App URLs for a project. Rendered verbatim, never generated."""
+
+    position_id: str = ""
+    """Slug of the context, e.g. "northwind" or "lazy-apply".
+
+    Computed by the parser rather than derived here, because slugging lives in
+    ``ingest`` and ``domain`` imports nothing from its siblings. It groups
+    bullets on the CV and keys the bullet cache, so it must be stable across
+    runs for the same reason evidence ids are readable.
+    """
+
     tags: tuple[str, ...] = ()
     source_file: str
     """Relative path of the markdown file this block came from."""
+
+    @property
+    def context(self) -> str | None:
+        """The label this block appears under: an employer or a project."""
+        return self.name if self.kind is EvidenceKind.PROJECT else self.company
 
 
 class ScoredEvidence(BaseModel):

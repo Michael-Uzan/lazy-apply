@@ -154,3 +154,33 @@ def test_link_is_importable_without_profile() -> None:
     link = Link(label="Code", url="https://github.com/Michael-Uzan/lazy-apply")
     assert link.label == "Code"
     assert str(link.url).startswith("https://github.com/")
+
+
+class TestEvidenceKind:
+    def test_employment_is_the_default(self, evidence: Evidence) -> None:
+        from lazyapply_core.domain import EvidenceKind
+
+        assert evidence.kind is EvidenceKind.EMPLOYMENT
+
+    def test_employment_context_is_the_company(self, evidence: Evidence) -> None:
+        assert evidence.context == "Northwind Trading"
+
+    def test_project_context_is_the_project_name(self) -> None:
+        from lazyapply_core.domain import EvidenceKind, Link
+
+        project = Evidence(
+            evidence_id="ev_lazy-apply__grounded-rag-fit-engine",
+            title="Grounded RAG fit engine",
+            body="Built a citation-verified retrieval pipeline.",
+            composed_text="Lazy Apply — Grounded RAG fit engine\nBuilt a pipeline.",
+            content_hash="abcdef0123456789",
+            kind=EvidenceKind.PROJECT,
+            name="Lazy Apply",
+            links=(Link(label="Code", url="https://github.com/Michael-Uzan/lazy-apply"),),
+            position_id="lazy-apply",
+            tags=("rag", "qdrant"),
+            source_file="evidence/lazy-apply.md",
+        )
+        assert project.context == "Lazy Apply"
+        assert project.company is None
+        assert project.links[0].label == "Code"
