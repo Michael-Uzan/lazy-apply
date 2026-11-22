@@ -2,6 +2,14 @@
 
 This is the first test in the project that exercises WeasyPrint end to end.
 It is still offline and still needs no API key.
+
+Two bullet texts, because the loop treats them differently and has to. ``SHORT``
+is one rendered line, comfortably inside ``BUDGET["bullet"]``, so a page full of
+them overflows only by *count* -- the one thing dropping a bullet can fix.
+``LONG`` is seven lines on its own, so it breaks its own element budget, which
+no number of drops can shrink. A fixture that used one text for both situations
+would make a loop that discriminates between them indistinguishable from one
+that does not.
 """
 
 from collections.abc import Sequence
@@ -10,14 +18,26 @@ import pytest
 
 from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.loop import render_to_fit
+from lazyapply_core.compose.render.trim import TRIM_LIMIT
 from lazyapply_core.compose.render.weasy import render_pdf
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Profile
+from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Profile, ViolationKind
 
 LONG = (
     "A deliberately long placeholder bullet written to consume several lines "
     "of the page so that the trim loop has something real to remove, repeated "
     "until the document cannot possibly fit on a single A4 page. "
 ) * 3
+"""Seven rendered lines, against a ``bullet`` budget of three. Over budget on
+its own, so trimming other bullets can never make this one legal."""
+
+SHORT = "Shipped the trading dashboard and measured the result."
+"""One rendered line -- inside the per-bullet budget, so a document built from
+these can only ever be too *long*, never too tall in one element."""
+
+PAGEFUL = 45
+"""The most ``SHORT`` bullets that still fit one page, measured on this machine
+with the profile fixture below. Like ``test_weasy.py``'s wrap width, this is a
+real measurement rather than arithmetic: 45 renders one page, 46 renders two."""
 
 
 @pytest.fixture
@@ -31,9 +51,9 @@ def profile() -> Profile:
     )
 
 
-def overstuffed(n: int, ranks: Sequence[int] | None = None) -> CvContent:
-    """``n`` bullets, ranked ``0..n-1`` by default -- i.e. rank equals
-    document position. That default is fine for "does the loop trim at
+def cv(n: int, *, text: str = SHORT, ranks: Sequence[int] | None = None) -> CvContent:
+    """``n`` bullets of ``text``, ranked ``0..n-1`` by default -- i.e. rank
+    equals document position. That default is fine for "does the loop trim at
     all," but it can't tell a rank-driven drop from a position-driven one;
     pass ``ranks`` explicitly (see ``TestTrims.test_rank_not_position...``)
     whenever the point of the test is which bullets survive."""
@@ -45,7 +65,7 @@ def overstuffed(n: int, ranks: Sequence[int] | None = None) -> CvContent:
                 label="Northwind Trading",
                 period="2022–present",
                 detail="Senior Full-Stack Engineer",
-                bullets=tuple(CvBullet(text=LONG, rank=r) for r in values),
+                bullets=tuple(CvBullet(text=text, rank=r) for r in values),
             ),
         ),
     )
@@ -67,50 +87,96 @@ class TestFits:
         result = render_to_fit(profile, content)
         assert result.trims == 0
         assert result.rendered.page_count == 1
+        assert result.violations == ()
 
 
 class TestTrims:
     def test_an_overstuffed_cv_is_trimmed_down_to_one_page(self, profile) -> None:
-        result = render_to_fit(profile, overstuffed(6))
+        """The headline capability: over one page in, one clean page out.
+
+        ``violations == ()`` is the assertion that does the work. Without it
+        the test is green on the give-up path too -- a loop that burns every
+        render and returns a *failed* attempt still has ``page_count == 1``
+        and ``trims > 0`` whenever the overflow was bullet count. That is
+        exactly how this test was passing while the function was failing.
+        """
+        result = render_to_fit(profile, cv(PAGEFUL + 3))
         assert result.rendered.page_count == 1
         assert result.trims > 0
+        assert result.violations == ()
+
+    def test_a_violation_trimming_cannot_shrink_is_reported_immediately(self, profile) -> None:
+        """One over-long bullet is a rewrite request, not a trim request.
+
+        Six ``LONG`` bullets fit one page after a few drops, but each surviving
+        bullet is still seven lines against a budget of three. No drop shortens
+        an element, so the loop must say so on the first render rather than
+        spending four more on a violation it cannot affect.
+
+        ``trims == 0`` is what makes this a real test: asserting only that the
+        result carries a ``LINE_BUDGET`` violation would pass the old loop too,
+        which reported the same violation after five wasted renders.
+        """
+        result = render_to_fit(profile, cv(6, text=LONG))
+        assert result.trims == 0
+        assert {v.kind for v in result.violations} == {ViolationKind.LINE_BUDGET}
+        assert len(result.violations) == 6  # one per over-long bullet, all still present
+
+    def test_an_unfixable_violation_wins_even_beside_a_fixable_one(self, profile) -> None:
+        """Ten ``LONG`` bullets overflow the page *and* break the per-bullet
+        budget, so the render reports both kinds at once.
+
+        This is what separates "return unless every violation is trimmable"
+        from the weaker "trim if any violation is trimmable": the latter would
+        see the ``PAGE_COUNT`` entry, trim five times, and still end on the
+        same ``LINE_BUDGET`` report. The strict rule stops at the first render
+        because no amount of trimming makes a seven-line bullet legal.
+        """
+        result = render_to_fit(profile, cv(10, text=LONG))
+        kinds = {v.kind for v in result.violations}
+        assert kinds == {ViolationKind.PAGE_COUNT, ViolationKind.LINE_BUDGET}
+        assert result.trims == 0
 
     def test_the_lowest_ranked_bullets_are_the_ones_removed(self, profile) -> None:
-        result = render_to_fit(profile, overstuffed(6))
+        result = render_to_fit(profile, cv(PAGEFUL + 3))
         ranks = [b.rank for b in result.content.all_bullets]
+        assert len(ranks) == PAGEFUL
         assert ranks == sorted(ranks)
         assert ranks[0] == 0
 
     def test_rank_not_position_decides_what_survives(self, profile) -> None:
-        """``overstuffed()``'s default ranks equal document position, so a
+        """``cv()``'s default ranks equal document position, so a
         drop-the-last-bullet implementation would pass the test above
-        unchanged -- rank and position point the same way there. Shuffling
-        the ranks breaks that tie: the lowest three values (0, 1, 2) sit at
-        positions 6, 7, 4, not at the end, so only an implementation that
-        actually reads ``rank`` keeps them."""
-        shuffled = overstuffed(8, ranks=[3, 4, 6, 7, 2, 5, 0, 1])
-        result = render_to_fit(profile, shuffled)
+        unchanged -- rank and position point the same way there. Moving the
+        three weakest ranks to the *front* of the document breaks that tie:
+        only an implementation that actually reads ``rank`` drops them.
+        """
+        weakest_first = [PAGEFUL + 2, PAGEFUL + 1, PAGEFUL, *range(PAGEFUL)]
+        result = render_to_fit(profile, cv(PAGEFUL + 3, ranks=weakest_first))
         surviving = sorted(b.rank for b in result.content.all_bullets)
-        assert surviving == [0, 1, 2]
+        assert surviving == list(range(PAGEFUL))
 
     def test_giving_up_reports_the_violation_rather_than_a_bad_pdf(self, profile) -> None:
         """Beyond the trim limit the result carries violations, so the caller
-        fails loudly instead of shipping a two-page CV."""
-        result = render_to_fit(profile, overstuffed(40))
-        assert result.violations != ()
+        fails loudly instead of shipping a two-page CV.
+
+        ``trims == TRIM_LIMIT`` pins that the loop gave up at its bound rather
+        than bailing out early: a loop that refused to trim at all would also
+        return a non-empty ``violations`` here.
+        """
+        result = render_to_fit(profile, cv(PAGEFUL + 15))
+        assert result.trims == TRIM_LIMIT
+        assert [v.kind for v in result.violations] == [ViolationKind.PAGE_COUNT]
 
     def test_the_returned_render_describes_the_returned_content(self, profile) -> None:
         """A ``FitResult`` must not pair trimmed content with a pre-trim
         render.
 
-        ``overstuffed(6)`` already exhausts ``TRIM_LIMIT`` on this machine --
-        one surviving bullet is still over its own line budget, so the loop
-        gives up rather than fits. The give-up path is the only place
-        ``rendered`` and ``content`` can diverge, and a stale pairing still
-        satisfies ``violations != ()``, so nothing else in this file would
-        notice a regression here.
+        The give-up path is the only place ``rendered`` and ``content`` can
+        diverge, and a stale pairing still satisfies ``violations != ()``, so
+        nothing else in this file would notice a regression here.
         """
-        result = render_to_fit(profile, overstuffed(6))
+        result = render_to_fit(profile, cv(PAGEFUL + 15))
         assert result.trims > 0 and result.violations != ()  # the give-up path, not a lucky fit
 
         again = render_pdf(assemble(profile, result.content))

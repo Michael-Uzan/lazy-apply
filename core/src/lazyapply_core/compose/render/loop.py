@@ -13,7 +13,25 @@ from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_once
 from lazyapply_core.compose.render.weasy import RenderedCv, render_pdf
 from lazyapply_core.compose.verify.layout import verify_layout
-from lazyapply_core.domain import CvContent, Profile, Violation
+from lazyapply_core.domain import CvContent, Profile, Violation, ViolationKind
+
+_TRIMMABLE = frozenset({ViolationKind.PAGE_COUNT})
+"""The only violation kind dropping a bullet can plausibly fix.
+
+Trimming removes whole bullets; it never shortens one. So it can only ever
+change how much content the page carries:
+
+- ``PAGE_COUNT`` is exactly that -- too much content for one page. Fixable.
+- ``LINE_BUDGET`` is one element being too tall *by itself*. Dropping a
+  different bullet leaves the offending element identical, and ``trim_once``
+  chooses its victim by rank, so it cannot be aimed at the culprit either.
+  The honest fix is a rewrite, which is the composer's job, not the loop's.
+- ``LINK_MISMATCH`` is content fidelity, not size. Worse, trimming *can*
+  silently "fix" one: ``trim.py`` drops an entry whose last bullet goes, so
+  enough rounds would delete the very entry whose links did not match. A
+  loop that trimmed on a link mismatch would be a loop that deletes a real
+  project to make a check pass.
+"""
 
 
 @dataclass(frozen=True)
@@ -38,17 +56,26 @@ def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
     render standing in for a real one, which is exactly the kind of bad PDF
     this function exists to refuse to ship.
 
+    Only a ``PAGE_COUNT`` violation drives another round -- see
+    ``_TRIMMABLE`` for why the other two kinds cannot be trimmed away. Anything
+    else returns on the first render rather than spending four more on a
+    verdict that cannot change, which is the bug this discrimination fixes: a
+    single over-long bullet used to exhaust the whole budget and then report
+    the violation it had reported all along.
+
     Bounded by ``TRIM_LIMIT``. Exhausting it returns the last attempt
     together with its violations rather than raising, so the caller can
     report what was still wrong.
     """
-    urls = _profile_urls(profile)
     trims = 0
 
     while True:
         rendered = render_pdf(assemble(profile, content))
+        urls = _profile_urls(profile)
         violations = verify_layout(rendered, urls, found_urls=_pdf_urls(rendered))
-        if not violations or trims >= TRIM_LIMIT:
+        if not violations or any(v.kind not in _TRIMMABLE for v in violations):
+            return FitResult(rendered, content, trims, violations)
+        if trims >= TRIM_LIMIT:
             return FitResult(rendered, content, trims, violations)
 
         smaller = trim_once(content)
