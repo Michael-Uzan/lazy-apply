@@ -107,3 +107,28 @@ class TestPlanKey:
 
         truncated_plan = plan.model_copy(update={"positions": plan.positions[:-1]})
         assert plan_key(truncated_plan, **plan_fixtures["plan_key_args"]) != before
+
+    def test_does_not_change_when_a_display_only_field_changes(self, plan_fixtures) -> None:
+        """Pairs with the sensitivity tests above: a position's ``label`` and
+        ``detail`` are display text, not identity, and a reuse decision must
+        not depend on them. A ``plan_key`` that folded every ``PositionPlan``
+        field indiscriminately into its hash input (e.g. hashing each
+        position's ``repr()``) would pass every sensitivity test above --
+        profile, template version, the position set -- while still wrongly
+        invalidating the cache the moment a label or job title was reworded
+        with no change to what was actually selected to write about.
+        """
+        plan = plan_fixtures["plan"]
+        before = plan_key(plan, **plan_fixtures["plan_key_args"])
+
+        relabelled = plan.model_copy(
+            update={
+                "positions": (
+                    plan.positions[0].model_copy(
+                        update={"label": "Totally Different Label", "detail": "Different Title"}
+                    ),
+                    *plan.positions[1:],
+                )
+            }
+        )
+        assert plan_key(relabelled, **plan_fixtures["plan_key_args"]) == before
