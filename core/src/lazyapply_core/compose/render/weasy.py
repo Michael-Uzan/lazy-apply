@@ -63,20 +63,31 @@ class RenderedCv:
     pdf: bytes
     page_count: int
     boxes: tuple[MeasuredBox, ...]
+    links: frozenset[str] = frozenset()
+    """Every ``href`` found in the box tree, for the link-fidelity check in
+    ``verify.layout``. Unlike ``boxes``, a link needs no dedup: a set already
+    collapses the BlockBox/LineBox/TextBox repeats that ``_measure`` has to
+    guard against, since the value being collected is the URL, not a height
+    that would be wrong if counted twice."""
 
 
 def render_pdf(html: str) -> RenderedCv:
     """Lay out and render one HTML document.
 
-    Returns the PDF bytes, the page count, and the height of every element
-    carrying a ``data-budget`` attribute.
+    Returns the PDF bytes, the page count, the height of every element
+    carrying a ``data-budget`` attribute, and the URLs of every link.
     """
     document = HTML(string=html).render(font_config=FontConfiguration())
-    boxes = tuple(box for page in document.pages for box in _measure(page))
+    boxes: list[MeasuredBox] = []
+    links: set[str] = set()
+    for page in document.pages:
+        boxes.extend(_measure(page))
+        links.update(_links(page))
     return RenderedCv(
         pdf=document.write_pdf() or b"",
         page_count=len(document.pages),
-        boxes=boxes,
+        boxes=tuple(boxes),
+        links=frozenset(links),
     )
 
 
@@ -104,6 +115,24 @@ def _measure(page: Any) -> list[MeasuredBox]:
         budget = element.get(_BUDGET_ATTRIBUTE)
         if budget is not None:
             found.append(MeasuredBox(budget=budget, height_pt=float(box.height) * _PT_PER_PX))
+    return found
+
+
+def _links(page: Any) -> set[str]:
+    """Every ``href`` on the page, read straight off the element.
+
+    No dedup needed here the way ``_measure`` needs one: a set already
+    collapses the repeated boxes WeasyPrint emits for one anchor, since what
+    is kept is the URL, not a height that a repeat would double-count.
+    """
+    found: set[str] = set()
+    for box in _walk(page._page_box):
+        element = getattr(box, "element", None)
+        if element is None:
+            continue
+        href = element.get("href")
+        if href:
+            found.add(href)
     return found
 
 
