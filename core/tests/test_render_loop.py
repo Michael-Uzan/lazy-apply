@@ -17,10 +17,10 @@ from collections.abc import Sequence
 import pytest
 
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.loop import render_to_fit
+from lazyapply_core.compose.render.loop import _expected_urls, render_to_fit
 from lazyapply_core.compose.render.trim import TRIM_LIMIT
 from lazyapply_core.compose.render.weasy import render_pdf
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Profile, ViolationKind
+from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link, Profile, ViolationKind
 
 LONG = (
     "A deliberately long placeholder bullet written to consume several lines "
@@ -182,3 +182,77 @@ class TestTrims:
         again = render_pdf(assemble(profile, result.content))
         assert again.page_count == result.rendered.page_count
         assert len(again.boxes) == len(result.rendered.boxes)
+
+
+CODE_URL = "https://github.com/example/lazy-apply"
+APP_URL = "https://lazy-apply.example.app/"
+"""Trailing slash: ``HttpUrl`` normalises a bare authority that way, and the
+template renders the normalised string. Both sides of the link check go
+through ``HttpUrl``, so the normalisation cancels -- but a literal written
+without it does not match what the PDF carries."""
+
+
+def project(**overrides) -> CvContent:
+    """A CV whose only content is one project carrying Code and App links.
+
+    Project links come from evidence front matter, never from ``profile.json``
+    -- which is precisely why the expected-URL set cannot be built from the
+    profile alone.
+    """
+    entry = CvEntry(
+        label="Lazy Apply",
+        period="2026–present",
+        detail="",
+        links=(Link(label="Code", url=CODE_URL), Link(label="App", url=APP_URL)),
+        bullets=(CvBullet(text=SHORT, rank=0),),
+        **overrides,
+    )
+    return CvContent(summary="A summary.", projects=(entry,))
+
+
+class TestExpectedUrls:
+    """``_expected_urls`` is asserted directly, not only through the loop.
+
+    An end-to-end "no violation" assertion alone cannot tell a correct
+    expected set from a link check that was accidentally disabled: both are
+    silent. Exact set equality here fails for a profile-only implementation
+    (the bug), for one that forgot ``CvEntry.url``, and for one that cheated
+    by echoing back whatever the PDF happened to contain.
+    """
+
+    def test_project_links_are_expected_even_though_the_profile_has_none(self) -> None:
+        profile = Profile(
+            name="Jane Doe",
+            headline="Full-Stack Engineer",
+            location="Tel Aviv",
+            email="jane@example.com",
+            links=(Link(label="GitHub", url="https://github.com/janedoe"),),
+        )
+        assert _expected_urls(profile, project()) == frozenset(
+            {"https://github.com/janedoe", CODE_URL, APP_URL}
+        )
+
+    def test_an_experience_entry_url_is_expected(self, profile) -> None:
+        """``CvEntry.url`` hyperlinks the employer heading. It is copied from
+        ``Profile.position.url``, but only ``content`` is what the template
+        reads, so dropping it here would flag every CV with a linked employer.
+        """
+        content = cv(1).model_copy(
+            update={
+                "experience": (
+                    cv(1).experience[0].model_copy(update={"url": "https://northwind.example.com"}),
+                )
+            }
+        )
+        assert _expected_urls(profile, content) == frozenset({"https://northwind.example.com"})
+
+
+class TestLinkFidelity:
+    def test_a_project_carrying_links_is_not_a_spurious_mismatch(self, profile) -> None:
+        """The whole-loop version of the above: a CV citing a project renders
+        hrefs the profile has never heard of, and that must not read as a
+        tampered document.
+        """
+        result = render_to_fit(profile, project())
+        assert result.violations == ()
+        assert result.rendered.links == frozenset({CODE_URL, APP_URL})

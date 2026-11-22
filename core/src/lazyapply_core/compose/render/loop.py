@@ -71,7 +71,7 @@ def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
 
     while True:
         rendered = render_pdf(assemble(profile, content))
-        urls = _profile_urls(profile)
+        urls = _expected_urls(profile, content)
         violations = verify_layout(rendered, urls, found_urls=_pdf_urls(rendered))
         if not violations or any(v.kind not in _TRIMMABLE for v in violations):
             return FitResult(rendered, content, trims, violations)
@@ -85,13 +85,30 @@ def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
         trims += 1
 
 
-def _profile_urls(profile: Profile) -> frozenset[str]:
-    """Every URL the template is expected to emit, from the profile alone."""
+def _expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
+    """Every URL the template is expected to emit, from both of its inputs.
+
+    The profile is not the only source, and treating it as one was a bug.
+    Project links -- a project's Code and App URLs -- come from evidence front
+    matter and reach the template as ``CvEntry.links``; ``profile.json`` has no
+    field that could hold them. Expecting the profile's URLs alone therefore
+    made every CV that cites a project a ``LINK_MISMATCH``, and the trim loop's
+    response to that would have been to drop bullets until the project entry
+    disappeared -- "fixing" the mismatch by deleting the content it was
+    complaining about (``trim.py`` drops an entry with its last bullet).
+
+    Recomputed on every pass of the loop rather than once, for the same
+    reason: trimming can remove an entry, and the URLs it carried stop being
+    expected the moment it does.
+    """
+    entries = (*content.experience, *content.projects)
     return frozenset(
         {
             *(str(link.url) for link in profile.links),
             *(str(p.url) for p in profile.positions if p.url),
             *(str(e.url) for e in profile.education if e.url),
+            *(str(entry.url) for entry in entries if entry.url),
+            *(str(link.url) for entry in entries for link in entry.links),
         }
     )
 
