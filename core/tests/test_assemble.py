@@ -89,6 +89,11 @@ class TestTailoredContent:
     def test_bullets_are_rendered(self, profile, content) -> None:
         assert "Rebuilt the trading dashboard." in assemble(profile, content)
 
+    def test_hobbies_section_is_rendered_when_present(self, profile, content) -> None:
+        html = assemble(profile, content)
+        assert "Hobbies" in html
+        assert "Bouldering, long-distance cycling." in html
+
     def test_hobbies_section_is_omitted_when_absent(self, profile, content) -> None:
         without = content.model_copy(update={"hobbies": None})
         assert "Hobbies" not in assemble(profile, without)

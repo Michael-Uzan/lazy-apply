@@ -5,9 +5,13 @@ sends to an employer:
 
 - Autoescaping is on. A bullet is model output, and model output must never
   be able to inject markup into the document.
-- Hard facts are read from ``profile`` and nothing else. ``CvContent`` has no
-  field for a name, a date or a degree, so the template cannot render a
-  generated one even by mistake.
+- Hard facts come from ``profile``. Identity and education are structurally
+  safe: ``CvContent`` has no field for a name, an email or a degree, so the
+  template cannot render a generated one. Employer, dates and job title are
+  hard facts too, but they reach the template as ``CvEntry`` fields on
+  ``content``, copied verbatim from ``profile`` by whoever builds the
+  CvContent. That is convention rather than structure, which is why the
+  content verifier checks them against ``profile.json`` byte for byte.
 """
 
 from __future__ import annotations
@@ -50,7 +54,6 @@ def _stylesheet() -> str:
 
 
 def assemble(profile: Profile, content: CvContent) -> str:
-    """Build the complete HTML document for one CV."""
     return _env.get_template("cv.html.j2").render(
         profile=profile,
         content=content,
