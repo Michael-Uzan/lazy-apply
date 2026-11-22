@@ -29,6 +29,7 @@ from lazyapply_core.domain.role import (
     RequirementKind,
     Role,
 )
+from lazyapply_core.domain.violation import Violation, ViolationKind
 
 __all__ = [
     "CvBullet",
@@ -53,6 +54,8 @@ __all__ = [
     "Role",
     "ScoredEvidence",
     "Verdict",
+    "Violation",
+    "ViolationKind",
     "YearMonth",
     "make_evidence_id",
 ]
