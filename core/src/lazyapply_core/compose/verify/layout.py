@@ -5,13 +5,19 @@ nothing about how many lines an element occupies -- only the renderer knows,
 and it is asked.
 
 Over-budget is reported rather than raised, because the trim loop acts on it.
-A violation here is usually a request to drop a bullet, not a failure.
+A violation here is a request to drop a bullet when it is a page count, and a
+request to rewrite when it is anything else -- see ``render.loop._TRIMMABLE``.
+
+``RenderedCv`` comes from ``render.measured``, not from ``render.weasy``, so
+that the claim above about pure code is true of the import as well: importing
+``weasy`` loads WeasyPrint's native libraries, which this package needs no
+part of.
 """
 
 from __future__ import annotations
 
 from lazyapply_core.compose import layout
-from lazyapply_core.compose.render.weasy import RenderedCv
+from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.domain import Violation, ViolationKind
 
 

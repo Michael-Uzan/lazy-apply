@@ -4,12 +4,19 @@ Pure functions over a RenderedCv. No renderer is called here -- the inputs are
 constructed directly, which is what keeps these tests instant.
 """
 
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
+import lazyapply_core
 from lazyapply_core.compose import layout
-from lazyapply_core.compose.render.weasy import MeasuredBox, RenderedCv
+from lazyapply_core.compose.render.measured import MeasuredBox, RenderedCv
 from lazyapply_core.compose.verify.layout import verify_layout
 from lazyapply_core.domain import ViolationKind
+
+SRC = Path(lazyapply_core.__file__).resolve().parents[1]
 
 URLS = frozenset({"https://github.com/janedoe"})
 
@@ -68,3 +75,50 @@ class TestLinks:
         violations = verify_layout(rendered(), URLS, found_urls=extra)
         assert [v.kind for v in violations] == [ViolationKind.LINK_MISMATCH]
         assert "evil.example.com" in violations[0].detail
+
+
+class TestNoRendererNeeded:
+    """``verify.layout``'s own docstring promises every check here is pure
+    code. It was not importable without one.
+
+    It reached ``RenderedCv`` through ``weasy.py``, whose module body runs
+    ``import_weasyprint()`` -- which on a machine without Pango either raises
+    or ``os.execve``s the process. So "pure code" could not be imported on a
+    box with no native graphics libraries, and a future server importing the
+    verifier would have triggered a process relaunch.
+    """
+
+    def test_the_checks_run_in_a_process_that_never_loads_weasyprint(self) -> None:
+        """A subprocess, because ``sys.modules`` in this one is already
+        polluted: ``test_weasy.py`` imports the renderer, and pytest's own
+        bootstrap plugin imports it before collection even starts.
+
+        Asserting on importability alone would pass a version that imports
+        weasyprint and simply does not fail on this machine, which has Pango
+        installed. Checking ``sys.modules`` is what makes the test mean
+        "needs no renderer" rather than "happens to have one".
+        """
+        program = (
+            "import sys\n"
+            "from lazyapply_core.compose.verify.layout import verify_layout\n"
+            "from lazyapply_core.compose.render.measured import MeasuredBox, RenderedCv\n"
+            "assert 'weasyprint' not in sys.modules, sorted(sys.modules)[:5]\n"
+            "rendered = RenderedCv(pdf=b'', page_count=2, boxes=(MeasuredBox('summary', 99.0),))\n"
+            "assert len(verify_layout(rendered, frozenset(), found_urls=frozenset())) == 2\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", program],
+            capture_output=True,
+            text=True,
+            env={"PYTHONPATH": str(SRC), "PATH": ""},
+        )
+        assert result.returncode == 0, result.stderr
+
+    def test_the_renderer_still_re_exports_the_measurement_types(self) -> None:
+        """``weasy.RenderedCv`` is the import path already in use elsewhere.
+        Moving the definition must not break it, or this refactor trades one
+        breakage for another."""
+        from lazyapply_core.compose.render import weasy
+
+        assert weasy.RenderedCv is RenderedCv
+        assert weasy.MeasuredBox is MeasuredBox

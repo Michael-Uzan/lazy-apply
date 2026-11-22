@@ -15,11 +15,22 @@ of silently mis-measuring a CV.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 from lazyapply_core.compose import layout
 from lazyapply_core.compose.render._dyld_bootstrap import import_weasyprint
+from lazyapply_core.compose.render.measured import MeasuredBox, RenderedCv
+
+__all__ = [
+    "FontUnavailableError",
+    "MeasuredBox",
+    "RenderedCv",
+    "assert_fonts_available",
+    "render_pdf",
+]
+"""``MeasuredBox`` and ``RenderedCv`` are re-exported rather than defined here:
+see ``measured.py`` for why they moved, and ``__all__`` so a linter does not
+read the re-export as an unused import."""
 
 _BUDGET_ATTRIBUTE = "data-budget"
 
@@ -48,27 +59,6 @@ which is exactly why this conversion is easy to ship broken and not notice."""
 
 class FontUnavailableError(RuntimeError):
     """The configured font is not installed on this machine."""
-
-
-@dataclass(frozen=True)
-class MeasuredBox:
-    """One laid-out element that declared a line budget."""
-
-    budget: str
-    height_pt: float
-
-
-@dataclass(frozen=True)
-class RenderedCv:
-    pdf: bytes
-    page_count: int
-    boxes: tuple[MeasuredBox, ...]
-    links: frozenset[str] = frozenset()
-    """Every ``href`` found in the box tree, for the link-fidelity check in
-    ``verify.layout``. Unlike ``boxes``, a link needs no dedup: a set already
-    collapses the BlockBox/LineBox/TextBox repeats that ``_measure`` has to
-    guard against, since the value being collected is the URL, not a height
-    that would be wrong if counted twice."""
 
 
 def render_pdf(html: str) -> RenderedCv:
