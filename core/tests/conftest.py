@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.config import REPO_ROOT, Thresholds
 from lazyapply_core.domain import (
     Evidence,
@@ -194,3 +195,52 @@ def fit_fixtures_weak() -> dict[str, Any]:
 
     report = _report_for(role, profile, hits={})
     return {"report": report, "role": role, "profile": profile, "evidence": evidence}
+
+
+@pytest.fixture
+def plan_fixtures(fit_fixtures_strong: dict[str, Any]) -> dict[str, Any]:
+    """A real ``SelectionPlan`` built from the strong fit, plus everything
+    the key functions need so a test doesn't re-derive it by hand.
+
+    ``reworded_by_id`` changes the ``content_hash`` of a block the first
+    position actually cites; ``unrelated_reworded_by_id`` changes the
+    ``content_hash`` of a block it does not. The two are different fixtures,
+    not one, because a key that is sensitive to the first and insensitive to
+    the second is the whole point of ``position_key`` -- a fixture where
+    every piece of evidence is equally "related" could not tell the two
+    apart.
+    """
+    plan = build_plan(
+        report=fit_fixtures_strong["report"],
+        role=fit_fixtures_strong["role"],
+        profile=fit_fixtures_strong["profile"],
+        evidence=fit_fixtures_strong["evidence"],
+    )
+    position = plan.positions[0]
+    by_id = {ev.evidence_id: ev for ev in fit_fixtures_strong["evidence"]}
+
+    cited_ids = {eid for entry in position.entries for eid in entry.evidence_ids}
+    cited = next(iter(cited_ids))
+    unrelated = next(eid for eid in by_id if eid not in cited_ids)
+
+    reworded_by_id = {
+        **by_id,
+        cited: by_id[cited].model_copy(update={"content_hash": "ffffffffffffffff"}),
+    }
+    unrelated_reworded_by_id = {
+        **by_id,
+        unrelated: by_id[unrelated].model_copy(update={"content_hash": "ffffffffffffffff"}),
+    }
+
+    key_args = {"by_id": by_id, "model_id": "claude-haiku-4-5", "prompt_version": 1}
+    plan_key_args = {**key_args, "template_version": 1}
+
+    return {
+        "plan": plan,
+        "position": position,
+        "by_id": by_id,
+        "reworded_by_id": reworded_by_id,
+        "unrelated_reworded_by_id": unrelated_reworded_by_id,
+        "key_args": key_args,
+        "plan_key_args": plan_key_args,
+    }

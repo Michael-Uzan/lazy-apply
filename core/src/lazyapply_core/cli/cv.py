@@ -1,8 +1,12 @@
-"""`lazyapply cv` -- render the CV.
+"""`lazyapply cv` -- render the CV, and `lazyapply plan` -- show what it would
+say before any of it is written.
 
-``--preview`` is the whole command until the composer exists: it renders the
-template with the profile's real hard facts and placeholder prose, so the
-layout can be judged before a single token is spent.
+``--preview`` is the whole ``cv`` command until the composer exists: it
+renders the template with the profile's real hard facts and placeholder
+prose, so the layout can be judged before a single token is spent. ``plan``
+runs the same pipeline as ``fit`` and stops one step earlier, at the
+``SelectionPlan`` -- which evidence answers which requirement, and the cache
+key that plan would be stored under. Both cost nothing beyond a fit check.
 """
 
 from __future__ import annotations
@@ -12,7 +16,18 @@ from typing import Annotated
 
 import typer
 
-from lazyapply_core.cli._shared import DataDir, abort, settings_for
+from lazyapply_core.cli._shared import (
+    CacheDir,
+    DataDir,
+    Fake,
+    InMemory,
+    NoTelemetry,
+    abort,
+    run_for,
+    settings_for,
+)
+from lazyapply_core.compose.keys import plan_key
+from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.weasy import (
@@ -20,14 +35,27 @@ from lazyapply_core.compose.render.weasy import (
     assert_fonts_available,
     render_pdf,
 )
+from lazyapply_core.config import Settings
+from lazyapply_core.domain import Evidence, FitReport, Profile, Role
+from lazyapply_core.embed import build_embedder
+from lazyapply_core.embed.base import EmbeddingError
+from lazyapply_core.evaluate import CitationError, EvaluationError, build_evaluator, evaluate_fit
+from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.profile import load_profile, profile_version
+from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
+from lazyapply_core.retrieve.retriever import build_pack
+from lazyapply_core.store import build_store
+from lazyapply_core.telemetry import Run
 
 Out = Annotated[Path, typer.Option("--out", help="Where to write the PDF.")]
 Preview = Annotated[
     bool,
     typer.Option("--preview", help="Render placeholder prose instead of calling a model."),
 ]
+RoleFile = Annotated[Path, typer.Argument(help="Plain-text job posting.")]
+TopK = Annotated[int, typer.Option("--top-k", help="Candidates retrieved per requirement.")]
 
 
 def cv(
@@ -55,3 +83,93 @@ def cv(
 
     pages = rendered.page_count
     typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''})")
+
+
+def plan(
+    role_file: RoleFile,
+    top_k: TopK = 3,
+    data_dir: DataDir = None,
+    cache_dir: CacheDir = None,
+    fake: Fake = False,
+    in_memory: InMemory = False,
+    no_telemetry: NoTelemetry = False,
+) -> None:
+    """Show what the composer would be asked to write, and the cache key.
+
+    Costs nothing beyond the fit check it runs. Useful on its own: two
+    postings that print the same plan_key will produce the same CV, which is
+    visible here before any composing happens.
+    """
+    settings = settings_for(data_dir, cache_dir)
+    run = run_for("plan", settings, no_telemetry=no_telemetry)
+
+    if not role_file.is_file():
+        raise abort(f"role file not found: {role_file}")
+
+    try:
+        role, report, profile, evidence = _plan_inputs(
+            role_file, settings, top_k=top_k, fake=fake, in_memory=in_memory, run=run
+        )
+    except (
+        ParseError,
+        ExtractionError,
+        EmbeddingError,
+        EvaluationError,
+        CitationError,
+        ValueError,
+    ) as exc:
+        raise abort(str(exc)) from exc
+
+    selection = build_plan(report=report, role=role, profile=profile, evidence=evidence)
+    by_id = {ev.evidence_id: ev for ev in evidence}
+
+    typer.echo(f"{role.title}\nverdict   {report.verdict.value.upper()}")
+
+    for position in selection.positions:
+        typer.echo(f"\n{position.label}  ({position.period})")
+        for entry in position.entries:
+            ids = ", ".join(entry.evidence_ids)
+            typer.echo(f"  rank {entry.rank}  {entry.requirement_id:<28}  {ids}")
+
+    key = plan_key(selection, by_id=by_id, model_id=settings.judgment_model)
+    typer.echo(f"\nplan_key  {key}")
+
+
+def _plan_inputs(
+    role_file: Path,
+    settings: Settings,
+    *,
+    top_k: int,
+    fake: bool,
+    in_memory: bool,
+    run: Run,
+) -> tuple[Role, FitReport, Profile, tuple[Evidence, ...]]:
+    """Everything build_plan needs: the role, the report, the hard facts and
+    the evidence the citations point at.
+
+    Written out rather than reusing ``fit._pipeline`` -- that helper returns
+    only ``(role, report)``, and widening its return type to also serve this
+    caller would make ``fit`` harder to read for a second command's sake.
+    """
+    profile = load_profile(settings.profile_path)
+    embedder = build_embedder(settings, fake=fake, run=run)
+    store = build_store(settings, in_memory=in_memory)
+    if in_memory and store.count() == 0:
+        run_ingest(settings, embedder=embedder, store=store)
+
+    role = extract_role(
+        role_file.read_text(),
+        extractor=build_extractor(settings, fake=fake, run=run),
+        cache_dir=settings.roles_cache,
+    )
+    pack = build_pack(role, embedder=embedder, store=store, top_k=top_k)
+
+    report = evaluate_fit(
+        role,
+        pack,
+        profile,
+        evaluator=build_evaluator(settings, fake=fake, run=run),
+        thresholds=settings.thresholds,
+        profile_version=profile_version(profile),
+    )
+    return role, report, profile, load_evidence_dir(settings.evidence_dir)

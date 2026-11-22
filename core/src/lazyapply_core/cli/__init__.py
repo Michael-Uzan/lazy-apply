@@ -34,6 +34,7 @@ app.command("requirements")(requirements_cmd.requirements)
 app.command("pack")(pack_cmd.pack)
 app.command("fit")(fit_cmd.fit)
 app.command("cv")(cv_cmd.cv)
+app.command("plan")(cv_cmd.plan)
 app.command("eval")(eval_cmd.eval_)
 app.command("cost")(cost_cmd.cost)
 

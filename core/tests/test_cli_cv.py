@@ -77,3 +77,59 @@ def test_preview_aborts_cleanly_on_a_malformed_profile(tmp_path: Path) -> None:
     assert isinstance(result.exception, SystemExit), result.exc_info
     assert "Traceback" not in result.output
     assert "email" in result.stdout
+
+
+def test_plan_prints_positions_and_a_key(seeded_cache) -> None:
+    result = runner.invoke(
+        app,
+        [
+            "plan",
+            str(EXAMPLE / "roles/strong-match.txt"),
+            "--data-dir",
+            str(EXAMPLE),
+            "--cache-dir",
+            str(seeded_cache),
+            "--fake",
+            "--in-memory",
+        ],
+    )
+    assert result.exit_code == 0, result.stdout
+    assert "plan_key" in result.stdout
+
+
+def _plan_key(stdout: str) -> str:
+    (line,) = (line for line in stdout.splitlines() if line.startswith("plan_key"))
+    return line.split()[-1]
+
+
+def test_plan_key_is_identical_across_two_separate_runs(seeded_cache) -> None:
+    """The whole point of the key: two runs of the same posting against the
+    same evidence must produce the same hash, so a cache lookup can recognise
+    the second run before anything is composed.
+
+    Comparing the two full stdouts would also pass under a command that
+    crashes identically both times and prints nothing useful -- extracting
+    just the hash and checking it looks like one (not empty, not an error
+    token) is what tells a real match from two empty matches.
+    """
+    args = [
+        "plan",
+        str(EXAMPLE / "roles/strong-match.txt"),
+        "--data-dir",
+        str(EXAMPLE),
+        "--cache-dir",
+        str(seeded_cache),
+        "--fake",
+        "--in-memory",
+    ]
+    first = runner.invoke(app, args)
+    second = runner.invoke(app, args)
+
+    assert first.exit_code == 0, first.stdout
+    assert second.exit_code == 0, second.stdout
+
+    key_one = _plan_key(first.stdout)
+    key_two = _plan_key(second.stdout)
+    assert key_one == key_two
+    assert len(key_one) == 16
+    assert all(c in "0123456789abcdef" for c in key_one)

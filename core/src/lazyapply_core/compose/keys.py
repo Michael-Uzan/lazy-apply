@@ -1,0 +1,107 @@
+"""Cache keys for composed bullets and whole CVs.
+
+Reuse is decided by exact equality, never by a similarity threshold. Three
+reasons, all from Phase 1's own measurements:
+
+- Cosine in this system is not calibrated. A correct match scored 0.353 and a
+  nonsensical one 0.333 -- 0.020 apart. A figure like "85% similar" assumes a
+  range the metric does not have.
+- Job postings are mostly boilerplate, so two genuinely different roles
+  already score high against each other.
+- The failure is asymmetric. A false reuse means sending a CV aimed at a
+  different job, which costs far more than the fraction of a cent it saves.
+
+``position_key`` folds in ``normalize_requirement(entry.requirement_id)`` --
+but a requirement id is a slug such as "react_production", assigned upstream
+by the extraction model, not the requirement's prose text. Two postings that
+word the same requirement differently already get different ids before
+normalisation ever runs here, so this does *not* collapse "5+ years React"
+and "5 years of experience with React" written on two different postings --
+it only collapses the rarer case of the same id's own text being rephrased
+after extraction. Keying on requirement text instead would catch the common
+case too, at the cost of a slower, fuzzier key; that trade is deferred (see
+Task 14's brief). The effect of this limit is on cost, never correctness:
+fewer avoided model calls, never a wrongly reused one.
+
+Similarity still has a job -- telling the user "this looks like the CV you
+made for Meridian" -- but a human confirms it. See docs/phase-2-design.md.
+"""
+
+from __future__ import annotations
+
+import re
+
+from lazyapply_core.domain import Evidence, PositionPlan, SelectionPlan
+from lazyapply_core.hashing import content_hash
+
+PROMPT_VERSION = 1
+"""Bumped whenever a compose prompt changes. In the key because the same
+inputs through a different prompt are different output."""
+
+TEMPLATE_VERSION = 1
+"""Bumped whenever the CV template changes. In the plan key so editing the
+template correctly invalidates every stored CV."""
+
+_STOPWORDS = frozenset(
+    {"a", "an", "and", "at", "experience", "for", "in", "of", "or", "the", "to", "with", "years"}
+)
+_NOT_ALLOWED = re.compile(r"[^a-z0-9]+")
+
+
+def normalize_requirement(text: str) -> str:
+    """Reduce requirement wording to its content tokens, sorted.
+
+    "5+ years React" and "5 years of experience with React" are the same
+    requirement written twice, and should share a cache entry. Normalisation
+    stops here deliberately: chasing true semantic equivalence would buy a
+    tunable threshold to save a Haiku call worth fractions of a cent.
+    """
+    tokens = (token for token in _NOT_ALLOWED.split(text.lower()) if token)
+    return " ".join(sorted(token for token in tokens if token not in _STOPWORDS))
+
+
+def position_key(
+    position: PositionPlan,
+    *,
+    by_id: dict[str, Evidence],
+    model_id: str,
+    prompt_version: int = PROMPT_VERSION,
+) -> str:
+    """Identify one position's composed bullets.
+
+    Includes each cited block's ``content_hash``, so rewording a piece of
+    evidence correctly repays for the bullets that cite it. Deliberately
+    ignores everything in ``by_id`` that this position never cites, so
+    editing unrelated evidence elsewhere in the profile never busts a cache
+    entry it had nothing to do with.
+    """
+    parts = [position.position_id]
+    for entry in sorted(position.entries, key=lambda e: e.requirement_id):
+        parts.append(normalize_requirement(entry.requirement_id))
+        parts.extend(sorted(f"{eid}:{by_id[eid].content_hash}" for eid in entry.evidence_ids))
+    parts.extend([model_id, str(prompt_version)])
+    return content_hash("|".join(parts))
+
+
+def plan_key(
+    plan: SelectionPlan,
+    *,
+    by_id: dict[str, Evidence],
+    model_id: str,
+    prompt_version: int = PROMPT_VERSION,
+    template_version: int = TEMPLATE_VERSION,
+) -> str:
+    """Identify a whole CV.
+
+    Position order does not affect the key: the same set of positions is the
+    same CV however it was grouped. Sorting the per-position keys before
+    joining them is what makes that true -- joining them in ``plan.positions``
+    order would make the key depend on grouping order, which carries no
+    meaning of its own.
+    """
+    keys = sorted(
+        position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version)
+        for p in plan.positions
+    )
+    parts = [*keys, plan.profile_version, str(template_version)]
+    return content_hash("|".join(parts))
