@@ -41,6 +41,27 @@ class TestDropOrder:
         trimmed = trim_once(content(entry("Northwind", 1), entry("Orchid", 1)))
         assert [b.text for b in trimmed.all_bullets] == ["Northwind bullet 1"]
 
+    def test_a_value_equal_bullet_elsewhere_is_not_also_dropped(self) -> None:
+        """Two bullets can be equal by value and still be different bullets.
+
+        `_without` drops by identity for this reason: `!=` would remove every
+        bullet that compares equal to the victim, silently deleting content
+        from an entry the trim loop never chose.
+        """
+        duplicate_text = "Shared duplicate bullet"
+        first = CvBullet(text=duplicate_text, rank=9)
+        second = CvBullet(text=duplicate_text, rank=9)
+        cv = content(
+            entry("Acme", 0),
+            CvEntry(label="Northwind", period="2022–present", detail="Engineer", bullets=(first,)),
+            CvEntry(label="Orchid", period="2022–present", detail="Engineer", bullets=(second,)),
+        )
+
+        trimmed = trim_once(cv)
+
+        assert [e.label for e in trimmed.experience] == ["Acme", "Northwind"]
+        assert len(trimmed.all_bullets) == 2
+
 
 class TestEmptying:
     def test_an_entry_with_no_bullets_left_is_removed(self) -> None:
