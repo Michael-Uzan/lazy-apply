@@ -612,9 +612,14 @@ single token is spent.
 **Interfaces:**
 - Consumes: nothing
 - Produces: `FONT_STACK`, `BODY_PT`, `NAME_PT`, `CONTACT_PT`, `SECTION_PT`,
-  `LINE_HEIGHT`, `MARGIN_IN`, `PAGE_WIDTH_IN`, `PAGE_HEIGHT_IN`, `LINE_PT`,
-  `USABLE_PT`, `MAX_LINES`, `BUDGET: dict[str, int]`,
+  `LINE_HEIGHT`, `PAGE`, `MARGIN_IN`, `LINE_PT`, `BUDGET: dict[str, int]`,
   `lines_for(height_pt: float) -> int`
+
+  (As shipped. `PAGE_WIDTH_IN`, `PAGE_HEIGHT_IN`, `USABLE_PT` and `MAX_LINES`
+  were planned here and removed in the final review: nothing read them — the
+  trim loop measures real boxes rather than predicting them — so their only
+  reader was a test asserting the number back. The 55-line derivation they
+  encoded is now prose on `BUDGET`. See `docs/phase-2-design.md`.)
 
 - [ ] **Step 1: Write the failing test**
 

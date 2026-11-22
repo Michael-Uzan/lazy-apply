@@ -31,8 +31,12 @@ def verify_layout(
 
     Args:
         rendered: the laid-out document.
-        expected_urls: every URL in ``profile.json`` that the template should
-            have emitted.
+        expected_urls: every URL the template should have emitted -- the
+            profile's own, plus the ones the content legitimately carries.
+            Not the profile's alone: a project's Code/App links reach the
+            template as ``CvEntry.links``, from evidence front matter, and
+            ``profile.json`` has no field that could hold them. See
+            ``render.loop._expected_urls``.
         found_urls: the URLs the PDF actually carries as link annotations.
 
     Raises:
