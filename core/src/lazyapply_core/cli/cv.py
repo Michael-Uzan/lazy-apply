@@ -20,6 +20,7 @@ from lazyapply_core.compose.render.weasy import (
     assert_fonts_available,
     render_pdf,
 )
+from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.profile import load_profile
 
 Out = Annotated[Path, typer.Option("--out", help="Where to write the PDF.")]
@@ -39,14 +40,17 @@ def cv(
         raise abort("only --preview is implemented so far (the composer arrives in slice 6)")
 
     settings = settings_for(data_dir)
-    profile = load_profile(settings.profile_path)
 
+    # A missing or malformed profile.json, or a font the machine doesn't have,
+    # is a mistake for the user to fix -- not a crash to debug. Same stance as
+    # fit.py: name the problem and stop, no traceback.
     try:
+        profile = load_profile(settings.profile_path)
         assert_fonts_available()
-    except FontUnavailableError as exc:
+        rendered = render_pdf(assemble(profile, placeholder_content(profile)))
+    except (ParseError, FontUnavailableError, ValueError) as exc:
         raise abort(str(exc)) from exc
 
-    rendered = render_pdf(assemble(profile, placeholder_content(profile)))
     out.write_bytes(rendered.pdf)
 
     pages = rendered.page_count
