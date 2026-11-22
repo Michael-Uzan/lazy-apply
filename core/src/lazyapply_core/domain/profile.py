@@ -47,3 +47,15 @@ class Profile(BaseModel):
     education: tuple[Education, ...] = ()
     positions: tuple[Position, ...] = ()
     stack: tuple[str, ...] = ()
+
+    hobbies: str = ""
+    """The Hobbies line, verbatim. Empty means the section is omitted.
+
+    It lives here rather than on ``CvContent`` because the design lists it as
+    verbatim from ``profile.json``, and ``CvContent`` is written by a model.
+    A ``CvContent.hobbies`` field with no profile source behind it made the
+    composer the only thing that could ever fill it -- strictly worse than the
+    employer and date fields, which do at least have something to copy and to
+    be verified against. Education is kept honest by having no CvContent field
+    at all; this is the same guarantee, applied to the same kind of fact.
+    """

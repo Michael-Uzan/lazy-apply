@@ -41,5 +41,4 @@ def placeholder_content(profile: Profile) -> CvContent:
         ),
         experience=experience,
         projects=(),
-        hobbies="Placeholder hobbies line.",
     )

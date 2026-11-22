@@ -47,6 +47,7 @@ def profile() -> Profile:
             ),
         ),
         stack=("python", "react"),
+        hobbies="Bouldering, long-distance cycling.",
     )
 
 
@@ -64,7 +65,6 @@ def content() -> CvContent:
             ),
         ),
         projects=(),
-        hobbies="Bouldering, long-distance cycling.",
     )
 
 
@@ -158,14 +158,30 @@ class TestTailoredContent:
     def test_bullets_are_rendered(self, profile, content) -> None:
         assert "Rebuilt the trading dashboard." in assemble(profile, content)
 
-    def test_hobbies_section_is_rendered_when_present(self, profile, content) -> None:
+    def test_hobbies_cannot_be_written_by_the_composer(self, content) -> None:
+        """Hobbies are verbatim from ``profile.json``, like education.
+
+        ``CvContent`` carried a ``hobbies`` field with no profile source
+        behind it, which made a composer the only thing that could ever fill
+        it -- strictly worse than the employer/date case, which at least has
+        something to copy and verify against. Structural absence is the
+        guarantee: with no field, the template cannot render a generated one.
+        """
+        assert "hobbies" not in CvContent.model_fields
+
+
+class TestHobbies:
+    def test_the_section_is_rendered_from_the_profile(self, profile, content) -> None:
         html = assemble(profile, content)
         assert "Hobbies" in html
         assert "Bouldering, long-distance cycling." in html
 
-    def test_hobbies_section_is_omitted_when_absent(self, profile, content) -> None:
-        without = content.model_copy(update={"hobbies": None})
-        assert "Hobbies" not in assemble(profile, without)
+    def test_the_section_is_omitted_when_the_profile_has_none(self, profile, content) -> None:
+        """``Profile.hobbies`` defaults to "", so an absent one must not leave
+        a bare "Hobbies" heading over nothing -- the same dangling-heading bug
+        ``trim.py`` avoids for an employer whose last bullet goes."""
+        without = profile.model_copy(update={"hobbies": ""})
+        assert "Hobbies" not in assemble(without, content)
 
 
 class TestStylesheet:

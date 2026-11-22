@@ -170,7 +170,7 @@ not the primary mechanism — which is the point.
 | Experience | company, title, dates, URL | bullets (≤ 3 lines each) |
 | Education | all | — |
 | Projects | name, dates, Code/App URLs | *what* (≤ 2), *how* (≤ 3) |
-| Hobbies | all | — |
+| Hobbies | all (`Profile.hobbies`) | — |
 
 ### Layout constants live in Python
 
@@ -206,7 +206,7 @@ BUDGET = {"summary": 5, "bullet": 3, "project_what": 2,
 | Type | Change | Driven by |
 |---|---|---|
 | `Evidence` | `+ kind: EvidenceKind`, `+ links: tuple[Link, ...]` | Projects section |
-| `Profile` | `+ phone: str` | contact line |
+| `Profile` | `+ phone: str`, `+ hobbies: str` | contact line, Hobbies section |
 | `Position` | `+ url: HttpUrl \| None` | company hyperlink |
 | `Education` | `+ url: HttpUrl \| None` | school hyperlink |
 | new | `Bullet`, `SelectionPlan`, `Violation`, `CvManifest` | — |

@@ -50,14 +50,21 @@ class CvEntry(BaseModel):
 
 
 class CvContent(BaseModel):
-    """Everything on the page that is not a fixed header or footer."""
+    """Everything on the page a model is allowed to write.
+
+    Deliberately narrow. There is no field for a name, an email, a degree or a
+    hobbies line, so the template cannot render a generated one -- the renderer
+    reads those off ``Profile`` instead. The fields that *are* here and still
+    hold hard facts (``CvEntry.label``, ``period``, ``detail``) are copied from
+    the profile by ``compose.plan``, and the content verifier checks them back
+    against it byte for byte.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     summary: str
     experience: tuple[CvEntry, ...] = ()
     projects: tuple[CvEntry, ...] = ()
-    hobbies: str | None = None
 
     @property
     def all_bullets(self) -> tuple[CvBullet, ...]:

@@ -49,10 +49,9 @@ class TestAllBullets:
             summary="A summary.",
             experience=(entry("Northwind", ("a", 0), ("b", 2)),),
             projects=(entry("Lazy Apply", ("c", 1)),),
-            hobbies=None,
         )
         assert [b.text for b in content.all_bullets] == ["a", "b", "c"]
 
     def test_is_empty_when_there_are_no_entries(self) -> None:
-        content = CvContent(summary="A summary.", experience=(), projects=(), hobbies=None)
+        content = CvContent(summary="A summary.", experience=(), projects=())
         assert content.all_bullets == ()
