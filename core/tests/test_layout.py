@@ -27,11 +27,32 @@ class TestDerivedBudget:
     def test_one_body_line_is_twelve_point_six_five(self) -> None:
         assert round(layout.LINE_PT, 2) == 12.65
 
-    def test_usable_height_excludes_both_margins(self) -> None:
-        assert round(layout.USABLE_PT, 1) == 697.7
 
-    def test_a_page_holds_fifty_five_body_lines(self) -> None:
-        assert layout.MAX_LINES == 55
+class TestPublicSurface:
+    def test_every_exported_constant_has_a_consumer(self) -> None:
+        """A constant whose only reader is a test is not a transcription --
+        it is a number nothing can be wrong about.
+
+        ``MAX_LINES``, ``USABLE_PT`` and ``PAGE_WIDTH_IN`` were exactly that:
+        asserted here, read nowhere. They were kept on the premise that the
+        trim loop reasons about page capacity before rendering, which the
+        shipped loop does not -- it renders, then asks the renderer. Each
+        name below is read by ``cv.css.j2``, ``lines_for``,
+        ``verify.layout`` or ``assert_fonts_available``; pinning the set is
+        what stops a decorative one from drifting back in.
+        """
+        assert {name for name in vars(layout) if name.isupper() and not name.startswith("_")} == {
+            "FONT_STACK",
+            "BODY_PT",
+            "NAME_PT",
+            "CONTACT_PT",
+            "SECTION_PT",
+            "LINE_HEIGHT",
+            "PAGE",
+            "MARGIN_IN",
+            "LINE_PT",
+            "BUDGET",
+        }
 
 
 class TestLinesFor:

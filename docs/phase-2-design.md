@@ -174,9 +174,16 @@ not the primary mechanism — which is the point.
 
 ### Layout constants live in Python
 
-The trim loop needs `LINE_PT` and `MAX_LINES` to reason before rendering, so
-Python must own the numbers. If the stylesheet owned them too they would
-drift.
+The stylesheet is **generated** from these values, and `verify.layout` checks
+measured boxes against `BUDGET` in the same units, so Python must own the
+numbers. If the stylesheet owned a second copy they would drift, and the drift
+would be invisible — a budget check passing against a stylesheet that says
+something else.
+
+The page-capacity arithmetic below is design-time reasoning, not code: the
+trim loop renders first and asks the renderer for real boxes, because a
+character count says nothing about line count in a proportional font. `USABLE_PT`
+and `MAX_LINES` were briefly shipped as constants and nothing ever read them.
 
 This is the pattern already proven in `docs/diagrams/build.py`: values in
 Python, stylesheet authored with `var(--token)`, resolved at build time,
@@ -193,9 +200,11 @@ LINE_HEIGHT = 1.15
 MARGIN_IN   = 1.0
 PAGE        = "A4"
 
-LINE_PT   = BODY_PT * LINE_HEIGHT              # 12.65
-USABLE_PT = (11.69 - 2 * MARGIN_IN) * 72       # 697.7
-MAX_LINES = int(USABLE_PT // LINE_PT)          # 55
+LINE_PT     = BODY_PT * LINE_HEIGHT            # 12.65
+
+# derivation, kept as prose on BUDGET rather than as code:
+#   (11.69 - 2 * MARGIN_IN) in * 72 = 697.7pt usable
+#   697.7 // 12.65                  = 55 body lines
 
 BUDGET = {"summary": 5, "bullet": 3, "project_what": 2,
           "project_how": 3, "hobbies": 1}
