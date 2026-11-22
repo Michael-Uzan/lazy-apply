@@ -110,6 +110,10 @@ def plan(
         role, report, profile, evidence = _plan_inputs(
             role_file, settings, top_k=top_k, fake=fake, in_memory=in_memory, run=run
         )
+        # Inside the try, not after it: build_plan refuses employment evidence
+        # whose employer is not in profile.json, which is a data mistake for
+        # the user to fix and must read as one rather than as a traceback.
+        selection = build_plan(report=report, role=role, profile=profile, evidence=evidence)
     except (
         ParseError,
         ExtractionError,
@@ -120,7 +124,6 @@ def plan(
     ) as exc:
         raise abort(str(exc)) from exc
 
-    selection = build_plan(report=report, role=role, profile=profile, evidence=evidence)
     by_id = {ev.evidence_id: ev for ev in evidence}
 
     typer.echo(f"{role.title}\nverdict   {report.verdict.value.upper()}")

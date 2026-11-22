@@ -15,15 +15,18 @@ from __future__ import annotations
 
 from lazyapply_core.domain import (
     Evidence,
+    EvidenceKind,
     FitReport,
     MatchStatus,
     PlanEntry,
+    Position,
     PositionPlan,
     Profile,
     RequirementKind,
     Role,
     SelectionPlan,
 )
+from lazyapply_core.ingest.slug import slugify
 
 _RANK = {
     (RequirementKind.MUST_HAVE, MatchStatus.STRONG): 0,
@@ -102,22 +105,63 @@ def _position_plan(
     by_id: dict[str, Evidence],
     profile: Profile,
 ) -> PositionPlan:
+    """One CV heading, with its hard facts sourced as strictly as possible.
+
+    ``label``, ``period``, ``detail`` and ``url`` are the employer's name,
+    dates and job title -- the four fields ``docs/phase-2-design.md`` marks
+    verbatim from ``profile.json``, and the four slice 7 will compare byte for
+    byte. They used to be read off ``sample``: an arbitrary evidence block,
+    picked by ``next()`` over dict order, whose front matter repeats the
+    company and dates for the embedder's benefit with nothing checking that
+    repetition. A CV could therefore print the front matter's spelling of an
+    employer, and the hard-fact check would then be comparing code's output
+    against a second unverified copy rather than against the profile.
+
+    ``sample`` still supplies ``kind`` and ``links``, which are properties of
+    the evidence rather than of a position, and it supplies everything for a
+    PROJECT -- a project has no ``Profile.position`` by design, so its name,
+    dates and links exist only in front matter.
+    """
     sample = next(ev for ev in by_id.values() if ev.position_id == position_id)
-    position = next(
-        (p for p in profile.positions if p.company == sample.company),
-        None,
-    )
+    position = _position_for(position_id, profile)
+
+    if position is not None:
+        label, detail = position.company, position.title
+        period, url = _period(position.start, position.end), position.url
+    elif sample.kind is EvidenceKind.PROJECT:
+        label, detail = sample.context or position_id, sample.role or ""
+        period, url = _period(sample.start, sample.end), None
+    else:
+        raise ValueError(
+            f"no profile position matches employment evidence for {position_id!r} "
+            f"(front matter says {sample.company!r}); add it to profile.json or "
+            f"re-ingest the evidence, because every hard fact on that CV heading "
+            f"would otherwise come from unverified front matter"
+        )
 
     return PositionPlan(
         position_id=position_id,
-        label=sample.context or position_id,
+        label=label,
         kind=sample.kind,
-        detail=position.title if position else (sample.role or ""),
-        period=_period(sample.start, sample.end),
-        url=position.url if position else None,
+        detail=detail,
+        period=period,
+        url=url,
         links=sample.links,
         entries=tuple(sorted(entries, key=lambda entry: entry.rank)),
     )
+
+
+def _position_for(position_id: str, profile: Profile) -> Position | None:
+    """The profile position this group of evidence belongs to.
+
+    Joined on the slug, not on ``company ==``, because the slug is already the
+    key the plan groups by: ``Evidence.position_id`` is ``slugify(company)``,
+    assigned by the parser. An exact string join is a second, stricter notion
+    of identity living beside the first, and it fails open -- "Northwind
+    trading" in front matter would silently stop matching "Northwind Trading"
+    in the profile while still grouping under the same heading.
+    """
+    return next((p for p in profile.positions if slugify(p.company) == position_id), None)
 
 
 def _period(start: str | None, end: str | None) -> str:

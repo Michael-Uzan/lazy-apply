@@ -3,6 +3,8 @@
 Pure code. No model, no network. This is where the CV's shape is decided.
 """
 
+import pytest
+
 from lazyapply_core.compose.plan import build_plan, rank_for
 from lazyapply_core.domain import MatchStatus, Position, RequirementKind
 
@@ -132,3 +134,77 @@ class TestBuildPlan:
         plan = build_plan(**fixtures)
         northwind_plan = next(p for p in plan.positions if p.position_id == "northwind-trading")
         assert str(northwind_plan.url) == "https://example.com/northwind"
+
+
+class TestHardFactsComeFromTheProfile:
+    """``label``, ``period``, ``detail`` and ``url`` are hard facts.
+
+    They print on the CV as the employer's name, dates and job title, and
+    ``docs/phase-2-design.md`` lists all four as verbatim from ``profile.json``.
+    Evidence front matter is hand-written prose beside hand-written prose: it
+    repeats the company and dates for the embedder's benefit, and nothing
+    checks that repetition against the profile. Reading the plan's hard facts
+    off it means slice 7's byte-identical check would be comparing the code's
+    own output against a second, unverified copy.
+    """
+
+    def test_the_profile_wins_when_evidence_front_matter_drifts(self, fit_fixtures_strong) -> None:
+        """Drift the evidence's spelling, dates and job title all at once.
+
+        Every assertion here is needed to pin a different field. The shipped
+        code already read ``detail`` and ``url`` from the profile, so a test
+        of those alone proves nothing; ``label`` and ``period`` came from the
+        evidence, and an implementation that fixed only one of them passes the
+        other's assertion.
+        """
+        fixtures = dict(fit_fixtures_strong)
+        fixtures["evidence"] = tuple(
+            ev.model_copy(
+                update={"company": "northwind trading", "role": "Junior Dev", "start": "2019-01"}
+            )
+            if ev.position_id == "northwind-trading"
+            else ev
+            for ev in fixtures["evidence"]
+        )
+
+        plan = build_plan(**fixtures)
+        northwind = next(p for p in plan.positions if p.position_id == "northwind-trading")
+        assert northwind.label == "Northwind Trading"
+        assert northwind.detail == "Senior Full-Stack Engineer"
+        assert northwind.period == "2022–present"
+
+    def test_a_project_still_takes_its_facts_from_the_evidence(self, fit_fixtures_strong) -> None:
+        """A project has no ``Profile.position`` by design -- its name, dates
+        and links live only in evidence front matter.
+
+        Without this, "always prefer the profile" and "refuse anything the
+        profile cannot confirm" look identical, and the second would delete
+        the Projects section from every CV.
+        """
+        plan = build_plan(**fit_fixtures_strong)
+        project = next(p for p in plan.positions if p.position_id == "lazy-apply")
+        assert project.label == "Lazy Apply"
+        assert project.period.startswith("2026")
+        assert project.url is None
+
+    def test_employment_with_no_profile_position_is_refused(self, fit_fixtures_strong) -> None:
+        """Renaming an employer in ``profile.json`` without re-ingesting its
+        evidence leaves the heading with no verifiable source for any of its
+        four hard facts. Falling back to the front matter would print the
+        stale name as though the profile had said it.
+        """
+        fixtures = dict(fit_fixtures_strong)
+        profile = fixtures["profile"]
+        fixtures["profile"] = profile.model_copy(
+            update={
+                "positions": tuple(
+                    p.model_copy(update={"company": "Northwind Holdings"})
+                    if p.company == "Northwind Trading"
+                    else p
+                    for p in profile.positions
+                )
+            }
+        )
+
+        with pytest.raises(ValueError, match="northwind-trading"):
+            build_plan(**fixtures)

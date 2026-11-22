@@ -1,6 +1,7 @@
 """`lazyapply cv --preview` -- a real PDF from profile.json, no model."""
 
 import json
+import shutil
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -133,3 +134,40 @@ def test_plan_key_is_identical_across_two_separate_runs(seeded_cache) -> None:
     assert key_one == key_two
     assert len(key_one) == 16
     assert all(c in "0123456789abcdef" for c in key_one)
+
+
+def test_plan_aborts_cleanly_when_an_employer_is_missing_from_the_profile(
+    tmp_path: Path, seeded_cache
+) -> None:
+    """``build_plan`` refuses employment evidence it cannot source from the
+    profile, and that refusal reaches the user as a message, not a traceback.
+
+    ``exit_code == 1`` alone proves nothing -- an uncaught ValueError also
+    exits 1. ``result.exception`` is the discriminator, exactly as in the
+    missing-profile test above: Click reports the raw ``ValueError`` when it
+    escapes the command, and a plain ``SystemExit`` when ``abort()`` handles
+    it. This is why ``build_plan`` sits inside the command's try block.
+    """
+    data = tmp_path / "data"
+    shutil.copytree(EXAMPLE, data)
+    profile = json.loads((data / "profile.json").read_text())
+    profile["positions"][0]["company"] = "Northwind Holdings"
+    (data / "profile.json").write_text(json.dumps(profile))
+
+    result = runner.invoke(
+        app,
+        [
+            "plan",
+            str(EXAMPLE / "roles/strong-match.txt"),
+            "--data-dir",
+            str(data),
+            "--cache-dir",
+            str(seeded_cache),
+            "--fake",
+            "--in-memory",
+        ],
+    )
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit), result.exc_info
+    assert "Traceback" not in result.output
+    assert "northwind-trading" in result.stdout
