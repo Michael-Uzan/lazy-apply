@@ -2,15 +2,35 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from lazyapply_core.config import REPO_ROOT
-from lazyapply_core.domain import Evidence
+from lazyapply_core.config import REPO_ROOT, Thresholds
+from lazyapply_core.domain import (
+    Evidence,
+    EvidencePack,
+    MatchStatus,
+    Profile,
+    Requirement,
+    RequirementCategory,
+    RequirementEvidence,
+    RequirementKind,
+    Role,
+    ScoredEvidence,
+)
+from lazyapply_core.evaluate.engine import evaluate_fit
+from lazyapply_core.evaluate.fake import FakeEvaluator
+from lazyapply_core.evaluate.schema import JudgedRequirement, Judgment
+from lazyapply_core.ingest.parser import parse_evidence
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.ingest.profile import profile_version as _profile_version
 
-EXAMPLE_CACHE = REPO_ROOT / "data/example/cache/roles"
+EXAMPLE_DIR = REPO_ROOT / "data/example"
+EXAMPLE_CACHE = EXAMPLE_DIR / "cache/roles"
 
 
 @pytest.fixture
@@ -45,3 +65,132 @@ def evidence() -> Evidence:
         tags=("react", "typescript"),
         source_file="evidence/northwind.md",
     )
+
+
+def _cached_role(cache_file: str, raw_file: str) -> Role:
+    """A Role built from a committed extraction, rather than a hand-typed one.
+
+    Hand-typing requirement ids would silently drift from the ones the
+    golden eval and the cache actually use -- this reads the same file both
+    reference.
+    """
+    cached: dict[str, Any] = json.loads((EXAMPLE_CACHE / cache_file).read_text())
+    requirements = tuple(
+        Requirement(
+            id=r["id"],
+            text=r["text"],
+            kind=RequirementKind(r["kind"]),
+            category=RequirementCategory(r["category"]),
+        )
+        for r in cached["requirements"]
+    )
+    return Role(
+        role_id=cache_file.removesuffix(".json"),
+        title=cached["title"],
+        company=cached["company"],
+        raw_text=(EXAMPLE_DIR / "roles" / raw_file).read_text(),
+        requirements=requirements,
+    )
+
+
+def _all_evidence() -> tuple[Evidence, ...]:
+    """Every block from the example profile's hand-authored evidence files,
+    parsed the same way ingest parses them -- so a fixture id typo fails as
+    an unknown-citation error, not as a silently different story."""
+    evidence_dir = EXAMPLE_DIR / "evidence"
+    return tuple(
+        ev
+        for md_file in sorted(evidence_dir.glob("*.md"))
+        for ev in parse_evidence(md_file.read_text(), source_file=f"evidence/{md_file.name}")
+    )
+
+
+def _by_title(evidence: tuple[Evidence, ...], title: str) -> Evidence:
+    return next(ev for ev in evidence if ev.title == title)
+
+
+def _report_for(role: Role, profile: Profile, hits: dict[str, tuple[Evidence, ...]]) -> Any:
+    """Run the real evaluate_fit pipeline with a FakeEvaluator, so the report
+    is grounded by the same citation verifier the real model's output goes
+    through -- not merely assembled by hand."""
+    pack = EvidencePack(
+        role_id=role.role_id,
+        items=tuple(
+            RequirementEvidence(
+                requirement=req,
+                hits=tuple(ScoredEvidence(evidence=ev, score=0.8) for ev in hits.get(req.id, ())),
+            )
+            for req in role.requirements
+        ),
+    )
+    judgment = Judgment(
+        matches=[
+            JudgedRequirement(
+                requirement_id=req.id,
+                status=MatchStatus.STRONG if hits.get(req.id) else MatchStatus.NONE,
+                evidence_ids=[ev.evidence_id for ev in hits.get(req.id, ())],
+                rationale=f"evidence for {req.id}" if hits.get(req.id) else "no match",
+            )
+            for req in role.requirements
+        ]
+    )
+    return evaluate_fit(
+        role,
+        pack,
+        profile,
+        evaluator=FakeEvaluator(judgment),
+        thresholds=Thresholds(),
+        profile_version=_profile_version(profile),
+    )
+
+
+@pytest.fixture
+def fit_fixtures_strong() -> dict[str, Any]:
+    """A rich match: the fintech posting against the example profile.
+
+    ``architecture_ownership`` is deliberately answered by evidence from two
+    different positions (an employer and a project), so the grouping and
+    links tests have a plan with more than one position to tell apart --
+    a one-entry, one-position plan would pass under several wrong groupings.
+    """
+    profile = load_profile(EXAMPLE_DIR / "profile.json")
+    evidence = _all_evidence()
+    role = _cached_role("207aace0a6157aff.json", "strong-match.txt")
+
+    trading_dashboard = _by_title(evidence, "Real-time trading dashboard")
+    graphql_federation = _by_title(evidence, "GraphQL federation across four services")
+    event_driven_pipeline = _by_title(evidence, "Event-driven order pipeline")
+    clinical_etl = _by_title(evidence, "Python ETL for clinical data")
+    mentoring = _by_title(evidence, "Mentoring and code review culture")
+    grounded_rag = _by_title(evidence, "Grounded RAG fit engine")
+
+    hits = {
+        "react_production": (trading_dashboard,),
+        "typescript": (trading_dashboard,),
+        "api_design": (graphql_federation,),
+        "nodejs_services": (graphql_federation,),
+        "postgres_data_modelling": (clinical_etl,),
+        "realtime_browser": (trading_dashboard,),
+        "performance_work": (trading_dashboard,),
+        "architecture_ownership": (graphql_federation, grounded_rag),
+        "fintech_domain": (trading_dashboard,),
+        "event_driven": (event_driven_pipeline,),
+        "mentoring_tech_lead": (mentoring,),
+    }
+
+    report = _report_for(role, profile, hits)
+    return {"report": report, "role": role, "profile": profile, "evidence": evidence}
+
+
+@pytest.fixture
+def fit_fixtures_weak() -> dict[str, Any]:
+    """A barely-matching posting: embedded firmware against a full-stack
+    profile. Every requirement -- ``medical_regulatory`` included -- scores
+    NONE, which is exactly what the exclusion test needs: an id that is
+    present in the role and genuinely unanswered, not merely absent."""
+    profile = load_profile(EXAMPLE_DIR / "profile.json")
+    evidence = _all_evidence()
+    role = _cached_role("57da82c49b1ec0a6.json", "bad-match.txt")
+
+    report = _report_for(role, profile, hits={})
+    return {"report": report, "role": role, "profile": profile, "evidence": evidence}
