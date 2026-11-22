@@ -46,6 +46,18 @@ class Settings(BaseSettings):
     judgment_model: str = "claude-haiku-4-5"
     embedding_model: str = "voyage-3-lite"
 
+    composition_model: str = "claude-haiku-4-5"
+    """Writes the CV's bullets and summary. Arrives in the next slice.
+
+    It exists already because ``compose.keys.plan_key`` folds a model id into
+    a key that identifies *composed bullets*, and the only model setting on
+    hand was ``judgment_model`` -- the fit evaluator's. Threading that one
+    read correctly today purely because the two values coincide, while meaning
+    something false: changing the evaluator's model would have invalidated
+    every stored CV, and changing the composer's would not have invalidated
+    any. Same default, so no key changes when this lands.
+    """
+
     # --- Vector store -------------------------------------------------------
     collection_alias: str = "evidence"
     """Stable name the app always queries."""

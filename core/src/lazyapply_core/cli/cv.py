@@ -134,7 +134,9 @@ def plan(
             ids = ", ".join(entry.evidence_ids)
             typer.echo(f"  rank {entry.rank}  {entry.requirement_id:<28}  {ids}")
 
-    key = plan_key(selection, by_id=by_id, model_id=settings.judgment_model)
+    # composition_model, not judgment_model: the key identifies the bullets a
+    # composer will write, not the verdict an evaluator reached about them.
+    key = plan_key(selection, by_id=by_id, model_id=settings.composition_model)
     typer.echo(f"\nplan_key  {key}")
 
 

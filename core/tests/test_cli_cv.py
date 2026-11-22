@@ -7,7 +7,11 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
-from lazyapply_core.config import REPO_ROOT
+from lazyapply_core.cli.cv import _plan_inputs
+from lazyapply_core.compose.keys import plan_key
+from lazyapply_core.compose.plan import build_plan
+from lazyapply_core.config import REPO_ROOT, load_settings
+from lazyapply_core.telemetry import Run
 
 runner = CliRunner()
 EXAMPLE = REPO_ROOT / "data/example"
@@ -171,3 +175,58 @@ def test_plan_aborts_cleanly_when_an_employer_is_missing_from_the_profile(
     assert isinstance(result.exception, SystemExit), result.exc_info
     assert "Traceback" not in result.output
     assert "northwind-trading" in result.stdout
+
+
+def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
+    seeded_cache, monkeypatch
+) -> None:
+    """``plan_key`` identifies composed bullets, so the model folded into it
+    must be the one that composes them -- not ``judgment_model``, which is the
+    fit evaluator's.
+
+    ``COMPOSITION_MODEL`` is overridden to something ``judgment_model`` is
+    not, which is the only way this test can fail on the wrong setting: both
+    default to ``claude-haiku-4-5``, so the command read correctly by
+    coincidence and a test against the defaults would prove nothing.
+
+    The key is recomputed rather than compared across two runs -- two runs of
+    the same bug agree with each other. Recomputing is what makes the printed
+    hash checkable against what it claims to mean. Only the key is recomputed
+    here, from the same inputs the command used: reimplementing the pipeline
+    would test the fixtures, not the key.
+    """
+    monkeypatch.setenv("COMPOSITION_MODEL", "claude-sonnet-4-5")
+
+    args = [
+        "plan",
+        str(EXAMPLE / "roles/strong-match.txt"),
+        "--data-dir",
+        str(EXAMPLE),
+        "--cache-dir",
+        str(seeded_cache),
+        "--fake",
+        "--in-memory",
+    ]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.stdout
+
+    settings = load_settings(EXAMPLE, seeded_cache)
+    assert settings.composition_model == "claude-sonnet-4-5"
+    assert settings.judgment_model != settings.composition_model
+
+    role, report, profile, evidence = _plan_inputs(
+        EXAMPLE / "roles/strong-match.txt",
+        settings,
+        top_k=3,
+        fake=True,
+        in_memory=True,
+        run=Run.for_command("plan", settings, enabled=False),
+    )
+    selection = build_plan(report=report, role=role, profile=profile, evidence=evidence)
+    expected = plan_key(
+        selection,
+        by_id={ev.evidence_id: ev for ev in evidence},
+        model_id=settings.composition_model,
+    )
+
+    assert _plan_key(result.stdout) == expected
