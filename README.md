@@ -78,6 +78,15 @@ cd core
 uv run pytest            # offline: no API key or Qdrant needed
 ```
 
+CV rendering uses WeasyPrint, which needs Pango/GLib/gdk-pixbuf installed via
+the system package manager — on macOS, `brew install pango gdk-pixbuf
+libffi`. On Apple Silicon, Homebrew puts those libraries in `/opt/homebrew/lib`,
+which the dynamic loader does not search by default; `lazyapply cv` and
+`uv run pytest` both detect that and relaunch themselves once with
+`DYLD_FALLBACK_LIBRARY_PATH` set, so no manual `export` is needed. If that
+relaunch still fails (Homebrew not installed, or installed somewhere else),
+the error names the `brew install` command and the `export` to run by hand.
+
 Run against the committed sample data (fictional profile, two job postings):
 
 ```bash
