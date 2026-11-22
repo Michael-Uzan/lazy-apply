@@ -86,6 +86,16 @@ which the dynamic loader does not search by default; `lazyapply cv` and
 `DYLD_FALLBACK_LIBRARY_PATH` set, so no manual `export` is needed. If that
 relaunch still fails (Homebrew not installed, or installed somewhere else),
 the error names the `brew install` command and the `export` to run by hand.
+The relaunch is arranged in `core/pyproject.toml`'s pytest config rather than
+shipped as a plugin entry point, so installing `lazyapply-core` never touches
+anyone else's pytest process.
+
+**The CV layout tests currently require macOS with Arial installed.** Two
+things pin them to this machine: `assert_fonts_available` rejects the
+metric-identical substitutes a Linux box would supply for Arial, and
+`test_weasy.py`'s wrap width — like `test_render_loop.py`'s "bullets that fit
+one page" count — is a real measurement taken here, not arithmetic. Everything
+else in the suite is platform-independent.
 
 Run against the committed sample data (fictional profile, two job postings):
 

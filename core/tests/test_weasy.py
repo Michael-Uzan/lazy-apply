@@ -3,7 +3,11 @@
 These tests run offline -- WeasyPrint is a pure-Python renderer, no browser.
 """
 
+import tomllib
+from typing import Any
+
 from lazyapply_core.compose.render.weasy import assert_fonts_available, render_pdf
+from lazyapply_core.config import REPO_ROOT
 
 MINIMAL = """<!doctype html><html><head><style>
 @page { size: A4; margin: 1in; }
@@ -74,3 +78,33 @@ class TestFonts:
         line-height calculation in this package is wrong while the PDF still
         looks plausible. Fail loudly instead."""
         assert_fonts_available()
+
+
+class TestBootstrapBlastRadius:
+    """The DYLD relaunch is justified, but it must not escape this repository.
+
+    ``weasy.py`` triggers ``import_weasyprint()`` at module import, from any
+    context. Registering it as a ``pytest11`` entry point meant anyone who
+    installed ``lazyapply-core`` got their *own* pytest process re-exec'd with
+    a mutated environment, for a library they may never have imported. The
+    early load is still needed -- pytest's output capturing swallows a
+    relaunch triggered after conftest loading starts -- so it is arranged in
+    this repo's own pytest config, which ships in no wheel.
+    """
+
+    def test_no_pytest_plugin_is_declared_in_the_package_metadata(self) -> None:
+        declared = _pyproject()["project"].get("entry-points", {})
+        assert "pytest11" not in declared
+
+    def test_the_early_load_is_still_arranged_for_this_repo(self) -> None:
+        """The other half, and not optional. Deleting the entry point without
+        replacing it would satisfy the test above while quietly restoring the
+        bug it was added for: a relaunch during collection inherits the
+        capture manager's file descriptors, so a failing test's traceback
+        vanishes."""
+        addopts = _pyproject()["tool"]["pytest"]["ini_options"]["addopts"]
+        assert "-p lazyapply_core.compose.render.weasy" in addopts
+
+
+def _pyproject() -> dict[str, Any]:
+    return tomllib.loads((REPO_ROOT / "core/pyproject.toml").read_text())

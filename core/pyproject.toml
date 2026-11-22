@@ -18,14 +18,6 @@ dependencies = [
 [project.scripts]
 lazyapply = "lazyapply_core.cli:app"
 
-[project.entry-points.pytest11]
-# Imported before pytest's output capturing starts (see
-# compose/render/_dyld_bootstrap.py) -- that is the only point where the
-# DYLD_FALLBACK_LIBRARY_PATH relaunch on Apple Silicon can run without
-# swallowing output. weasy.py calls import_weasyprint() at module level, so
-# importing it here is what actually triggers the check this early.
-lazyapply-weasy-bootstrap = "lazyapply_core.compose.render.weasy"
-
 [dependency-groups]
 dev = [
     "pytest>=8.3",
@@ -44,6 +36,17 @@ packages = ["src/lazyapply_core"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+# Loads weasy.py -- and so runs import_weasyprint() -- during pytest's
+# pre-parse, before output capturing starts. That timing is the whole point:
+# see compose/render/_dyld_bootstrap.py, where a relaunch triggered any later
+# inherits the capture manager's redirected file descriptors and a failing
+# test's traceback is silently lost.
+#
+# Here rather than as a `pytest11` entry point in [project]: an entry point
+# ships in the wheel's metadata, so anyone who installed lazyapply-core got
+# their own pytest process re-exec'd with a mutated DYLD environment for a
+# library they may never import. This file is in no wheel.
+addopts = "-p lazyapply_core.compose.render.weasy"
 
 [tool.ruff]
 line-length = 100
