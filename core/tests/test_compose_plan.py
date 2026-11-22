@@ -6,7 +6,7 @@ Pure code. No model, no network. This is where the CV's shape is decided.
 import pytest
 
 from lazyapply_core.compose.plan import build_plan, rank_for
-from lazyapply_core.domain import MatchStatus, Position, RequirementKind
+from lazyapply_core.domain import EvidenceKind, MatchStatus, Position, RequirementKind
 
 
 class TestRanking:
@@ -208,3 +208,49 @@ class TestHardFactsComeFromTheProfile:
 
         with pytest.raises(ValueError, match="northwind-trading"):
             build_plan(**fixtures)
+
+    def test_a_project_never_consults_the_profile_even_on_a_slug_collision(
+        self, fit_fixtures_strong
+    ) -> None:
+        """ "A project has no ``Profile.position`` by design" has to be enforced
+        by the branch order, not just documented.
+
+        Checking ``position is not None`` before the kind lets a project whose
+        name slugs to the same string as some company inherit that position's
+        label, title, dates and url -- a wrong job title and a wrong URL on a
+        project heading. ``"Lazy-Apply"`` and ``"Lazy Apply"`` both slug to
+        ``lazy-apply``, so a single hyphen in profile.json is enough.
+
+        Catches exactly that order: with the position branch first, this
+        returns ``label='Lazy-Apply'``, ``detail='Chief Confuser'``,
+        ``period='2010-2011'`` and the wrong url. Asserting only ``label``
+        would not notice the url leak, and the url is the field that then
+        shows up as a spurious LINK_MISMATCH -- the Projects block renders
+        ``entry.links``, never ``entry.url``, so the expected set would carry
+        a URL the page cannot emit.
+        """
+        fixtures = dict(fit_fixtures_strong)
+        profile = fixtures["profile"]
+        fixtures["profile"] = profile.model_copy(
+            update={
+                "positions": (
+                    *profile.positions,
+                    Position(
+                        company="Lazy-Apply",
+                        title="Chief Confuser",
+                        start="2010-01",
+                        end="2011-01",
+                        url="https://wrong.example.com",
+                    ),
+                )
+            }
+        )
+
+        plan = build_plan(**fixtures)
+        project = next(p for p in plan.positions if p.position_id == "lazy-apply")
+        assert project.kind is EvidenceKind.PROJECT
+        assert project.label == "Lazy Apply"
+        assert project.detail == ""
+        assert project.period.startswith("2026")
+        assert project.url is None
+        assert {link.label for link in project.links} == {"Code", "App"}

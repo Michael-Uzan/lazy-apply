@@ -121,16 +121,26 @@ def _position_plan(
     the evidence rather than of a position, and it supplies everything for a
     PROJECT -- a project has no ``Profile.position`` by design, so its name,
     dates and links exist only in front matter.
+
+    The PROJECT branch is tested *first*, and the profile lookup happens
+    inside the employment branch rather than above the ``if``, so "a project
+    has no profile position" is enforced by the control flow instead of merely
+    asserted in this docstring. Checking ``position is not None`` first let a
+    project whose name slugs to the same string as some company inherit that
+    position's label, title, dates and url: "Lazy-Apply" in profile.json and
+    "Lazy Apply" in front matter both slug to ``lazy-apply``, which is enough
+    to print a wrong job title and a wrong URL on a project heading -- and the
+    URL then reads as a LINK_MISMATCH, since the Projects block renders
+    ``entry.links`` and never ``entry.url``.
     """
     sample = next(ev for ev in by_id.values() if ev.position_id == position_id)
-    position = _position_for(position_id, profile)
 
-    if position is not None:
-        label, detail = position.company, position.title
-        period, url = _period(position.start, position.end), position.url
-    elif sample.kind is EvidenceKind.PROJECT:
+    if sample.kind is EvidenceKind.PROJECT:
         label, detail = sample.context or position_id, sample.role or ""
         period, url = _period(sample.start, sample.end), None
+    elif (position := _position_for(position_id, profile)) is not None:
+        label, detail = position.company, position.title
+        period, url = _period(position.start, position.end), position.url
     else:
         raise ValueError(
             f"no profile position matches employment evidence for {position_id!r} "
