@@ -17,6 +17,7 @@ sends to an employer:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NamedTuple
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
@@ -31,6 +32,49 @@ _env = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
+
+
+class ContactItem(NamedTuple):
+    """One piece of the contact line, hyperlinked or not."""
+
+    label: str
+    url: str | None = None
+
+
+def contact_items(profile: Profile) -> tuple[ContactItem, ...]:
+    """The contact line's parts, with every empty field already removed.
+
+    Deciding *how many* separators a line needs is not work for an inline
+    Jinja expression, and the template proved it: it printed ``profile.phone``
+    unconditionally, so a profile without one -- the default, since
+    ``Profile.phone`` is ``""`` -- rendered a CV whose contact line opened with
+    a stray "| ". Dropping the empties here lets the template join on
+    ``loop.first``, which makes a leading, trailing or doubled separator
+    unrepresentable rather than merely unlikely.
+
+    ``location`` is in this list because it was on no page at all:
+    ``profile.json`` carries "Tel Aviv, Israel" and nothing ever rendered it.
+    """
+    fields = (profile.location, profile.phone, profile.email)
+    return (
+        *(ContactItem(value) for value in fields if value),
+        *(ContactItem(link.label, str(link.url)) for link in profile.links),
+    )
+
+
+def _year(value: str) -> str:
+    """The year out of a ``YearMonth`` profile date, e.g. "2018-06" -> "2018".
+
+    Education rendered ``graduated`` raw, so one page carried two date
+    conventions from the same profile: "2018-06" under Education beside
+    "2022–present" under Experience. Years everywhere -- the month a degree
+    was awarded is not something an employer reads, and ``period`` has no
+    month to show for an open-ended job anyway.
+    """
+    return value[:4]
+
+
+_env.filters["year"] = _year
 
 
 def _stylesheet() -> str:
@@ -57,5 +101,6 @@ def assemble(profile: Profile, content: CvContent) -> str:
     return _env.get_template("cv.html.j2").render(
         profile=profile,
         content=content,
+        contact=contact_items(profile),
         stylesheet=_stylesheet(),
     )

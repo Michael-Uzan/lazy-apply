@@ -4,6 +4,8 @@ Hard facts must appear byte-identically. The assembler is the last place they
 can be corrupted before the PDF, so these tests assert on exact strings.
 """
 
+import re
+
 import pytest
 
 from lazyapply_core.compose.render.assemble import assemble
@@ -64,6 +66,73 @@ def content() -> CvContent:
         projects=(),
         hobbies="Bouldering, long-distance cycling.",
     )
+
+
+def line(html: str, css_class: str) -> str:
+    """The text of the first ``<p class="...">``, tags gone, spaces collapsed.
+
+    Asserting on the *whole* line rather than on substrings is the point. The
+    three defects this guards against -- a leading "| " where an empty phone
+    used to be, a missing location, a raw "2018-06" -- are all invisible to a
+    substring check, and two of them are defects of what sits *between* the
+    facts rather than of the facts themselves.
+    """
+    block = re.search(rf'<p class="{css_class}">(.*?)</p>', html, re.S)
+    assert block is not None, f"no <p class={css_class!r}> in the document"
+    return " ".join(re.sub(r"<[^>]+>", "", block.group(1)).split())
+
+
+class TestContactLine:
+    def test_every_contact_field_appears_once_separated_by_pipes(self, profile, content) -> None:
+        assert line(assemble(profile, content), "contact") == (
+            "Tel Aviv | 052-5555555 | jane@example.com | Github"
+        )
+
+    def test_an_absent_phone_leaves_no_orphan_separator(self, profile, content) -> None:
+        """``Profile.phone`` defaults to "" and the example profile has none,
+        so this was the shipped preview: the template printed the phone
+        unconditionally and the line opened with a stray "| ".
+
+        Equality, not ``not line.startswith("|")``: the weaker check also
+        passes an implementation that drops the phone -- or every separator --
+        which is why the test above exists beside this one.
+        """
+        without = profile.model_copy(update={"phone": ""})
+        assert line(assemble(without, content), "contact") == (
+            "Tel Aviv | jane@example.com | Github"
+        )
+
+    def test_location_is_rendered(self, profile, content) -> None:
+        """It was carried in the Profile and printed nowhere."""
+        assert "Tel Aviv" in line(assemble(profile, content), "contact")
+
+    def test_a_profile_with_no_links_still_has_no_trailing_separator(
+        self, profile, content
+    ) -> None:
+        """The links loop appended the last items, so an empty ``links`` is
+        the only way to catch a separator orphaned at the *end* rather than
+        the start."""
+        bare = profile.model_copy(update={"links": (), "phone": ""})
+        assert line(assemble(bare, content), "contact") == "Tel Aviv | jane@example.com"
+
+
+class TestDateConventions:
+    def test_education_uses_the_same_date_convention_as_experience(self, profile, content) -> None:
+        """One page showed "2018-06" under Education and "2022-present" under
+        Experience -- two conventions for the same profile's dates. Years win:
+        the month a degree was awarded is not something an employer reads.
+
+        Both lines are asserted, and by equality. ``"2018" in html`` would
+        pass unchanged on the raw "2018-06"; pinning only the education line
+        would not notice a ``| year`` filter applied to ``period`` as well,
+        flattening "2022–present" to "2022".
+        """
+        html = assemble(profile, content)
+        assert line(html, "entry-head") == (
+            "Northwind Trading | 2022–present | Senior Full-Stack Engineer"
+        )
+        education = re.split(r"<h2>Education</h2>", html)[1]
+        assert line(education, "entry-head") == "Technion | 2018 | B.Sc, Computer Science"
 
 
 class TestHardFacts:

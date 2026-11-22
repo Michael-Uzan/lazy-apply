@@ -9,9 +9,10 @@
 
 <p class="name">{{ profile.name }}</p>
 <p class="contact">
-  {{ profile.phone }}
-  {%- for link in profile.links %} | <a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
-  | {{ profile.email }}
+  {%- for item in contact %}
+  {%- if not loop.first %} | {% endif %}
+  {%- if item.url %}<a href="{{ item.url }}">{{ item.label }}</a>{% else %}{{ item.label }}{% endif %}
+  {%- endfor %}
 </p>
 
 <h2>Summary</h2>
@@ -35,7 +36,7 @@
 {% for item in profile.education %}
 <p class="entry-head">
   {% if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}
-  | {{ item.graduated }} | {{ item.degree }}
+  | {{ item.graduated | year }} | {{ item.degree }}
 </p>
 {% endfor %}
 {% endif %}
