@@ -22,6 +22,7 @@ from lazyapply_core.domain.fit import (
 )
 from lazyapply_core.domain.links import Link
 from lazyapply_core.domain.pack import EvidencePack, RequirementEvidence
+from lazyapply_core.domain.plan import PlanEntry, PositionPlan, SelectionPlan
 from lazyapply_core.domain.profile import Education, Position, Profile
 from lazyapply_core.domain.role import (
     Requirement,
@@ -44,7 +45,9 @@ __all__ = [
     "FitReport",
     "Link",
     "MatchStatus",
+    "PlanEntry",
     "Position",
+    "PositionPlan",
     "Profile",
     "Requirement",
     "RequirementCategory",
@@ -53,6 +56,7 @@ __all__ = [
     "RequirementMatch",
     "Role",
     "ScoredEvidence",
+    "SelectionPlan",
     "Verdict",
     "Violation",
     "ViolationKind",

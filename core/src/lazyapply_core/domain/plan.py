@@ -1,0 +1,69 @@
+"""The selection plan: what the composer is asked to write, before it writes.
+
+Produced by pure code from a FitReport and an EvidencePack. Everything the
+model needs is decided here -- which evidence serves which requirement, which
+position it belongs under, and how important it is -- so the model's only job
+is prose.
+
+The plan is also what makes dedup cheap. Two job postings that produce the
+same plan produce the same CV by construction, and the plan is computed before
+a single token is spent.
+"""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+from lazyapply_core.domain.evidence import EvidenceId, EvidenceKind
+from lazyapply_core.domain.links import Link
+
+
+class PlanEntry(BaseModel):
+    """One requirement, and the evidence chosen to answer it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    requirement_id: str
+    evidence_ids: tuple[EvidenceId, ...] = Field(min_length=1)
+    """At least one. An entry with no evidence would produce a bullet with
+    nothing to cite, which the content verifier would reject anyway."""
+
+    rank: int = Field(ge=0)
+    """0 is most important. Derived from the requirement's kind and the
+    model's match status in the FitReport:
+
+        must-have + STRONG      0
+        must-have + PARTIAL     1
+        nice-to-have + STRONG   2
+        nice-to-have + PARTIAL  3
+    """
+
+
+class PositionPlan(BaseModel):
+    """One employer or project, and everything to be written about it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    position_id: str
+    label: str
+    kind: EvidenceKind
+    detail: str
+    """Job title for employment; empty for a project."""
+
+    period: str
+    url: HttpUrl | None = None
+    links: tuple[Link, ...] = ()
+    entries: tuple[PlanEntry, ...] = ()
+
+
+class SelectionPlan(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    role_id: str
+    profile_version: str
+    positions: tuple[PositionPlan, ...] = ()
+
+    @property
+    def entries(self) -> tuple[PlanEntry, ...]:
+        """Every entry, in position order."""
+        return tuple(entry for position in self.positions for entry in position.entries)
