@@ -53,10 +53,16 @@ def contact_items(profile: Profile) -> tuple[ContactItem, ...]:
     ``loop.first``, which makes a leading, trailing or doubled separator
     unrepresentable rather than merely unlikely.
 
-    ``location`` is in this list because it was on no page at all:
-    ``profile.json`` carries "Tel Aviv, Israel" and nothing ever rendered it.
+    ``location`` is deliberately absent. It was briefly added here, on the
+    grounds that ``profile.json`` carried "Tel Aviv, Israel" and no page ever
+    rendered it -- but the reference CV has no location line, and a field
+    existing is not a reason to print it. It stays a hard fact: ``render_facts``
+    still injects it into the matching prompt, where it answers questions
+    about relocation and work eligibility.
+
+    Email leads, because that is the line's job -- it is how someone replies.
     """
-    fields = (profile.location, profile.phone, profile.email)
+    fields = (profile.email, profile.phone)
     return (
         *(ContactItem(value) for value in fields if value),
         *(ContactItem(link.label, str(link.url)) for link in profile.links),

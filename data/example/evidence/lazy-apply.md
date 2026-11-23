@@ -20,7 +20,7 @@ and a pure function owns the verdict. Measured recall@3 of 0.955 and MRR of
 ## Offline-testable AI architecture
 tags: [python, pytest, protocols, testing]
 
-Put protocol seams behind every external service — embedder, vector store,
-extractor, evaluator — each with an offline fake. The whole suite runs in under
+Put protocol seams behind every external service - embedder, vector store,
+extractor, evaluator - each with an offline fake. The whole suite runs in under
 two seconds with no API key and no database, which is what made it practical to
 unit-test the parts that decide a user-visible outcome.

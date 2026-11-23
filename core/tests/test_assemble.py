@@ -85,8 +85,28 @@ def line(html: str, css_class: str) -> str:
 class TestContactLine:
     def test_every_contact_field_appears_once_separated_by_pipes(self, profile, content) -> None:
         assert line(assemble(profile, content), "contact") == (
-            "Tel Aviv | 052-5555555 | jane@example.com | Github"
+            "jane@example.com | 052-5555555 | Github"
         )
+
+    def test_the_email_comes_first(self, profile, content) -> None:
+        """The contact line's job is to be replied to. Catches an order
+        inherited from the Profile's field order rather than chosen."""
+        assert line(assemble(profile, content), "contact").startswith("jane@example.com")
+
+    def test_the_location_is_not_on_the_page(self, profile, content) -> None:
+        """It was briefly rendered, on the grounds that profile.json carried
+        it and nothing printed it. The reference CV has no location line, and
+        a field existing is not a reason to print it. Catches it drifting
+        back in, which is exactly how it arrived the first time."""
+        assert "Tel Aviv" not in assemble(profile, content)
+
+    def test_the_location_is_still_a_hard_fact(self, profile) -> None:
+        """Absent from the page, present in the prompt -- it answers questions
+        about relocation and work eligibility. Catches a "fix" that deletes
+        the field rather than stops rendering it."""
+        from lazyapply_core.evaluate.render import render_facts
+
+        assert "Tel Aviv" in render_facts(profile)
 
     def test_an_absent_phone_leaves_no_orphan_separator(self, profile, content) -> None:
         """``Profile.phone`` defaults to "" and the example profile has none,
@@ -98,13 +118,7 @@ class TestContactLine:
         which is why the test above exists beside this one.
         """
         without = profile.model_copy(update={"phone": ""})
-        assert line(assemble(without, content), "contact") == (
-            "Tel Aviv | jane@example.com | Github"
-        )
-
-    def test_location_is_rendered(self, profile, content) -> None:
-        """It was carried in the Profile and printed nowhere."""
-        assert "Tel Aviv" in line(assemble(profile, content), "contact")
+        assert line(assemble(without, content), "contact") == "jane@example.com | Github"
 
     def test_a_profile_with_no_links_still_has_no_trailing_separator(
         self, profile, content
@@ -113,7 +127,7 @@ class TestContactLine:
         the only way to catch a separator orphaned at the *end* rather than
         the start."""
         bare = profile.model_copy(update={"links": (), "phone": ""})
-        assert line(assemble(bare, content), "contact") == "Tel Aviv | jane@example.com"
+        assert line(assemble(bare, content), "contact") == "jane@example.com"
 
 
 class TestDateConventions:

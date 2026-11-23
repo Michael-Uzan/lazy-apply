@@ -26,6 +26,15 @@ body {
   margin: 0;
 }
 
+/* Every block below sets a TOP margin only, never both.
+
+   The docx puts w:before="200" and w:after="200" on each paragraph -- 10pt
+   on both sides -- and transcribing both literally is what pushed a one-page
+   CV onto two. Word treats the pair as one gap between two paragraphs; CSS
+   here adds them, so every gap came out at 20pt and the page spent roughly
+   30 of its 55 lines on whitespace. One margin per gap reproduces what the
+   document actually looks like. */
+
 /* Section headings: bold AND underlined, with equal space above and below.
    The underline is what separates a section from the entry head below it,
    which is also bold -- without it the two read as one run of bold text. */
@@ -33,7 +42,7 @@ h2 {
   font-size: {{ section_pt }}pt;
   font-weight: bold;
   text-decoration: underline;
-  margin: {{ block_space_pt }}pt 0 {{ block_space_pt }}pt 0;
+  margin: {{ block_space_pt }}pt 0 0 0;
 }
 
 /* An employer or project heading, in three parts.
@@ -44,9 +53,18 @@ h2 {
    does nothing at all. Underlining the whole heading therefore struck
    through the dates and the job title with no way to opt them out, which is
    exactly what shipped. */
-.entry-head {
+p.entry-head {
   font-weight: normal;
   margin: {{ block_space_pt }}pt 0 0 0;
+}
+
+/* Education entries are list items, so the list already supplies the space
+   above the first and below the last. Giving each one the standalone
+   heading's top margin as well put a 10pt gap between every degree -- the
+   two rules stacking, not a spacing value being wrong. */
+li.entry-head {
+  font-weight: normal;
+  margin: 0;
 }
 
 /* The employer, school or project: bold and underlined, and blue when it
@@ -71,7 +89,7 @@ h2 {
    w:before="0" on the ones in between. That single gap under an entry head
    is what makes three jobs read as three blocks. */
 ul {
-  margin: {{ block_space_pt }}pt 0;
+  margin: {{ block_space_pt }}pt 0 0 0;
   padding: 0;
   list-style: none;
 }
@@ -90,7 +108,7 @@ li::before {
 
 .summary,
 .hobbies {
-  margin: 0 0 {{ block_space_pt }}pt 0;
+  margin: {{ block_space_pt }}pt 0 0 0;
 }
 
 a {
