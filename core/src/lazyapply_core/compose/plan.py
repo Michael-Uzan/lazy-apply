@@ -9,6 +9,13 @@ Three rules:
   is organised by employer, not by requirement.
 - Every entry carries a rank, so the trim loop can drop the weakest content
   without asking anything to be rewritten.
+
+Note what is *not* here: how many bullets each position keeps. That is
+``quota.py``, applied by the graph's ``select`` node on this function's
+output. Grouping and hard facts are one job; how much of a job to write about
+is another, and keeping them apart is what lets this module's tests say
+"this requirement is cited from two positions" without a page budget
+silently deciding otherwise.
 """
 
 from __future__ import annotations

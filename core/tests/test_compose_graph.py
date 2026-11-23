@@ -108,3 +108,44 @@ class TestGate:
         Catches a bare "cannot compose"."""
         with pytest.raises(CompositionError, match="skip"):
             compose_cv(composer=FakeComposer(), **inputs(fit_fixtures_weak))
+
+
+class TestQuotaIsApplied:
+    """The quota has to be *in* the pipeline, not merely implemented.
+
+    ``quota.py`` is unit-tested on its own, and all of it would still pass if
+    nothing ever called it. These two tests are the ones that fail if the
+    ``select`` node stops applying it -- which is a live risk, because the cut
+    used to live in ``build_plan`` and was moved out of it.
+    """
+
+    def test_no_position_exceeds_its_ceiling(self, fit_fixtures_strong: dict[str, Any]) -> None:
+        from lazyapply_core.compose.quota import limit_for
+
+        result = compose_cv(composer=FakeComposer(), **inputs(fit_fixtures_strong))
+        by_recency = sorted(result.plan.positions, key=lambda p: p.period, reverse=True)
+
+        for index, position in enumerate(by_recency):
+            assert len(position.entries) <= limit_for(index, position.kind)
+
+    def test_every_bullet_brings_a_block_the_others_did_not(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The repetition the first real CV showed, caught end to end: five
+        bullets restating one dashboard migration because five requirements
+        had selected that block.
+
+        "At least one block no earlier entry claimed" rather than "no
+        repeated ids anywhere" -- an entry drawing on a written-about block
+        *and* a fresh one is allowed, and asserting strict uniqueness would
+        fail on a plan the quota is right to keep.
+        """
+        result = compose_cv(composer=FakeComposer(), **inputs(fit_fixtures_strong))
+
+        for position in result.plan.positions:
+            claimed: set[str] = set()
+            for entry in position.entries:
+                assert not claimed.issuperset(entry.evidence_ids), (
+                    f"{position.position_id}/{entry.requirement_id} says nothing new"
+                )
+                claimed.update(entry.evidence_ids)

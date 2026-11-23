@@ -30,6 +30,7 @@ from langgraph.graph import END, START, StateGraph
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.compose.content import build_content
 from lazyapply_core.compose.plan import build_plan
+from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.domain import (
@@ -102,15 +103,23 @@ def build_graph(composer: Composer) -> Any:
 
 
 def select(state: ComposeState) -> ComposeState:
-    """Decide what will be written, before anything is."""
-    return {
-        "plan": build_plan(
-            report=state["report"],
-            role=state["role"],
-            profile=state["profile"],
-            evidence=tuple(state["evidence"].values()),
-        )
-    }
+    """Decide what will be written, before anything is.
+
+    Two stages, deliberately separate. ``build_plan`` groups the matched
+    requirements by employer and sources each heading's hard facts;
+    ``apply_quota`` then cuts each position to what the page holds. The cut
+    belongs here rather than inside ``build_plan`` so that grouping can be
+    tested without a page budget quietly deciding the answer -- and it
+    belongs *before* ``compose_node`` so the model is never paid to write a
+    bullet the trim loop would discard.
+    """
+    plan = build_plan(
+        report=state["report"],
+        role=state["role"],
+        profile=state["profile"],
+        evidence=tuple(state["evidence"].values()),
+    )
+    return {"plan": plan.model_copy(update={"positions": apply_quota(plan.positions)})}
 
 
 def compose_node(composer: Composer) -> Callable[[ComposeState], ComposeState]:
