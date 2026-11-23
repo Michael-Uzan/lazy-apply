@@ -261,3 +261,97 @@ print("weasyprint" in sys.modules)
     )
 
     assert result.stdout.strip() == "False", result.stderr
+
+
+class TestComposeCommand:
+    def test_a_posting_produces_a_one_page_pdf_offline(
+        self, tmp_path: Path, seeded_cache: Path
+    ) -> None:
+        """The slice's runnable deliverable. Catches a CLI wired to the
+        preview path regardless of its arguments.
+
+        ``--top-k 5`` rather than the default 3, because the limiter offline
+        is retrieval and not judgment: the fake embedder's ranking is noise,
+        so its top 3 per requirement leaves blocks the overlap evaluator
+        needs out of the pack entirely, and this posting lands BORDERLINE for
+        a reason that has nothing to do with the composer. At 5 the pack
+        holds the whole catalogue, strong-match reaches GENERATE (100%
+        coverage, 97) and bad-match still reaches SKIP (19%, 25) -- both
+        demos intact.
+        """
+        out = tmp_path / "cv.pdf"
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/strong-match.txt"),
+                "--out",
+                str(out),
+                "--data-dir",
+                str(EXAMPLE),
+                "--cache-dir",
+                str(seeded_cache),
+                "--top-k",
+                "5",
+                "--fake",
+                "--in-memory",
+                "--no-telemetry",
+            ],
+        )
+
+        assert result.exit_code == 0, result.stdout
+        assert out.read_bytes().startswith(b"%PDF")
+        assert "1 page" in result.stdout
+
+    def test_preview_and_a_posting_together_are_refused(self, tmp_path: Path) -> None:
+        """They are two different jobs: one renders placeholders, one spends
+        money. Catches a silent precedence rule, where --preview would quietly
+        win and the user would get a placeholder CV they thought was
+        tailored."""
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/strong-match.txt"),
+                "--preview",
+                "--out",
+                str(tmp_path / "cv.pdf"),
+                "--data-dir",
+                str(EXAMPLE),
+            ],
+        )
+
+        assert result.exit_code == 1
+        assert "not both" in result.stdout
+
+    def test_neither_a_posting_nor_preview_is_refused(self) -> None:
+        result = runner.invoke(app, ["cv", "--data-dir", str(EXAMPLE)])
+
+        assert result.exit_code == 1
+        assert "not both" in result.stdout
+
+    def test_a_skip_verdict_reports_the_verdict_rather_than_a_traceback(
+        self, tmp_path: Path, seeded_cache: Path
+    ) -> None:
+        """A posting the user does not fit is a fact to report, not a crash.
+        Catches a CompositionError escaping the except clause."""
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/bad-match.txt"),
+                "--out",
+                str(tmp_path / "cv.pdf"),
+                "--data-dir",
+                str(EXAMPLE),
+                "--cache-dir",
+                str(seeded_cache),
+                "--fake",
+                "--in-memory",
+                "--no-telemetry",
+            ],
+        )
+
+        assert result.exit_code == 1
+        assert "lazyapply fit" in result.stdout
+        assert "Traceback" not in result.stdout

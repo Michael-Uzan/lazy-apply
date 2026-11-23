@@ -13,6 +13,7 @@ dependencies = [
     "pyyaml>=6.0",
     "jinja2>=3.1",
     "weasyprint>=63",
+    "langgraph>=1.2.24",
 ]
 
 [project.scripts]
@@ -64,4 +65,12 @@ files = ["src/lazyapply_core"]
 [[tool.mypy.overrides]]
 # WeasyPrint ships no type stubs and no py.typed marker.
 module = ["weasyprint", "weasyprint.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# LangGraph's builder generics do not carry the state type through
+# .compile(), so the compiled graph's invoke() is untyped at the seam. The
+# nodes themselves are fully typed -- see compose/graph.py, where every one
+# takes and returns ComposeState.
+module = ["langgraph", "langgraph.*"]
 ignore_missing_imports = true

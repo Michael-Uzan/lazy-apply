@@ -26,10 +26,14 @@ from lazyapply_core.cli._shared import (
     run_for,
     settings_for,
 )
+from lazyapply_core.compose import build_composer
+from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.compose.keys import plan_key
+from lazyapply_core.compose.pipeline import compose_cv
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
+from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, FitReport, Profile, Role
 from lazyapply_core.embed import build_embedder
@@ -50,17 +54,32 @@ Preview = Annotated[
     typer.Option("--preview", help="Render placeholder prose instead of calling a model."),
 ]
 RoleFile = Annotated[Path, typer.Argument(help="Plain-text job posting.")]
+OptionalRoleFile = Annotated[
+    Path | None,
+    typer.Argument(help="Plain-text job posting. Omit it and pass --preview for a layout check."),
+]
 TopK = Annotated[int, typer.Option("--top-k", help="Candidates retrieved per requirement.")]
 
 
 def cv(
+    role_file: OptionalRoleFile = None,
     out: Out = Path("cv.pdf"),
     preview: Preview = False,
+    top_k: TopK = 3,
     data_dir: DataDir = None,
+    cache_dir: CacheDir = None,
+    fake: Fake = False,
+    in_memory: InMemory = False,
+    no_telemetry: NoTelemetry = False,
 ) -> None:
-    """Render a CV to PDF."""
-    if not preview:
-        raise abort("only --preview is implemented so far (the composer arrives in slice 6)")
+    """Render a CV to PDF.
+
+    With ``--preview`` and no posting, renders the template with the profile's
+    real hard facts and placeholder prose -- no model, no network, no spend.
+    With a posting, runs the fit check and composes a tailored CV from it.
+    """
+    if preview == bool(role_file):
+        raise abort("pass a role file, or --preview, but not both")
 
     # Imported here, not at module scope. ``cli/__init__`` imports every
     # command module to register it, so a module-level import would load
@@ -76,22 +95,65 @@ def cv(
         render_pdf,
     )
 
-    settings = settings_for(data_dir)
+    settings = settings_for(data_dir, cache_dir)
+    run = run_for("cv", settings, no_telemetry=no_telemetry)
 
     # A missing or malformed profile.json, or a font the machine doesn't have,
     # is a mistake for the user to fix -- not a crash to debug. Same stance as
     # fit.py: name the problem and stop, no traceback.
     try:
-        profile = load_profile(settings.profile_path)
         assert_fonts_available()
-        rendered = render_pdf(assemble(profile, placeholder_content(profile)))
-    except (ParseError, FontUnavailableError, ValueError) as exc:
+
+        if role_file is not None:
+            rendered, trims = _compose(
+                role_file, settings, top_k=top_k, fake=fake, in_memory=in_memory, run=run
+            )
+        else:
+            profile = load_profile(settings.profile_path)
+            rendered, trims = render_pdf(assemble(profile, placeholder_content(profile))), 0
+    except (
+        ParseError,
+        FontUnavailableError,
+        ExtractionError,
+        EmbeddingError,
+        EvaluationError,
+        CitationError,
+        CompositionError,
+        ValueError,
+    ) as exc:
         raise abort(str(exc)) from exc
 
     out.write_bytes(rendered.pdf)
 
     pages = rendered.page_count
-    typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''})")
+    trimmed = f", {trims} bullet{'s' if trims != 1 else ''} trimmed" if trims else ""
+    typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed})")
+
+
+def _compose(
+    role_file: Path,
+    settings: Settings,
+    *,
+    top_k: int,
+    fake: bool,
+    in_memory: bool,
+    run: Run,
+) -> tuple[RenderedCv, int]:
+    """Fit check, then compose. Shares ``_plan_inputs`` with ``plan``."""
+    if not role_file.is_file():
+        raise abort(f"role file not found: {role_file}")
+
+    role, report, profile, evidence = _plan_inputs(
+        role_file, settings, top_k=top_k, fake=fake, in_memory=in_memory, run=run
+    )
+    result = compose_cv(
+        report=report,
+        role=role,
+        profile=profile,
+        evidence={ev.evidence_id: ev for ev in evidence},
+        composer=build_composer(settings, fake=fake, run=run),
+    )
+    return result.rendered, result.trims
 
 
 def plan(
