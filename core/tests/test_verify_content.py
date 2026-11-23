@@ -13,7 +13,13 @@ from typing import Any
 
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
 from lazyapply_core.compose.verify.content import verify_content
-from lazyapply_core.domain import MatchStatus, RequirementKind, Violation, ViolationKind
+from lazyapply_core.domain import (
+    CvContent,
+    MatchStatus,
+    RequirementKind,
+    Violation,
+    ViolationKind,
+)
 
 
 def bullets(position_id: str, *specs: tuple[str, list[str], str]) -> dict[str, PositionBullets]:
@@ -27,15 +33,26 @@ def bullets(position_id: str, *specs: tuple[str, list[str], str]) -> dict[str, P
     }
 
 
-def run(fixtures: dict[str, Any], written: dict[str, PositionBullets]) -> tuple[Violation, ...]:
-    """Verify ``written`` against the real strong-match plan and report."""
+def run(
+    fixtures: dict[str, Any],
+    written: dict[str, PositionBullets],
+    *,
+    content: CvContent | None = None,
+) -> tuple[Violation, ...]:
+    """Verify ``written`` against the real strong-match plan.
+
+    ``content`` defaults to None, which is the bullet-stage call: the page
+    does not exist until the bridge has run, so the hard-fact check has
+    nothing to read.
+    """
     return verify_content(
         written,
-        report=fixtures["report"],
         role=fixtures["role"],
         plan=fixtures["plan"],
+        profile=fixtures["profile"],
         evidence=fixtures["by_id"],
         vocabulary=frozenset(),
+        content=content,
     )
 
 
@@ -156,9 +173,9 @@ class TestCoverage:
 
         violations = verify_content(
             {},
-            report=unmet,
             role=role,
             plan=plan,
+            profile=content_fixtures["profile"],
             evidence=content_fixtures["by_id"],
             vocabulary=frozenset(),
         )
@@ -223,9 +240,9 @@ class TestCoverage:
 
         violations = verify_content(
             written,
-            report=content_fixtures["report"],
             role=content_fixtures["role"],
             plan=quotaed,
+            profile=content_fixtures["profile"],
             evidence=content_fixtures["by_id"],
             vocabulary=frozenset(),
         )
@@ -254,9 +271,9 @@ class TestProseIsWired:
         prose = {ViolationKind.NUMBER, ViolationKind.TERM, ViolationKind.DURATION}
         violations = verify_content(
             content_fixtures["bullets"],
-            report=content_fixtures["report"],
             role=content_fixtures["role"],
             plan=content_fixtures["plan"],
+            profile=content_fixtures["profile"],
             evidence=content_fixtures["by_id"],
             vocabulary=build_vocabulary(
                 evidence=tuple(content_fixtures["by_id"].values()),
@@ -282,3 +299,40 @@ class TestProseIsWired:
         violations = run(content_fixtures, written)
 
         assert any(v.kind is ViolationKind.NUMBER for v in violations)
+
+
+class TestFactsAreWired:
+    """The orchestrator has to actually call the hard-fact check.
+
+    ``verify_content`` runs on the bullets, which exist before the bridge
+    assembles a ``CvContent``; the facts check needs the assembled page. So
+    ``content`` is optional, and these two tests are the only thing standing
+    between "optional" and "never passed".
+    """
+
+    def test_a_tampered_employer_reaches_the_orchestrator(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches facts.py existing but never being called -- which every
+        test in test_verify_facts.py would still pass."""
+        content = content_fixtures["content"]
+        tampered = content.model_copy(
+            update={
+                "experience": (
+                    content.experience[0].model_copy(update={"label": "Northwind Trading Ltd"}),
+                    *content.experience[1:],
+                )
+            }
+        )
+
+        violations = run(content_fixtures, content_fixtures["bullets"], content=tampered)
+
+        assert any(v.kind is ViolationKind.HARD_FACT for v in violations)
+
+    def test_no_content_runs_no_hard_fact_check(self, content_fixtures: dict[str, Any]) -> None:
+        """The bullet-stage call has no page to check yet. Catches a default
+        that fabricates an empty CvContent, which would report every planned
+        heading as missing from the page."""
+        violations = run(content_fixtures, content_fixtures["bullets"])
+
+        assert not [v for v in violations if v.kind is ViolationKind.HARD_FACT]

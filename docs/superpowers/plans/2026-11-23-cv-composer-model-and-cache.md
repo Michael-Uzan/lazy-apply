@@ -2934,7 +2934,7 @@ Four tasks. This is the slice the whole design is built around: **a plausible un
 **Interfaces:**
 - Produces:
   - `ViolationKind.CITATION`, `.NUMBER`, `.TERM`, `.DURATION`, `.HARD_FACT`, `.COVERAGE` (added alongside the three layout kinds).
-  - `verify_content(bullets, *, report, role, plan, evidence, vocabulary) -> tuple[Violation, ...]` — the orchestrator. Tasks 23 and 24 add the prose and facts checks to it; this task implements citations and coverage.
+  - `verify_content(bullets, *, role, plan, profile, evidence, vocabulary, content=None) -> tuple[Violation, ...]` — the orchestrator. Tasks 23 and 24 add the prose and facts checks to it; this task implements citations and coverage.
   - `Violation` gains `position_id: str = ""` so the repair cycle can route a failure back to the one position that caused it.
 
 - [ ] **Step 1: Write the failing test**
@@ -4459,7 +4459,6 @@ def verify(state: ComposeState) -> ComposeState:
     return {
         "violations": verify_content(
             state["bullets"],
-            report=state["report"],
             role=state["role"],
             plan=state["plan"],
             profile=state["profile"],
@@ -4518,7 +4517,6 @@ def recheck_coverage(state: ComposeState) -> ComposeState:
             *state.get("violations", ()),
             *verify_content(
                 _bullets_of(state["content"], state["bullets"]),
-                report=state["report"],
                 role=state["role"],
                 plan=state["plan"],
                 profile=state["profile"],

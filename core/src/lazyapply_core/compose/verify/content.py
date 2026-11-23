@@ -25,10 +25,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from lazyapply_core.compose.schema import PositionBullets
+from lazyapply_core.compose.verify.facts import verify_facts
 from lazyapply_core.compose.verify.prose import verify_prose
 from lazyapply_core.domain import (
+    CvContent,
     Evidence,
-    FitReport,
+    Profile,
     RequirementKind,
     Role,
     SelectionPlan,
@@ -40,35 +42,45 @@ from lazyapply_core.domain import (
 def verify_content(
     bullets: Mapping[str, PositionBullets],
     *,
-    report: FitReport,
     role: Role,
     plan: SelectionPlan,
+    profile: Profile,
     evidence: Mapping[str, Evidence],
     vocabulary: frozenset[str],
+    content: CvContent | None = None,
 ) -> tuple[Violation, ...]:
     """Every content check, in one pass.
 
     Args:
         bullets: what was written, keyed by ``position_id``.
-        report: the verdict these bullets are supposed to justify. Unused by
-            the checks implemented so far -- coverage reads the plan, for the
-            reason in ``_coverage`` -- and kept in the signature because the
-            hard-fact check (Task 24) compares against it.
         role: the posting, for requirement kinds.
         plan: what was asked for, and the source of every hard fact.
+        profile: the verbatim facts the plan's own headings are checked
+            against -- the second link of the hard-fact chain.
         evidence: every block in the pack, by id.
         vocabulary: the closed set of technologies anyone has claimed,
             from ``compose.vocab``. An empty set disables the term check,
             which is what the citation and coverage tests pass.
+        content: the assembled page, where there is one. Optional because
+            this function runs twice: once on the bullets, before the bridge
+            has anything to assemble, and once after. Passing an empty
+            ``CvContent`` instead of ``None`` would report every planned
+            heading as missing from a page that does not exist yet.
 
     The order is deliberate. Citations run first: an uncited line has no
     blocks for the number or term checks to read, so its prose violations
     would be meaningless noise beside the one that matters.
+
+    One function rather than two call sites, which is the property this
+    module's docstring claims: a second entry point in the graph would make
+    "there is one place that answers what is checked" false the first time
+    someone added a check to only one of them.
     """
     return (
         *_citations(bullets, evidence=evidence),
         *verify_prose(bullets, evidence=evidence, vocabulary=vocabulary),
         *_coverage(bullets, plan=plan, role=role),
+        *(verify_facts(content, plan=plan, profile=profile) if content is not None else ()),
     )
 
 
