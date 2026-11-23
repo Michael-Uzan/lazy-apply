@@ -44,7 +44,13 @@ times in one session -- 45, then 52 when line spacing was read as single,
 then 43 once spacing went back to 1.15 and the lists gained their 10pt
 margins. A page budget that shifted unnoticed is a trim loop trimming
 against the wrong page, which is the whole reason this constant is pinned
-rather than computed."""
+rather than computed.
+
+Dropping ``BLOCK_SPACE_PT`` from 10pt to 9pt left it at 43, and the
+measurement is worth keeping for what it says about the fixture: this CV has
+two spaced blocks (the summary and one entry head), so the change buys 2pt
+against a 12.65pt line. A realistic CV has nine such blocks, which is where
+the same 1pt buys back the line that mattered."""
 
 
 @pytest.fixture

@@ -41,12 +41,25 @@ paragraph properties are an artefact of how someone typed it; the rendered
 CV is the specification.
 """
 
-BLOCK_SPACE_PT = 10.0
-"""Space above and below a section heading, an entry head and the summary.
+BLOCK_SPACE_PT = 9.0
+"""Space above a section heading, an entry head and the summary.
 
-``w:before="200" w:after="200"`` twips; 200/20 = 10pt. This is the single
-biggest visual difference between the template and a stylesheet that sets
-only ``margin: 0`` -- the page reads as a wall of text without it.
+The docx says 10pt: ``w:before="200" w:after="200"`` twips, 200/20 = 10pt.
+This is the one constant here that is *not* the transcribed value, and the
+reason is measured rather than aesthetic. Michael's CV -- six employers, one
+project, nine section-level blocks -- comes to 25 text lines of a page that
+holds 55 at this spacing. At 10pt it overflows by a single line, and the trim
+loop drops his weakest bullet to fit. At 9pt it fits untrimmed.
+
+A 1pt difference is invisible; a dropped bullet is not. Note also what the
+docx actually specifies: 10pt *before and after*, which Word collapses
+between adjacent blocks and CSS does not. The stylesheet sets top margins
+only, so 10pt here already means something different from 10pt there -- this
+is a layout reproduced from a document, not a document rendered.
+
+Whatever this value is, it is the single biggest visual difference between
+the template and a stylesheet that sets only ``margin: 0``: the page reads as
+a wall of text without it.
 """
 
 BULLET_INDENT_IN = 0.5
