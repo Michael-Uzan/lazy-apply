@@ -4,14 +4,21 @@
   "location": "Tel Aviv, Israel",
   "email": "dana.levi@example.com",
   "links": [
-    { "label": "GitHub", "url": "https://github.com/example-dana" },
-    { "label": "LinkedIn", "url": "https://linkedin.com/in/example-dana" }
+    {
+      "label": "GitHub",
+      "url": "https://github.com/example-dana"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://linkedin.com/in/example-dana"
+    }
   ],
   "education": [
     {
       "degree": "B.Sc. Computer Science",
       "institution": "Technion",
-      "graduated": "2018-06"
+      "graduated": "2018-06",
+      "url": "https://www.technion.ac.il/en/"
     }
   ],
   "positions": [
@@ -19,18 +26,26 @@
       "company": "Northwind Trading",
       "title": "Senior Full-Stack Engineer",
       "start": "2022-03",
-      "end": "present"
+      "end": "present",
+      "url": "https://www.northwindtrading.example"
     },
     {
       "company": "Orchid Labs",
       "title": "Software Engineer",
       "start": "2018-09",
-      "end": "2022-02"
+      "end": "2022-02",
+      "url": "https://www.orchidlabs.example"
     }
   ],
   "stack": [
-    "TypeScript", "React", "Node.js", "Python", "PostgreSQL",
-    "GraphQL", "Docker", "AWS"
+    "TypeScript",
+    "React",
+    "Node.js",
+    "Python",
+    "PostgreSQL",
+    "GraphQL",
+    "Docker",
+    "AWS"
   ],
   "hobbies": "Bouldering, long-distance cycling, and restoring film cameras."
 }

@@ -36,23 +36,42 @@ h2 {
   margin: {{ block_space_pt }}pt 0 {{ block_space_pt }}pt 0;
 }
 
-/* An employer or project heading. Bold and underlined like the docx, with
-   the same space above it that a section heading gets -- that gap is what
-   stops three jobs running together into one block. */
+/* An employer or project heading, in three parts.
+
+   The underline and the bold live on the parts, never on the <p>. CSS
+   text-decoration propagates to inline descendants and a descendant cannot
+   take it back -- `text-decoration: none` on a child of an underlined parent
+   does nothing at all. Underlining the whole heading therefore struck
+   through the dates and the job title with no way to opt them out, which is
+   exactly what shipped. */
 .entry-head {
-  font-weight: bold;
-  text-decoration: underline;
+  font-weight: normal;
   margin: {{ block_space_pt }}pt 0 0 0;
 }
 
-/* The company is a hyperlink; the dates and the job title beside it are not,
-   so they are marked up separately and opt out of the heading's underline. */
-.entry-head .plain {
-  text-decoration: none;
+/* The employer, school or project: bold and underlined, and blue when it
+   carries a hyperlink, which in a real profile it always does. */
+.entry-head .who {
+  font-weight: bold;
+  text-decoration: underline;
 }
 
+/* The dates and the separators: regular weight, no underline. */
+.entry-head .meta {
+  font-weight: normal;
+}
+
+/* The job title or degree: bold, but not underlined. */
+.entry-head .what {
+  font-weight: bold;
+}
+
+/* 10pt above the first bullet and below the last, nothing between them --
+   w:before="200" on the first list paragraph, w:after="200" on the last,
+   w:before="0" on the ones in between. That single gap under an entry head
+   is what makes three jobs read as three blocks. */
 ul {
-  margin: 0;
+  margin: {{ block_space_pt }}pt 0;
   padding: 0;
   list-style: none;
 }
