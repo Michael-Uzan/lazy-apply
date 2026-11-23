@@ -68,7 +68,7 @@ def _year(value: str) -> str:
 
     Education rendered ``graduated`` raw, so one page carried two date
     conventions from the same profile: "2018-06" under Education beside
-    "2022–present" under Experience. Years everywhere -- the month a degree
+    "2022 - present" under Experience. Years everywhere -- the month a degree
     was awarded is not something an employer reads, and ``period`` has no
     month to show for an open-ended job anyway.
     """

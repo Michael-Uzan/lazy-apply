@@ -14,8 +14,9 @@ _PLACEHOLDER_BULLET = "Placeholder bullet showing how a tailored line occupies t
 
 
 def _period(position: Position) -> str:
-    """Format a position's dates the way the template expects: "2022-present"."""
-    return f"{position.start[:4]}–{'present' if position.end == 'present' else position.end[:4]}"
+    """Format a position's dates the way the template expects: "2022 - present"."""
+    finish = "present" if position.end == "present" else position.end[:4]
+    return f"{position.start[:4]} - {finish}"
 
 
 def placeholder_content(profile: Profile) -> CvContent:

@@ -27,6 +27,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from pydantic import HttpUrl
+
 from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.domain import (
@@ -96,12 +98,31 @@ def _entry(position: PositionPlan, written: PositionBullets) -> CvEntry:
 
     return CvEntry(
         label=position.label,
-        url=position.url,
+        url=position.url or _project_url(position),
         period=position.period,
         detail=position.detail,
         links=position.links,
         bullets=tuple(cv_bullets),
     )
+
+
+def _project_url(position: PositionPlan) -> HttpUrl | None:
+    """A project's own name links to its first link -- the repository.
+
+    The docx spells this out: "Project name (hyperlink to Gitbhub)". An
+    employer's URL comes from ``profile.json``; a project has no
+    ``Profile.position``, so the only URL it owns is the one its evidence
+    front matter declares, and the first one is the Code link by the author's
+    own ordering.
+
+    Reusing a URL the entry already carries in ``links`` rather than inventing
+    one keeps the link-fidelity check satisfied for free: ``verify.layout``
+    compares *sets* of URLs, so pointing a second anchor at an address already
+    expected adds nothing to either side.
+    """
+    if position.kind is not EvidenceKind.PROJECT or not position.links:
+        return None
+    return position.links[0].url
 
 
 def _budget(is_project: bool, index: int) -> str:
@@ -120,7 +141,7 @@ def _budget(is_project: bool, index: int) -> str:
 def _newest_first(entries: list[CvEntry]) -> tuple[CvEntry, ...]:
     """Most recent first by period, ties keeping the order the plan gave.
 
-    ``period`` is "2024–present" or "2021–2023", so a reverse string sort
+    ``period`` is "2024 - present" or "2021 - 2023", so a reverse string sort
     orders by start year and puts an open-ended job ahead of a finished one
     that began the same year ("p" sorts after any digit). ``sorted`` is
     stable, so two positions with identical periods -- two jobs held at once,

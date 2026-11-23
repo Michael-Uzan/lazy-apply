@@ -32,7 +32,7 @@ def written(*pairs: tuple[str, str]) -> PositionBullets:
 def employer(
     position_id: str = "northwind",
     *,
-    period: str = "2022–present",
+    period: str = "2022 - present",
     entries: tuple[PlanEntry, ...] = (),
 ) -> PositionPlan:
     return PositionPlan(
@@ -53,7 +53,7 @@ def project(
         label="Lazy Apply",
         kind=EvidenceKind.PROJECT,
         detail="",
-        period="2026–present",
+        period="2026 - present",
         links=(Link(label="Code", url="https://github.com/example/lazy-apply"),),
         entries=entries,
     )
@@ -148,7 +148,7 @@ class TestHardFacts:
         cv_entry = content.experience[0]
         assert (cv_entry.label, cv_entry.period, cv_entry.detail) == (
             "Northwind",
-            "2022–present",
+            "2022 - present",
             "Senior Engineer",
         )
 
@@ -189,9 +189,9 @@ class TestShape:
         not an order anyone reads a CV in. Catches passing plan order
         through."""
         plan = plan_of(
-            employer("storyball", period="2019–2021", entries=(entry("a", 0),)),
-            employer("leverate", period="2025–present", entries=(entry("b", 0),)),
-            employer("faintlines", period="2021–2023", entries=(entry("c", 0),)),
+            employer("storyball", period="2019 - 2021", entries=(entry("a", 0),)),
+            employer("leverate", period="2025 - present", entries=(entry("b", 0),)),
+            employer("faintlines", period="2021 - 2023", entries=(entry("c", 0),)),
         )
         content = build_content(
             plan,
@@ -210,8 +210,8 @@ class TestShape:
         unstable sort, which would swap them between runs and so between
         cache entries."""
         plan = plan_of(
-            employer("imagine-spaces", period="2024–2025", entries=(entry("a", 0),)),
-            employer("byond-xr", period="2024–2025", entries=(entry("b", 0),)),
+            employer("imagine-spaces", period="2024 - 2025", entries=(entry("a", 0),)),
+            employer("byond-xr", period="2024 - 2025", entries=(entry("b", 0),)),
         )
         bullets = {"imagine-spaces": written(("a", "A")), "byond-xr": written(("b", "B"))}
 

@@ -13,7 +13,7 @@ from lazyapply_core.domain import CvBullet, CvContent, CvEntry
 def entry(label: str, *ranks: int) -> CvEntry:
     return CvEntry(
         label=label,
-        period="2022–present",
+        period="2022 - present",
         detail="Engineer",
         bullets=tuple(CvBullet(text=f"{label} bullet {r}", rank=r) for r in ranks),
     )
@@ -53,8 +53,10 @@ class TestDropOrder:
         second = CvBullet(text=duplicate_text, rank=9)
         cv = content(
             entry("Acme", 0),
-            CvEntry(label="Northwind", period="2022–present", detail="Engineer", bullets=(first,)),
-            CvEntry(label="Orchid", period="2022–present", detail="Engineer", bullets=(second,)),
+            CvEntry(
+                label="Northwind", period="2022 - present", detail="Engineer", bullets=(first,)
+            ),
+            CvEntry(label="Orchid", period="2022 - present", detail="Engineer", bullets=(second,)),
         )
 
         trimmed = trim_once(cv)

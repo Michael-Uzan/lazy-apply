@@ -27,26 +27,24 @@ LONG = (
     "of the page so that the trim loop has something real to remove, repeated "
     "until the document cannot possibly fit on a single A4 page. "
 ) * 3
-"""Seven rendered lines, against a ``bullet`` budget of three. Over budget on
+"""Eight rendered lines, against a ``bullet`` budget of three. Over budget on
 its own, so trimming other bullets can never make this one legal."""
 
 SHORT = "Shipped the trading dashboard and measured the result."
 """One rendered line -- inside the per-bullet budget, so a document built from
 these can only ever be too *long*, never too tall in one element."""
 
-PAGEFUL = 51
+PAGEFUL = 43
 """The most ``SHORT`` bullets that still fit one page, measured on this machine
 with the profile fixture below. Like ``test_weasy.py``'s wrap width, this is a
-real measurement rather than arithmetic: 51 renders one page, 52 renders two.
+real measurement rather than arithmetic: 43 renders one page, 44 renders two.
 
-It was 45 until the stylesheet was corrected against the docx: single line
-spacing instead of 1.15 buys back roughly seven bullets, and the 10pt of
-space the template puts around each heading spends a little of that. This
-profile fixture carries no education, links or hobbies, so it has fewer
-headings than a real CV and keeps more of the gain. Either way the number
-has to be re-measured whenever the stylesheet moves,
-which is the point of pinning it: a page budget that shifted unnoticed is a
-trim loop trimming against the wrong page."""
+Re-measure it whenever the stylesheet moves. It has already moved three
+times in one session -- 45, then 52 when line spacing was read as single,
+then 43 once spacing went back to 1.15 and the lists gained their 10pt
+margins. A page budget that shifted unnoticed is a trim loop trimming
+against the wrong page, which is the whole reason this constant is pinned
+rather than computed."""
 
 
 @pytest.fixture
@@ -72,7 +70,7 @@ def cv(n: int, *, text: str = SHORT, ranks: Sequence[int] | None = None) -> CvCo
         experience=(
             CvEntry(
                 label="Northwind Trading",
-                period="2022–present",
+                period="2022 - present",
                 detail="Senior Full-Stack Engineer",
                 bullets=tuple(CvBullet(text=text, rank=r) for r in values),
             ),
@@ -87,7 +85,7 @@ class TestFits:
             experience=(
                 CvEntry(
                     label="Northwind Trading",
-                    period="2022–present",
+                    period="2022 - present",
                     detail="Senior Full-Stack Engineer",
                     bullets=(CvBullet(text="Shipped the dashboard.", rank=0),),
                 ),
@@ -117,19 +115,24 @@ class TestTrims:
     def test_a_violation_trimming_cannot_shrink_is_reported_immediately(self, profile) -> None:
         """One over-long bullet is a rewrite request, not a trim request.
 
-        Six ``LONG`` bullets fit one page after a few drops, but each surviving
-        bullet is still seven lines against a budget of three. No drop shortens
-        an element, so the loop must say so on the first render rather than
-        spending four more on a violation it cannot affect.
+        Five ``LONG`` bullets fit one page as they are, but each one is eight
+        lines against a budget of three. No drop shortens an element, so the
+        loop must say so on the first render rather than spending four more
+        on a violation it cannot affect.
+
+        The count is five rather than six because the stylesheet changed: at
+        1.15 line spacing a sixth ``LONG`` bullet spills onto a second page,
+        which would add a ``PAGE_COUNT`` violation and turn this into a test
+        of two things at once.
 
         ``trims == 0`` is what makes this a real test: asserting only that the
         result carries a ``LINE_BUDGET`` violation would pass the old loop too,
         which reported the same violation after five wasted renders.
         """
-        result = render_to_fit(profile, cv(6, text=LONG))
+        result = render_to_fit(profile, cv(5, text=LONG))
         assert result.trims == 0
         assert {v.kind for v in result.violations} == {ViolationKind.LINE_BUDGET}
-        assert len(result.violations) == 6  # one per over-long bullet, all still present
+        assert len(result.violations) == 5  # one per over-long bullet, all still present
 
     def test_an_unfixable_violation_wins_even_beside_a_fixable_one(self, profile) -> None:
         """Ten ``LONG`` bullets overflow the page *and* break the per-bullet
@@ -210,7 +213,7 @@ def project(**overrides) -> CvContent:
     """
     entry = CvEntry(
         label="Lazy Apply",
-        period="2026–present",
+        period="2026 - present",
         detail="",
         links=(Link(label="Code", url=CODE_URL), Link(label="App", url=APP_URL)),
         bullets=(CvBullet(text=SHORT, rank=0),),

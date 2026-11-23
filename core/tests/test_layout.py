@@ -14,18 +14,16 @@ class TestConstants:
         assert layout.BODY_PT == 11.0
         assert layout.FONT_STACK.startswith("Arial")
 
-    def test_line_height_matches_the_docx(self) -> None:
-        """Single, not 1.15.
+    def test_line_height_matches_the_reference_cv(self) -> None:
+        """1.15, from ``docDefaults``' ``w:line="276"``.
 
-        ``docDefaults`` says ``w:line="276"`` -- 1.15 -- and that is what was
-        transcribed first. But every paragraph in the document overrides it
-        with ``w:line="240" w:lineRule="auto"``, and a default only applies
-        where nothing overrides it. The stylesheet is generated from this
-        number and ``verify.layout`` measures against it, so getting it wrong
-        made every budget check compare a rendered box to a ruler 15% too
-        long.
+        The docx disagrees with itself: every paragraph in the placeholder
+        overrides the default with ``w:line="240"`` -- single. Both readings
+        shipped at different points. The reference CV, which is the document
+        this template exists to reproduce, is set at 1.15, and a rendered CV
+        beats a placeholder's paragraph properties as a specification.
         """
-        assert layout.LINE_HEIGHT == 1.0
+        assert layout.LINE_HEIGHT == 1.15
 
     def test_the_page_is_a4(self) -> None:
         """The stylesheet's @page size comes from here, not from CSS."""
@@ -33,8 +31,8 @@ class TestConstants:
 
 
 class TestDerivedBudget:
-    def test_one_body_line_is_eleven_point(self) -> None:
-        assert round(layout.LINE_PT, 2) == 11.0
+    def test_one_body_line_is_twelve_point_six_five(self) -> None:
+        assert round(layout.LINE_PT, 2) == 12.65
 
 
 class TestPublicSurface:

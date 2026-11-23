@@ -26,15 +26,19 @@ NAME_PT = 25.0  # w:sz=50, w:b, w:jc=center
 CONTACT_PT = 12.0  # w:sz=24, no w:b, w:jc=center
 SECTION_PT = 13.0  # w:sz=26, w:b + w:u=single
 
-LINE_HEIGHT = 1.0
-"""Every paragraph carries ``w:line="240" w:lineRule="auto"`` -- single.
+LINE_HEIGHT = 1.15
+"""``docDefaults`` says ``w:line="276"`` -- 276/240 = 1.15.
 
-Not 1.15. ``docDefaults`` does say ``w:line="276"``, and that is what was
-transcribed here first, but a default is only what applies where nothing
-overrides it -- and in this document every paragraph overrides it. The
-stylesheet is generated from this number and ``verify.layout`` measures
-against it, so the error made every budget check compare a rendered box to a
-ruler 15% too long.
+The docx disagrees with itself here, and the disagreement cost a round trip
+worth recording. ``docDefaults`` says 276, but every *paragraph* in the
+placeholder document overrides it with ``w:line="240"`` -- single. Reading
+only the default, then only the overrides, gives two different numbers with
+an equally good argument behind each.
+
+The tie is broken by the reference CV, which is the document this template
+exists to reproduce and which is visibly set at 1.15. A placeholder file's
+paragraph properties are an artefact of how someone typed it; the rendered
+CV is the specification.
 """
 
 BLOCK_SPACE_PT = 10.0
@@ -71,7 +75,7 @@ MARGIN_IN = 1.0  # pgMar=1440 twips
 
 # --- Derived ---------------------------------------------------------------
 LINE_PT = BODY_PT * LINE_HEIGHT
-"""Height of one body line: 11.0pt."""
+"""Height of one body line: 12.65pt."""
 
 BUDGET: dict[str, int] = {
     "summary": 5,

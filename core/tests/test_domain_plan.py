@@ -11,7 +11,7 @@ def position(position_id: str, *entries: PlanEntry) -> PositionPlan:
         label=position_id.title(),
         kind=EvidenceKind.EMPLOYMENT,
         detail="Engineer",
-        period="2022–present",
+        period="2022 - present",
         entries=entries,
     )
 

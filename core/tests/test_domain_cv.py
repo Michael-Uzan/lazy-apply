@@ -14,7 +14,7 @@ def entry(label: str, *bullets: tuple[str, int]) -> CvEntry:
     return CvEntry(
         label=label,
         url=None,
-        period="2022–present",
+        period="2022 - present",
         detail="Senior Full-Stack Engineer",
         links=(),
         bullets=tuple(CvBullet(text=text, rank=rank) for text, rank in bullets),

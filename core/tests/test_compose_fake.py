@@ -61,7 +61,7 @@ POSITION = PositionPlan(
     label="Northwind Trading",
     kind=EvidenceKind.EMPLOYMENT,
     detail="Senior Engineer",
-    period="2022–present",
+    period="2022 - present",
     entries=(
         PlanEntry(requirement_id="react_production", evidence_ids=("ev_test__dashboard",), rank=0),
     ),

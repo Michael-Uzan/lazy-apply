@@ -33,19 +33,21 @@
 
 {% if profile.education %}
 <h2>Education</h2>
-{% for item in profile.education %}
-<p class="entry-head">
-  <span class="who">{% if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}</span>
-  <span class="meta"> | {{ item.graduated | year }} | </span><span class="what">{{ item.degree }}</span>
-</p>
-{% endfor %}
+<ul>
+  {% for item in profile.education %}
+  <li class="entry-head">
+    <span class="who">{% if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}</span>
+    <span class="meta"> | {{ item.graduated | year }} | </span><span class="what">{{ item.degree }}</span>
+  </li>
+  {% endfor %}
+</ul>
 {% endif %}
 
 {% if content.projects %}
 <h2>Projects</h2>
 {% for entry in content.projects %}
 <p class="entry-head">
-  <span class="who">{{ entry.label }}</span><span class="meta"> | {{ entry.period }}</span>
+  <span class="who">{% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span><span class="meta"> | {{ entry.period }}</span>
   {%- for link in entry.links %}<span class="meta"> | </span><a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
 </p>
 <ul>

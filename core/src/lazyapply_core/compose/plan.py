@@ -175,8 +175,14 @@ def _position_for(position_id: str, profile: Profile) -> Position | None:
 
 
 def _period(start: str | None, end: str | None) -> str:
-    """Format a date range the way the template expects: "2022–present"."""
+    """Format a date range the way the reference CV writes it: "2022 - present".
+
+    A spaced ASCII hyphen, not an en dash. The typographically correct glyph
+    for a range is "–", and that is what shipped; the reference CV uses "-"
+    with spaces around it, and matching the document someone actually sends
+    beats being right about punctuation.
+    """
     if start is None:
         return ""
     finish = "present" if end in (None, "present") else str(end)[:4]
-    return f"{start[:4]}–{finish}"
+    return f"{start[:4]} - {finish}"

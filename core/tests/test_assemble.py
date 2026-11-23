@@ -59,7 +59,7 @@ def content() -> CvContent:
             CvEntry(
                 label="Northwind Trading",
                 url=None,
-                period="2022–present",
+                period="2022 - present",
                 detail="Senior Full-Stack Engineer",
                 bullets=(CvBullet(text="Rebuilt the trading dashboard.", rank=0),),
             ),
@@ -69,7 +69,7 @@ def content() -> CvContent:
 
 
 def line(html: str, css_class: str) -> str:
-    """The text of the first ``<p class="...">``, tags gone, spaces collapsed.
+    """The text of the first ``<p>`` or ``<li>`` with that class, tags gone.
 
     Asserting on the *whole* line rather than on substrings is the point. The
     three defects this guards against -- a leading "| " where an empty phone
@@ -77,9 +77,9 @@ def line(html: str, css_class: str) -> str:
     substring check, and two of them are defects of what sits *between* the
     facts rather than of the facts themselves.
     """
-    block = re.search(rf'<p class="{css_class}">(.*?)</p>', html, re.S)
-    assert block is not None, f"no <p class={css_class!r}> in the document"
-    return " ".join(re.sub(r"<[^>]+>", "", block.group(1)).split())
+    block = re.search(rf'<(p|li) class="{css_class}">(.*?)</\1>', html, re.S)
+    assert block is not None, f"no <p> or <li> with class={css_class!r} in the document"
+    return " ".join(re.sub(r"<[^>]+>", "", block.group(2)).split())
 
 
 class TestContactLine:
@@ -125,11 +125,11 @@ class TestDateConventions:
         Both lines are asserted, and by equality. ``"2018" in html`` would
         pass unchanged on the raw "2018-06"; pinning only the education line
         would not notice a ``| year`` filter applied to ``period`` as well,
-        flattening "2022–present" to "2022".
+        flattening "2022 - present" to "2022".
         """
         html = assemble(profile, content)
         assert line(html, "entry-head") == (
-            "Northwind Trading | 2022–present | Senior Full-Stack Engineer"
+            "Northwind Trading | 2022 - present | Senior Full-Stack Engineer"
         )
         education = re.split(r"<h2>Education</h2>", html)[1]
         assert line(education, "entry-head") == "Technion | 2018 | B.Sc, Computer Science"
@@ -225,7 +225,7 @@ class TestBulletBudgets:
                     CvEntry(
                         label="Lazy Apply",
                         url=None,
-                        period="2026–present",
+                        period="2026 - present",
                         detail="",
                         links=(Link(label="Code", url="https://example.com/repo"),),
                         bullets=(

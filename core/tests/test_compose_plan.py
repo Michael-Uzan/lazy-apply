@@ -171,7 +171,7 @@ class TestHardFactsComeFromTheProfile:
         northwind = next(p for p in plan.positions if p.position_id == "northwind-trading")
         assert northwind.label == "Northwind Trading"
         assert northwind.detail == "Senior Full-Stack Engineer"
-        assert northwind.period == "2022–present"
+        assert northwind.period == "2022 - present"
 
     def test_a_project_still_takes_its_facts_from_the_evidence(self, fit_fixtures_strong) -> None:
         """A project has no ``Profile.position`` by design -- its name, dates
