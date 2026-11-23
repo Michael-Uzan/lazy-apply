@@ -317,6 +317,7 @@ class TestTotalCeiling:
         one before it 3 -- a CV that reads as though the career peaked in the
         middle.
         """
+
         def jobs() -> tuple[PositionPlan, ...]:
             return (
                 position(

@@ -231,3 +231,54 @@ class TestCoverage:
         )
 
         assert [v for v in violations if v.kind is ViolationKind.COVERAGE] == []
+
+
+class TestProseIsWired:
+    """The orchestrator has to actually call the prose checks.
+
+    Separate from ``test_verify_prose.py``, which tests them on hand-written
+    lines. These two run the shipped offline content -- the fake composer
+    quoting its own cited blocks, against a vocabulary built from the real
+    pack -- which is the only place a shape filter that is too broad shows
+    up before a paid run does it.
+    """
+
+    def test_the_real_offline_content_has_no_prose_violations(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """The fake quotes its evidence verbatim, so every number is
+        supported and every term is claimed. A failure here is the term
+        check's shape filter being too broad, not the fake being wrong."""
+        from lazyapply_core.compose.vocab import build_vocabulary
+
+        prose = {ViolationKind.NUMBER, ViolationKind.TERM, ViolationKind.DURATION}
+        violations = verify_content(
+            content_fixtures["bullets"],
+            report=content_fixtures["report"],
+            role=content_fixtures["role"],
+            plan=content_fixtures["plan"],
+            evidence=content_fixtures["by_id"],
+            vocabulary=build_vocabulary(
+                evidence=tuple(content_fixtures["by_id"].values()),
+                profile=content_fixtures["profile"],
+                role=content_fixtures["role"],
+            ),
+        )
+
+        assert [v for v in violations if v.kind in prose] == []
+
+    def test_an_adjusted_number_reaches_the_orchestrator(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches prose.py existing but never being called -- which every
+        test in test_verify_prose.py would still pass."""
+        position = content_fixtures["plan"].positions[0]
+        entry = position.entries[0]
+        written = bullets(
+            position.position_id,
+            (entry.requirement_id, list(entry.evidence_ids), "Cut triage 999,999%."),
+        )
+
+        violations = run(content_fixtures, written)
+
+        assert any(v.kind is ViolationKind.NUMBER for v in violations)

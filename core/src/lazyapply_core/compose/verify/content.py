@@ -13,7 +13,7 @@ Checks live in separate modules by what they read, not by severity:
 citations and coverage here (they read ids), prose checks in ``prose.py``
 (they read text), hard facts in ``facts.py`` (they read the plan). This
 module is the only caller of the others, so there is one place that answers
-"what is checked".
+"what is checked" -- and the one place that fixes their order.
 
 Everything is returned rather than raised. The graph repairs what it can and
 the pipeline fails on what is left -- see ``domain.violation`` for why that
@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from lazyapply_core.compose.schema import PositionBullets
+from lazyapply_core.compose.verify.prose import verify_prose
 from lazyapply_core.domain import (
     Evidence,
     FitReport,
@@ -56,12 +57,17 @@ def verify_content(
         role: the posting, for requirement kinds.
         plan: what was asked for, and the source of every hard fact.
         evidence: every block in the pack, by id.
-        vocabulary: the closed set of technologies anyone has claimed. Task
-            23 computes it; an empty set disables the term check, which is
-            what the citation and coverage tests pass.
+        vocabulary: the closed set of technologies anyone has claimed,
+            from ``compose.vocab``. An empty set disables the term check,
+            which is what the citation and coverage tests pass.
+
+    The order is deliberate. Citations run first: an uncited line has no
+    blocks for the number or term checks to read, so its prose violations
+    would be meaningless noise beside the one that matters.
     """
     return (
         *_citations(bullets, evidence=evidence),
+        *verify_prose(bullets, evidence=evidence, vocabulary=vocabulary),
         *_coverage(bullets, plan=plan, role=role),
     )
 
