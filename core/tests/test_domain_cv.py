@@ -55,3 +55,20 @@ class TestAllBullets:
     def test_is_empty_when_there_are_no_entries(self) -> None:
         content = CvContent(summary="A summary.", experience=(), projects=())
         assert content.all_bullets == ()
+
+
+class TestBulletBudget:
+    """A bullet names the BUDGET entry that limits it.
+
+    Before this, every bullet rendered ``data-budget="bullet"`` and the
+    template's Projects section -- which the design budgets at two lines for
+    *what* and three for *how* -- was checked against the three-line bullet
+    budget instead.
+    """
+
+    def test_a_bullet_is_budgeted_as_a_bullet_by_default(self) -> None:
+        """Catches a required field: every existing caller omits it."""
+        assert CvBullet(text="Shipped it.", rank=0).budget == "bullet"
+
+    def test_a_bullet_can_declare_another_budget(self) -> None:
+        assert CvBullet(text="Shipped it.", rank=0, budget="project_what").budget == "project_what"

@@ -26,6 +26,25 @@ class CvBullet(BaseModel):
     so ranking is how a one-page budget is enforced without asking the model
     to be shorter."""
 
+    budget: str = "bullet"
+    """Which ``compose.layout.BUDGET`` entry limits this line's height.
+
+    A plain ``str`` rather than an enum of the budget names, because
+    ``domain`` imports nothing from its siblings and so cannot see that
+    table. ``verify.layout`` raises ``KeyError`` on a name the table does not
+    define, which is the guard that matters: a typo would otherwise disable a
+    check silently.
+
+    The field exists because the Projects section is budgeted differently
+    from Experience -- the design gives a project a *what* line of two lines
+    and *how* lines of three. Before it, the template hard-coded
+    ``data-budget="bullet"`` everywhere and ``BUDGET["project_what"]`` and
+    ``["project_how"]`` had nothing to apply to.
+
+    Never written by a model. ``compose.content`` assigns it from the
+    position's kind and the bullet's place in the list.
+    """
+
 
 class CvEntry(BaseModel):
     """One employer or one project, with the bullets written for it."""

@@ -212,3 +212,41 @@ class TestEscaping:
         html = assemble(profile, hostile)
         assert "<script>" not in html
         assert "&lt;script&gt;" in html
+
+
+class TestBulletBudgets:
+    def test_a_project_bullet_renders_its_own_budget_name(self, profile, content) -> None:
+        """Catches the hard-coded ``data-budget="bullet"`` in the template:
+        without the fix the two strings below are absent and the project
+        what/how budgets can never fire."""
+        with_project = content.model_copy(
+            update={
+                "projects": (
+                    CvEntry(
+                        label="Lazy Apply",
+                        url=None,
+                        period="2026–present",
+                        detail="",
+                        links=(Link(label="Code", url="https://example.com/repo"),),
+                        bullets=(
+                            CvBullet(
+                                text="A grounded RAG CV builder.", rank=0, budget="project_what"
+                            ),
+                            CvBullet(
+                                text="Qdrant, Voyage and LangGraph.", rank=1, budget="project_how"
+                            ),
+                        ),
+                    ),
+                )
+            }
+        )
+
+        html = assemble(profile, with_project)
+
+        assert 'data-budget="project_what"' in html
+        assert 'data-budget="project_how"' in html
+
+    def test_an_experience_bullet_still_renders_the_bullet_budget(self, profile, content) -> None:
+        """The counterpart: catches a template that reads the field but drops
+        the default, which would leave every employment bullet unbudgeted."""
+        assert 'data-budget="bullet"' in assemble(profile, content)

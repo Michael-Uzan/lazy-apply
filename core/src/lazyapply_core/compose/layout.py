@@ -43,6 +43,11 @@ BUDGET: dict[str, int] = {
 }
 """Per-element line budgets declared by the template itself.
 
+Each name is matched to a rendered element by its ``data-budget`` attribute:
+the summary and the hobbies line carry theirs in the template, and every
+bullet carries the one ``compose.content`` assigned it -- ``bullet`` under
+Experience, ``project_what`` then ``project_how`` under Projects.
+
 ``bullet`` is 3 rather than the docx's "no more than 2" note, matching the
 system-design diagram. An A4 page less its 1in margins is 697.7pt, which is
 55 body lines; three employers and one project at three-line bullets spend
