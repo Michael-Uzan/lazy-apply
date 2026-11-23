@@ -264,3 +264,25 @@ class TestBulletBudgets:
         """The counterpart: catches a template that reads the field but drops
         the default, which would leave every employment bullet unbudgeted."""
         assert 'data-budget="bullet"' in assemble(profile, content)
+
+
+def test_the_committed_example_profile_renders_the_full_contact_line() -> None:
+    """The example profile is the demo, and three of its fields have gone
+    missing one at a time: no company URLs, so every employer rendered black;
+    no phone, so the contact line was four items; no website, so it was four
+    again. Each was invisible until a page was looked at by eye.
+
+    Pinned against the committed file rather than a fixture, because a
+    fixture cannot notice the file losing a field.
+    """
+    from lazyapply_core.config import REPO_ROOT
+    from lazyapply_core.ingest.profile import load_profile
+
+    profile = load_profile(REPO_ROOT / "data/example/profile.json")
+    html = assemble(profile, CvContent(summary="A summary."))
+
+    assert line(html, "contact") == (
+        "dana.levi@example.com | 054-555-0137 | LinkedIn | GitHub | Website"
+    )
+    assert all(position.url for position in profile.positions)
+    assert all(school.url for school in profile.education)
