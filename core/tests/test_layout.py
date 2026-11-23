@@ -58,6 +58,7 @@ class TestPublicSurface:
             "BLOCK_SPACE_PT",
             "BULLET_INDENT_IN",
             "BULLET_HANG_IN",
+            "BULLET_MARKER_IN",
             "BULLET_GLYPH",
             "LINK_COLOR",
             "PAGE",

@@ -74,6 +74,14 @@ PAGE = "A4"  # pgSz 11909 x 16834 twips
 MARGIN_IN = 1.0  # pgMar=1440 twips
 
 # --- Derived ---------------------------------------------------------------
+BULLET_MARKER_IN = BULLET_INDENT_IN - BULLET_HANG_IN
+"""Where the bullet glyph sits: 0.25in, the text indent less the hang.
+
+Derived here rather than in the stylesheet so that the template holds no
+arithmetic of its own -- the same reason every other measurement lives in
+this module.
+"""
+
 LINE_PT = BODY_PT * LINE_HEIGHT
 """Height of one body line: 12.65pt."""
 

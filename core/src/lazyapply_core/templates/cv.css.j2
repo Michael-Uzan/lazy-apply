@@ -94,16 +94,26 @@ ul {
   list-style: none;
 }
 
-/* Hanging indent, transcribed: text starts at w:left, the glyph hangs back
-   by w:hanging so wrapped lines align under the text and not under the dot. */
+/* Hanging indent, transcribed: text starts at w:left (0.5in), the glyph sits
+   at w:left minus w:hanging (0.25in).
+
+   The glyph is positioned absolutely rather than inlined with a negative
+   text-indent. The text-indent version pulls only the *first* line back by
+   0.25in and then lets the glyph plus its trailing spaces push the text
+   forward by however wide they happen to render -- which is not 0.25in, so
+   the first line of a bullet started slightly left of its own wrapped
+   lines. Taking the marker out of the flow makes both lines start at exactly
+   w:left, which is what a hanging indent means. */
 li {
   margin: 0;
   padding-left: {{ bullet_indent_in }}in;
-  text-indent: -{{ bullet_hang_in }}in;
+  position: relative;
 }
 
 li::before {
-  content: "{{ bullet_glyph }}  ";
+  content: "{{ bullet_glyph }}";
+  position: absolute;
+  left: {{ bullet_marker_in }}in;
 }
 
 .summary,
@@ -114,4 +124,10 @@ li::before {
 a {
   color: {{ link_color }};
   text-decoration: underline;
+}
+
+/* A project's Code and App links are bold, like the project name beside
+   them. An employer's link is already bold by sitting inside .who. */
+.entry-head a {
+  font-weight: bold;
 }

@@ -34,9 +34,13 @@ class TestLoading:
         assert profile.positions[0].end == "present"
         assert "TypeScript" in profile.stack
 
-    def test_links_are_parsed_as_urls(self) -> None:
-        labels = {link.label for link in load_profile(EXAMPLE).links}
-        assert labels == {"GitHub", "LinkedIn"}
+    def test_links_are_parsed_in_the_order_the_profile_lists_them(self) -> None:
+        """Order is the author's call and the contact line prints it as given,
+        so this pins the sequence rather than the set. A set would pass an
+        implementation that sorted the links alphabetically -- which would
+        quietly reorder everyone's header."""
+        labels = [link.label for link in load_profile(EXAMPLE).links]
+        assert labels == ["LinkedIn", "GitHub", "Website"]
 
 
 class TestFailsLoudly:

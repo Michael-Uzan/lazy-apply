@@ -115,6 +115,7 @@ def _stylesheet() -> Markup:
             block_space_pt=layout.BLOCK_SPACE_PT,
             bullet_indent_in=layout.BULLET_INDENT_IN,
             bullet_hang_in=layout.BULLET_HANG_IN,
+            bullet_marker_in=layout.BULLET_MARKER_IN,
             bullet_glyph=layout.BULLET_GLYPH,
             link_color=layout.LINK_COLOR,
         )

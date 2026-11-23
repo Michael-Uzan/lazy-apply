@@ -5,12 +5,16 @@
   "email": "dana.levi@example.com",
   "links": [
     {
+      "label": "LinkedIn",
+      "url": "https://linkedin.com/in/example-dana"
+    },
+    {
       "label": "GitHub",
       "url": "https://github.com/example-dana"
     },
     {
-      "label": "LinkedIn",
-      "url": "https://linkedin.com/in/example-dana"
+      "label": "Website",
+      "url": "https://dana-levi.example"
     }
   ],
   "education": [
