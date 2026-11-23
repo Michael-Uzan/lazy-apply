@@ -171,3 +171,38 @@ class TestOneCall:
             profile_version="pv1",
         )
         assert evaluator.calls == 1
+
+
+class TestRepeatedJudgments:
+    """The matching model repeats an entry when every requirement scores the
+    same way. A repeat saying the same thing is collapsed; a repeat saying
+    something different stops the pipeline."""
+
+    def test_a_repeat_saying_the_same_thing_still_produces_a_report(self) -> None:
+        report = run(
+            judged("a", MatchStatus.STRONG, "ev_test__one"),
+            judged("a", MatchStatus.STRONG, "ev_test__one"),
+            judged("b", MatchStatus.NONE),
+        )
+        assert report.verdict is Verdict.SKIP
+
+    def test_the_first_of_a_collapsed_pair_reaches_the_report(self) -> None:
+        """The rationale is the only field the two entries differ in, so it is
+        the only thing that can tell "the engine used the verifier's collapsed
+        judgment" apart from "the report builder deduplicated by last-wins"."""
+        first = judged("a", MatchStatus.STRONG, "ev_test__one")
+        report = run(
+            first,
+            first.model_copy(update={"rationale": "the repeat"}),
+            judged("b", MatchStatus.NONE),
+        )
+        assert report.matches[0].rationale == "about a"
+
+    def test_a_repeat_saying_something_different_raises(self) -> None:
+        """Two answers for one requirement, and no basis to choose between
+        them. A verdict built on a coin flip is worse than no verdict."""
+        with pytest.raises(CitationError, match="judged twice"):
+            run(
+                judged("a", MatchStatus.STRONG, "ev_test__one"),
+                judged("a", MatchStatus.NONE),
+            )
