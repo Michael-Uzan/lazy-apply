@@ -1,0 +1,67 @@
+"""The composing seam.
+
+One protocol, two implementations: a fake that writes offline and a Claude
+implementation. The seam exists so that the graph, the verifiers, the cache
+and the CLI can all be exercised with no API key -- the same arrangement
+``embed.base``, ``store.base``, ``retrieve.base`` and ``evaluate.base``
+already use.
+"""
+
+from __future__ import annotations
+
+from typing import Protocol
+
+from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
+from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
+
+
+class CompositionError(Exception):
+    """Composition failed, or returned something that cannot be placed.
+
+    Covers provider faults -- rate limits, outages, refusals -- and results
+    that validate as JSON but have nowhere to go: a bullet answering a
+    requirement this position was never asked about has no rank to inherit,
+    so the trim loop could not order it.
+
+    Grounding failures are deliberately *not* here. Those are ``Violation``
+    values, because the graph repairs them rather than aborting, and raising
+    would collapse that distinction -- the same reason ``domain.violation``
+    exists at all.
+    """
+
+
+class Composer(Protocol):
+    """Writes the prose, and nothing else."""
+
+    def write_position(
+        self,
+        position: PositionPlan,
+        *,
+        evidence: dict[str, Evidence],
+        profile: Profile,
+        role: Role,
+    ) -> PositionBullets:
+        """Write every bullet for one employer or project.
+
+        Args:
+            position: what to write about, already selected and ranked.
+            evidence: every block in the pack, by id. Not only the blocks this
+                position cites: a bullet may legitimately be written from a
+                block retrieved for a different requirement, exactly as the
+                matching step may cite one.
+            profile: the verified facts, injected verbatim.
+            role: the posting, for the requirement text behind each id.
+        """
+
+    def write_summary(
+        self,
+        bullets: tuple[ComposedBullet, ...],
+        *,
+        role: Role,
+        profile: Profile,
+    ) -> ComposedSummary:
+        """Write the opening paragraph from the bullets that were kept.
+
+        Runs last on purpose: a summary written before the bullets would
+        promise things the page does not go on to show.
+        """
