@@ -30,11 +30,6 @@ from lazyapply_core.compose.keys import plan_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.weasy import (
-    FontUnavailableError,
-    assert_fonts_available,
-    render_pdf,
-)
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, FitReport, Profile, Role
 from lazyapply_core.embed import build_embedder
@@ -66,6 +61,20 @@ def cv(
     """Render a CV to PDF."""
     if not preview:
         raise abort("only --preview is implemented so far (the composer arrives in slice 6)")
+
+    # Imported here, not at module scope. ``cli/__init__`` imports every
+    # command module to register it, so a module-level import would load
+    # WeasyPrint for ``fit``, ``profile show`` and ``cost`` too -- none of
+    # which render anything. That is not free: on Apple Silicon the native
+    # libraries are off the loader's default search path, so the import
+    # fails, WeasyPrint prints its installation banner, and
+    # ``_dyld_bootstrap`` relaunches the whole process to retry. Every
+    # command paid that banner and that relaunch.
+    from lazyapply_core.compose.render.weasy import (
+        FontUnavailableError,
+        assert_fonts_available,
+        render_pdf,
+    )
 
     settings = settings_for(data_dir)
 
