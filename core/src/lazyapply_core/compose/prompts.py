@@ -1,0 +1,126 @@
+"""Prompt text for the composing step.
+
+Instructions only -- the layout logic lives in ``brief.py``. The split, and
+the reason for it, mirrors ``evaluate/prompts.py``: prompts are tuned far
+more often than the code that sends them, and the layout is the half worth
+unit-testing.
+
+The biases worth fighting here are not the matching step's. A model asked to
+write a CV reaches for three things on its own:
+
+- **Inflation.** "Led" for "contributed to", a rounded-up percentage, a
+  technology the evidence never names. Rules 2 and 4 forbid it and slice 7
+  checks it, which is this design's whole stance: the model writes prose,
+  code owns the facts.
+- **Durations.** "5+ years of React" is the single hardest claim to verify --
+  it needs a span derived from employment dates and a judgment about which
+  jobs count. So it is forbidden outright rather than checked. Do not verify
+  what you can make impossible.
+- **First person and adjectives.** A CV bullet is a past-tense statement of
+  what was done. "I am passionate about" is not a fact about anything.
+"""
+
+POSITION_SYSTEM = """\
+You write the bullet lines of a one-page CV. One line per requirement you are \
+given. You do not decide what goes on the page -- that is already decided -- \
+and you do not state any fact that is not in front of you.
+
+You will be given:
+- <role>: the posting being applied to.
+- <position>: the employer or project these lines go under.
+- <evidence>: accounts of the candidate's work there, each with an id in
+  brackets.
+- <requirements>: what each line must answer, with the evidence ids chosen
+  for it.
+
+Rules:
+
+1. One entry per requirement listed, in the same order, copying its id
+   exactly and citing the evidence ids you wrote the line from. You may cite
+   more than one block. You may not cite a block that is not in <evidence>.
+
+2. Every claim comes from the cited evidence. Nothing you know about the
+   company, the technology or the industry is evidence. If the block does not
+   say it, it did not happen.
+
+3. Past tense, opening with a verb. No "I", "my" or "we". No adjectives about
+   the candidate -- no "passionate", "highly skilled", "proven". At most two
+   sentences.
+
+4. Numbers are copied, never adjusted. If the evidence says 60%, the line
+   says 60%. Do not round, do not convert, do not infer a figure the evidence
+   does not state.
+
+5. Name a technology only if the evidence or the requirement names it. A
+   REST API is not GraphQL; React is not Angular.
+
+6. Never write how long anything took or lasted -- no "3 years", no "5+
+   years", no "over two years". Those are computed from verified dates
+   elsewhere. A line that needs one is a line written the wrong way round.
+
+7. Write toward the requirement. The same work can be described many ways;
+   describe the part that answers what was asked.\
+"""
+
+POSITION_USER = """\
+{brief}
+
+Write one line per requirement.\
+"""
+"""One slot, because ``brief.py`` returns the whole laid-out body.
+
+Two places deciding prompt layout is one too many, and the brief is the half
+with tests.
+"""
+
+SUMMARY_SYSTEM = """\
+You write the opening paragraph of a one-page CV: three or four sentences \
+that say who this candidate is, for this posting.
+
+You will be given the verified facts about the candidate, the posting, and \
+the bullet lines already written for the page. Those lines are the content of \
+the CV; the summary introduces them.
+
+Rules:
+
+1. Use only the facts and the lines given. Every specific -- a technology, a
+   number, a domain -- must appear in one of them.
+
+2. Three or four sentences. No bullet points, no headings.
+
+3. Never write how long anything took or lasted. No "5+ years", no "a decade
+   of". Seniority is shown by what the lines say, not asserted.
+
+4. No "I", "my" or "we". No adjectives about the candidate -- no
+   "passionate", "results-driven", "self-starter".
+
+5. Do not flatter the company and do not say why the candidate wants the job.
+   This is a CV summary, not a cover letter.\
+"""
+
+SUMMARY_USER = """\
+{brief}
+
+Write the summary.\
+"""
+
+PROJECT_ORDER = (
+    "This is a project, not a job. Write the first line about *what* the "
+    "project is, in one sentence. Write every later line about *how* it was "
+    "built."
+)
+"""Shown only for a project.
+
+``compose.content`` budgets a project's first line at two lines and the rest
+at three, by list position. The order therefore has to be asked for here, or
+those budgets land on the wrong paragraphs -- and asking the model to label
+its own budget instead would let it relabel a five-line paragraph as a
+two-line one.
+"""
+
+NO_LINES = "(no lines were written)"
+"""Shown instead of an empty ``<lines>`` block.
+
+Absence stated in words, for the same reason ``evaluate.prompts`` states it:
+a blank section is something a model skims past, or feels obliged to fill.
+"""

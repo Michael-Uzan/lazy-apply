@@ -1,0 +1,215 @@
+"""Laying a position out as prompt text.
+
+The brief is the only thing the composing model sees. Every test here names a
+way the layout could mislead it.
+"""
+
+from lazyapply_core.compose.brief import render_position, render_summary
+from lazyapply_core.compose.schema import ComposedBullet
+from lazyapply_core.domain import (
+    Evidence,
+    EvidenceKind,
+    Link,
+    PlanEntry,
+    PositionPlan,
+    Profile,
+    Requirement,
+    RequirementCategory,
+    RequirementKind,
+    Role,
+)
+
+
+def evidence(slug: str, body: str) -> Evidence:
+    return Evidence(
+        evidence_id=f"ev_test__{slug}",
+        title=slug.replace("-", " ").title(),
+        body=body,
+        composed_text=f"Northwind - {slug}\n{body}",
+        content_hash="0" * 16,
+        source_file="test.md",
+    )
+
+
+BY_ID = {
+    "ev_test__dashboard": evidence("dashboard", "Rebuilt the dashboard; render time fell 40%."),
+    "ev_test__pipeline": evidence("pipeline", "Built an event-driven order pipeline on Kafka."),
+    "ev_test__unrelated": evidence("unrelated", "Mentored four engineers through code review."),
+}
+
+ROLE = Role(
+    role_id="r1",
+    title="Senior Full-Stack Engineer",
+    company="Meridian Systems",
+    raw_text="posting",
+    requirements=(
+        Requirement(
+            id="react_production",
+            text="5+ years building production React applications",
+            kind=RequirementKind.MUST_HAVE,
+            category=RequirementCategory.SKILL,
+        ),
+        Requirement(
+            id="event_driven",
+            text="Experience with event-driven architectures",
+            kind=RequirementKind.NICE_TO_HAVE,
+            category=RequirementCategory.SKILL,
+        ),
+    ),
+)
+
+PROFILE = Profile(
+    name="Dana Levi",
+    headline="Senior Full-Stack Engineer",
+    location="Tel Aviv, Israel",
+    email="dana@example.com",
+    stack=("React", "TypeScript", "Python"),
+)
+
+EMPLOYER = PositionPlan(
+    position_id="northwind",
+    label="Northwind Trading",
+    kind=EvidenceKind.EMPLOYMENT,
+    detail="Senior Engineer",
+    period="2022 - present",
+    entries=(
+        PlanEntry(requirement_id="react_production", evidence_ids=("ev_test__dashboard",), rank=0),
+        PlanEntry(requirement_id="event_driven", evidence_ids=("ev_test__pipeline",), rank=2),
+    ),
+)
+
+PROJECT = PositionPlan(
+    position_id="lazy-apply",
+    label="Lazy Apply",
+    kind=EvidenceKind.PROJECT,
+    detail="",
+    period="2026 - present",
+    links=(Link(label="Code", url="https://github.com/example/lazy-apply"),),
+    entries=(
+        PlanEntry(requirement_id="react_production", evidence_ids=("ev_test__dashboard",), rank=0),
+    ),
+)
+
+
+class TestPositionBrief:
+    def test_every_requirement_carries_its_own_text(self) -> None:
+        """A bare id tells the model nothing to write toward. Catches a brief
+        built from PlanEntry alone, which is all the plan carries."""
+        brief = render_position(EMPLOYER, evidence=BY_ID, role=ROLE)
+
+        assert "5+ years building production React applications" in brief
+        assert "Experience with event-driven architectures" in brief
+
+    def test_the_evidence_is_quoted_with_its_id(self) -> None:
+        """The id is what the bullet must cite. Catches a brief that pastes
+        prose without the bracketed id, leaving the model nothing exact to
+        copy -- which is what makes the citation check possible at all."""
+        brief = render_position(EMPLOYER, evidence=BY_ID, role=ROLE)
+
+        assert "[ev_test__dashboard]" in brief
+        assert "render time fell 40%" in brief
+
+    def test_a_block_is_quoted_once_however_many_requirements_cite_it(self) -> None:
+        """One block answering two requirements costs its tokens once. The
+        same catalogue-then-refer layout evaluate.render uses. Catches a
+        per-requirement repeat."""
+        shared = EMPLOYER.model_copy(
+            update={
+                "entries": (
+                    PlanEntry(
+                        requirement_id="react_production",
+                        evidence_ids=("ev_test__dashboard",),
+                        rank=0,
+                    ),
+                    PlanEntry(
+                        requirement_id="event_driven",
+                        evidence_ids=("ev_test__dashboard",),
+                        rank=2,
+                    ),
+                )
+            }
+        )
+
+        brief = render_position(shared, evidence=BY_ID, role=ROLE)
+
+        assert brief.count("render time fell 40%") == 1
+
+    def test_blocks_this_position_never_cites_are_left_out(self) -> None:
+        """``evidence`` is every block in the pack. Pasting all of them would
+        pay for the whole catalogue on every position call, and invite the
+        model to cite a block from a different employer under this heading."""
+        brief = render_position(EMPLOYER, evidence=BY_ID, role=ROLE)
+
+        assert "Mentored four engineers" not in brief
+
+    def test_the_heading_is_shown_as_context_not_as_something_to_write(self) -> None:
+        """The model needs to know whose job it is describing. Catches a brief
+        that omits it, which produces bullets with no subject."""
+        brief = render_position(EMPLOYER, evidence=BY_ID, role=ROLE)
+
+        assert "Northwind Trading" in brief
+        assert "Senior Engineer" in brief
+
+    def test_a_project_brief_asks_for_what_then_how(self) -> None:
+        """compose.content budgets a project's first line at two lines and the
+        rest at three. The order has to be asked for, or the budgets land on
+        the wrong paragraphs. Catches one brief shared by both kinds."""
+        brief = render_position(PROJECT, evidence=BY_ID, role=ROLE)
+
+        assert "what" in brief.lower()
+        assert "how" in brief.lower()
+
+    def test_an_employment_brief_does_not_ask_for_what_then_how(self) -> None:
+        """The counterpart: catches a brief that always asks for it, which
+        would make the first bullet of every job a definition of the
+        employer."""
+        brief = render_position(EMPLOYER, evidence=BY_ID, role=ROLE)
+
+        assert "first line" not in brief.lower()
+
+    def test_the_brief_is_stable_for_the_same_plan(self) -> None:
+        """A position_key hit has to mean the model would have been asked the
+        same question. Catches set iteration order leaking into the text."""
+        assert render_position(EMPLOYER, evidence=BY_ID, role=ROLE) == render_position(
+            EMPLOYER, evidence=BY_ID, role=ROLE
+        )
+
+
+class TestSummaryBrief:
+    def test_the_summary_brief_carries_the_chosen_bullets(self) -> None:
+        """ "The summary call runs last so it can see the bullets that were
+        actually chosen." Catches a brief built from the plan instead, which
+        would describe content that may since have been trimmed."""
+        bullets = (
+            ComposedBullet(
+                requirement_id="react_production",
+                evidence_ids=["ev_test__dashboard"],
+                text="Rebuilt the dashboard, cutting render time 40%.",
+            ),
+        )
+
+        brief = render_summary(bullets, role=ROLE, profile=PROFILE)
+
+        assert "cutting render time 40%" in brief
+
+    def test_the_summary_brief_names_the_role_applied_for(self) -> None:
+        brief = render_summary((), role=ROLE, profile=PROFILE)
+
+        assert "Senior Full-Stack Engineer" in brief
+        assert "Meridian Systems" in brief
+
+    def test_the_summary_brief_carries_the_verified_facts(self) -> None:
+        """The summary may state a fact from the profile without a bullet
+        behind it -- a degree, a stack. Catches a brief that shows bullets
+        alone, which forces the model to invent or to omit."""
+        brief = render_summary((), role=ROLE, profile=PROFILE)
+
+        assert "Dana Levi" in brief
+
+    def test_no_bullets_still_produces_a_coherent_brief(self) -> None:
+        """A CV whose every position was cached still needs a summary. Catches
+        a dangling empty section the model would feel obliged to fill."""
+        brief = render_summary((), role=ROLE, profile=PROFILE)
+
+        assert "<lines>" in brief
+        assert brief.strip().endswith("</lines>")
