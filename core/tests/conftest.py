@@ -244,3 +244,52 @@ def plan_fixtures(fit_fixtures_strong: dict[str, Any]) -> dict[str, Any]:
         "key_args": key_args,
         "plan_key_args": plan_key_args,
     }
+
+
+@pytest.fixture
+def content_fixtures(
+    fit_fixtures_strong: dict[str, Any], plan_fixtures: dict[str, Any]
+) -> dict[str, Any]:
+    """A real ``CvContent``, composed offline from the real plan.
+
+    Built through ``FakeComposer`` and ``build_content`` rather than typed by
+    hand, so the ranks, budgets and headings in it are the ones the shipped
+    bridge produces. A hand-typed CvContent would let a bridge bug pass every
+    verifier test downstream.
+
+    Takes both upstream fixtures rather than threading a ``report`` key
+    through ``plan_fixtures``: pytest caches a fixture per test, so the report
+    here is the same object the plan was built from, and ``plan_fixtures``
+    keeps answering only the question it was written for.
+    """
+    from lazyapply_core.compose.fake import FakeComposer
+
+    from lazyapply_core.compose.content import build_content
+
+    plan = plan_fixtures["plan"]
+    by_id = plan_fixtures["by_id"]
+    profile = fit_fixtures_strong["profile"]
+    role = fit_fixtures_strong["role"]
+
+    composer = FakeComposer()
+    bullets = {
+        position.position_id: composer.write_position(
+            position, evidence=by_id, profile=profile, role=role
+        )
+        for position in plan.positions
+    }
+    summary = composer.write_summary(
+        tuple(bullet for written in bullets.values() for bullet in written.bullets),
+        role=role,
+        profile=profile,
+    )
+
+    return {
+        "content": build_content(plan, bullets=bullets, summary=summary.text),
+        "bullets": bullets,
+        "plan": plan,
+        "by_id": by_id,
+        "profile": profile,
+        "role": role,
+        "report": fit_fixtures_strong["report"],
+    }
