@@ -18,6 +18,12 @@ edges.
 The gate is *not* a node. It lives in ``pipeline.compose_cv``, because a
 first node that can end the run with no output would make every later node's
 state optional -- and the CLI already has the gap list from ``fit`` to print.
+
+Content verification is the third cycle: ``verify`` can send failing
+positions back through ``compose`` once (``REPAIR_LIMIT``), the same bound
+``after_verify`` enforces for the same reason the render loop bounds its own
+cycle at five -- a model that cannot ground a claim will not ground it on a
+later ask either, and asking anyway spends money to find that out.
 """
 
 from __future__ import annotations
@@ -33,6 +39,8 @@ from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
+from lazyapply_core.compose.verify.content import verify_content
+from lazyapply_core.compose.vocab import build_vocabulary
 from lazyapply_core.domain import (
     CvContent,
     Evidence,
@@ -42,6 +50,15 @@ from lazyapply_core.domain import (
     SelectionPlan,
     Violation,
 )
+
+REPAIR_LIMIT = 1
+"""How many times a failing position may be re-composed.
+
+A bound, not a retry budget. A model that could not ground its claim when
+told exactly which claim was wrong will not ground it on the third ask, and
+spending a call to find that out costs money and hides the failure behind a
+CV that happens to pass on a later round for a different reason.
+"""
 
 
 class ComposeState(TypedDict, total=False):
@@ -90,14 +107,24 @@ def build_graph(composer: Composer) -> Any:
     graph.add_node("compose", compose_node(composer))
     graph.add_node("summarize", summarize_node(composer))
     graph.add_node("assemble", assemble)
+    graph.add_node("verify", verify)
+    graph.add_node("repair", repair)
     graph.add_node("render", render)
+    graph.add_node("coverage", recheck_coverage)
 
     graph.add_edge(START, "select")
     graph.add_edge("select", "compose")
     graph.add_edge("compose", "summarize")
     graph.add_edge("summarize", "assemble")
-    graph.add_edge("assemble", "render")
-    graph.add_edge("render", END)
+    graph.add_edge("assemble", "verify")
+    graph.add_conditional_edges(
+        "verify",
+        after_verify,
+        {"render": "render", "repair": "repair", "give_up": END},
+    )
+    graph.add_edge("repair", "compose")
+    graph.add_edge("render", "coverage")
+    graph.add_edge("coverage", END)
 
     return graph.compile()
 
@@ -186,4 +213,103 @@ def render(state: ComposeState) -> ComposeState:
         "content": result.content,
         "trims": result.trims,
         "violations": result.violations,
+    }
+
+
+def verify(state: ComposeState) -> ComposeState:
+    """Every content check, before anything is rendered.
+
+    Before, because a CV that fails fact-checking should not cost a render,
+    and because an early repair is cheaper than a late one.
+    """
+    vocabulary = build_vocabulary(
+        evidence=state["evidence"].values(),
+        profile=state["profile"],
+        role=state["role"],
+    )
+    return {
+        "violations": verify_content(
+            state["bullets"],
+            role=state["role"],
+            plan=state["plan"],
+            profile=state["profile"],
+            evidence=state["evidence"],
+            vocabulary=vocabulary,
+            content=state["content"],
+        )
+    }
+
+
+def repair(state: ComposeState) -> ComposeState:
+    """Forget the failing positions so ``compose`` writes them again.
+
+    Clearing the entries rather than calling the composer here is what keeps
+    ``compose`` the only node that talks to a model: one place to count calls,
+    one place the cache hooks into. ``compose``'s skip-what-is-written rule
+    does the rest.
+
+    Only the failing positions are cleared. That is the saving the
+    per-position granularity exists for, and the reason ``Violation`` carries
+    a ``position_id``.
+    """
+    failing = {v.position_id for v in state["violations"] if v.position_id}
+    kept = {pid: written for pid, written in state["bullets"].items() if pid not in failing}
+    return {"bullets": kept, "repairs": state.get("repairs", 0) + 1}
+
+
+def after_verify(state: ComposeState) -> str:
+    """Clean content renders; failed content repairs once, then gives up.
+
+    A violation with no ``position_id`` cannot be repaired -- it belongs to
+    the page rather than to a position, and the only content kind like that
+    is ``COVERAGE``: a missing bullet is not a wrongly-written one, and asking
+    the composer again for a line it already declined to write spends a call
+    on the same answer.
+    """
+    violations = state.get("violations") or ()
+    if not violations:
+        return "render"
+    repairable = any(v.position_id for v in violations)
+    if repairable and state.get("repairs", 0) < REPAIR_LIMIT:
+        return "repair"
+    return "give_up"
+
+
+def recheck_coverage(state: ComposeState) -> ComposeState:
+    """Coverage again, after trimming.
+
+    Content verification runs before render; ``trim`` drops bullets after it.
+    Rank makes losing the last line behind a met must-have unlikely -- that
+    line is rank 0 and dropped last -- but unlikely is not impossible, and a
+    page whose verdict it no longer justifies must not ship.
+    """
+    return {
+        "violations": (
+            *state.get("violations", ()),
+            *verify_content(
+                _bullets_of(state["content"], state["bullets"]),
+                role=state["role"],
+                plan=state["plan"],
+                profile=state["profile"],
+                evidence=state["evidence"],
+                vocabulary=frozenset(),
+            ),
+        )
+    }
+
+
+def _bullets_of(
+    content: CvContent, written: dict[str, PositionBullets]
+) -> dict[str, PositionBullets]:
+    """The written bullets, narrowed to the lines still on the page.
+
+    Trimming removes ``CvBullet``s, which carry no requirement id -- the
+    coverage check needs ``ComposedBullet``s, which do. Matching on the text
+    is how the two are joined, and the text is exactly what trim never
+    changes: it drops whole bullets and never rewrites one.
+    """
+    surviving = {bullet.text for bullet in content.all_bullets}
+    return {
+        position_id: PositionBullets(bullets=[b for b in bullets.bullets if b.text in surviving])
+        for position_id, bullets in written.items()
     }
