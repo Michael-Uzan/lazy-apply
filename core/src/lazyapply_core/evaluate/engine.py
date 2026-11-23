@@ -3,8 +3,9 @@
 Three steps, in this order, and the order is the design:
 
 1. The model judges each requirement -- status, citations, one sentence.
-2. The verifier checks the grounding. A judgment citing evidence that was
-   never sent is a hard failure here.
+2. The verifier checks the grounding and returns the canonical judgment:
+   one entry per requirement, repeats collapsed. A judgment citing evidence
+   that was never sent is a hard failure here.
 3. Pure code computes coverage, score, verdict and gaps.
 
 An ungrounded judgment must never reach step 3, because the verdict is what
@@ -41,10 +42,10 @@ def evaluate_fit(
 
     Raises:
         EvaluationError: the model call failed or returned nothing usable.
-        CitationError: a judgment is not grounded in the evidence sent.
+        CitationError: a judgment is not grounded in the evidence sent, or
+            one requirement was answered two different ways.
     """
-    judgment = evaluator.judge(pack, profile)
-    verify(judgment, pack)
+    judgment = verify(evaluator.judge(pack, profile), pack)
 
     return build_report(
         role,

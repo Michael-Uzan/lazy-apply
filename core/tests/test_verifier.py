@@ -131,8 +131,93 @@ class TestResponseShape:
         with pytest.raises(CitationError, match="unknown requirement"):
             verify(Judgment(matches=[judged("invented", NONE)]), SIMPLE)
 
-    def test_a_duplicated_requirement_id_is_rejected(self) -> None:
+
+class TestDuplicateJudgments:
+    """Model redundancy and model contradiction are different failures.
+
+    A long, uniform list of requirements is where the matching model loses
+    its place and repeats an entry. A repeat that says the same thing twice
+    carries no new information and is dropped. A repeat that says two
+    different things is a contradiction: nothing here can choose which answer
+    is the real one, so the response is refused rather than guessed at.
+    """
+
+    def test_an_identical_repeat_is_collapsed(self) -> None:
+        """Fails against the old implementation, which rejected any repeat."""
+        judgment = verify(
+            Judgment(
+                matches=[judged("a", STRONG, "ev_test__one"), judged("a", STRONG, "ev_test__one")]
+            ),
+            SIMPLE,
+        )
+        assert [m.requirement_id for m in judgment.matches] == ["a"]
+
+    def test_citations_in_a_different_order_are_the_same_answer(self) -> None:
+        """Citation order carries no meaning. Fails on list equality."""
+        judgment = verify(
+            Judgment(
+                matches=[
+                    judged("a", STRONG, "ev_test__one", "ev_test__two"),
+                    judged("a", STRONG, "ev_test__two", "ev_test__one"),
+                ]
+            ),
+            SIMPLE,
+        )
+        assert len(judgment.matches) == 1
+
+    def test_a_differently_worded_rationale_is_the_same_answer(self) -> None:
+        """The rationale is prose for the user to read, not a fact about the
+        match. Fails if the two entries are compared whole."""
+        first = judged("a", STRONG, "ev_test__one")
+        second = first.model_copy(update={"rationale": "the same answer, other words"})
+        judgment = verify(Judgment(matches=[first, second]), SIMPLE)
+        assert len(judgment.matches) == 1
+
+    def test_the_first_of_a_collapsed_pair_is_the_one_kept(self) -> None:
+        """Rationale is the only field a collapsed pair may differ in, so it is
+        the only field that can tell first-wins apart from last-wins."""
+        first = judged("a", STRONG, "ev_test__one")
+        second = first.model_copy(update={"rationale": "the second rationale"})
+        judgment = verify(Judgment(matches=[first, second]), SIMPLE)
+        assert judgment.matches[0].rationale == "because"
+
+    def test_a_repeat_with_a_different_status_is_rejected(self) -> None:
+        """The reason this is a dedupe and not a drop: collapsing must never
+        swallow a contradiction. Fails if the first entry is kept blindly."""
         with pytest.raises(CitationError, match="judged twice"):
             verify(
                 Judgment(matches=[judged("a", STRONG, "ev_test__one"), judged("a", NONE)]), SIMPLE
             )
+
+    def test_a_repeat_citing_different_evidence_is_rejected(self) -> None:
+        """Fails if only the status is compared."""
+        with pytest.raises(CitationError, match="judged twice"):
+            verify(
+                Judgment(
+                    matches=[
+                        judged("a", STRONG, "ev_test__one"),
+                        judged("a", STRONG, "ev_test__two"),
+                    ]
+                ),
+                SIMPLE,
+            )
+
+    def test_a_response_without_repeats_comes_back_whole_and_in_order(self) -> None:
+        """Fails against an implementation that drops or reorders entries."""
+        matches = [judged("a", STRONG, "ev_test__one"), judged("b", NONE)]
+        assert verify(Judgment(matches=matches), SIMPLE).matches == matches
+
+    def test_a_collapsed_entry_keeps_its_first_position(self) -> None:
+        """a, b, a -> a, b. Fails if survivors are appended rather than left
+        where they first appeared."""
+        judgment = verify(
+            Judgment(
+                matches=[
+                    judged("a", STRONG, "ev_test__one"),
+                    judged("b", NONE),
+                    judged("a", STRONG, "ev_test__one"),
+                ]
+            ),
+            SIMPLE,
+        )
+        assert [m.requirement_id for m in judgment.matches] == ["a", "b"]

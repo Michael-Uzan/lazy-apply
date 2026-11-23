@@ -2,6 +2,8 @@
 
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from typer.testing import CliRunner
@@ -230,3 +232,32 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
     )
 
     assert _plan_key(result.stdout) == expected
+
+
+def test_importing_the_cli_does_not_import_weasyprint(tmp_path: Path) -> None:
+    """Only ``lazyapply cv`` may pay for the PDF renderer.
+
+    WeasyPrint's native libraries are not on the dynamic loader's default
+    search path on Apple Silicon, so importing it fails, prints its own
+    installation banner, and makes ``_dyld_bootstrap`` relaunch the whole
+    process. Loading it from ``cli/__init__`` put that banner and that
+    relaunch in front of every command -- ``fit``, ``profile show``, ``cost``
+    -- none of which render anything.
+
+    Run in a subprocess because an in-process check would see whatever any
+    earlier test in the session already imported.
+    """
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        """
+import sys
+import lazyapply_core.cli  # noqa: F401
+
+print("weasyprint" in sys.modules)
+"""
+    )
+    result = subprocess.run(
+        [sys.executable, str(probe)], capture_output=True, text=True, check=True
+    )
+
+    assert result.stdout.strip() == "False", result.stderr
