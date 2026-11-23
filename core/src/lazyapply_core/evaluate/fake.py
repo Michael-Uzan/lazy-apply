@@ -3,18 +3,36 @@
 ``FakeEvaluator`` returns whatever it was given and counts calls, so a test
 can prove one request was made rather than ten.
 
-``ScoreBasedEvaluator`` judges from retrieval scores alone. It exists so the
-whole ``fit`` command can be exercised with no key and no cost -- it is
-explicitly *not* the design. Deciding sufficiency from a cosine distance is
-the approach this project rejected after measuring it: across two real
-postings the matching and the non-matching score ranges were separated by
-0.020, with a correct match at 0.353 and a nonsensical one at 0.333. Judging
-on that number would be a coin flip dressed up as a threshold.
+``OverlapEvaluator`` judges by counting words a requirement and a block share.
+It exists so the whole pipeline -- ``fit`` and now ``cv`` -- can be exercised
+with no key and no cost, and it is explicitly *not* the design: real
+sufficiency is the model's call, and word overlap is not sufficiency.
+
+It replaced a score-based fake, which had a bug worth recording. That one
+answered STRONG above a cosine of 0.45, a threshold borrowed from real
+embeddings -- but the offline path uses the *fake* embedder, whose scores on
+the example profile land between 0.011 and 0.082. The threshold was
+unreachable, so every requirement came back PARTIAL, every posting scored 50%
+coverage, and every offline verdict was SKIP. The gate then refused to
+compose a CV for *any* posting, which made the offline ``cv`` path untestable
+and made the SKIP demo look like it worked when it was only ever saying the
+one thing it could say.
+
+The deeper point is the one Phase 1 already measured and wrote down: deciding
+sufficiency from a cosine distance is a coin flip dressed as a threshold --
+across two real postings the matching and non-matching ranges were 0.020
+apart, a correct match at 0.353 and a nonsensical one at 0.333. Word overlap
+is no better as judgment, but it is at least honest about being arithmetic,
+and it separates the two example postings cleanly: 9 strong of 11 on the
+full-stack posting, 0 strong of 10 on the embedded-firmware one.
 """
 
 from __future__ import annotations
 
+import re
+
 from lazyapply_core.domain import (
+    Evidence,
     EvidencePack,
     MatchStatus,
     Profile,
@@ -22,8 +40,18 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.evaluate.schema import JudgedRequirement, Judgment
 
-STRONG_AT = 0.45
-"""Only meaningful for the fake. Real sufficiency is the model's call."""
+STRONG_AT = 2
+"""Shared words needed for STRONG. One word is PARTIAL, none is NONE.
+
+Only meaningful for the fake. Real sufficiency is the model's call.
+"""
+
+_SPLIT = re.compile(r"[^a-z0-9+.#-]+")
+
+_STOPWORDS = frozenset(
+    """a an and at for in of or the to with years year experience strong solid
+    proven ability able using use used work working across both plus""".split()
+)
 
 
 class FakeEvaluator:
@@ -39,32 +67,73 @@ class FakeEvaluator:
         return self._result
 
 
-class ScoreBasedEvaluator:
-    """Judges by retrieval score. Plumbing only -- see the module docstring."""
+class OverlapEvaluator:
+    """Judges by shared words. Plumbing only -- see the module docstring."""
 
-    def __init__(self, *, strong_at: float = STRONG_AT) -> None:
+    def __init__(self, *, strong_at: int = STRONG_AT) -> None:
         self._strong_at = strong_at
         self.calls = 0
 
     def judge(self, pack: EvidencePack, profile: Profile) -> Judgment:
         self.calls += 1
-        return Judgment(matches=[self._judge_one(item) for item in pack.items])
+        catalogue = pack.unique_evidence()
+        return Judgment(matches=[self._judge_one(item, catalogue) for item in pack.items])
 
-    def _judge_one(self, item: RequirementEvidence) -> JudgedRequirement:
-        requirement, hits = item.requirement, item.hits
+    def _judge_one(
+        self, item: RequirementEvidence, catalogue: tuple[Evidence, ...]
+    ) -> JudgedRequirement:
+        """Judge one requirement against every block in the pack.
 
-        if not hits:
+        Against the whole pack rather than against ``item.hits``, for the same
+        reason the real prompt allows it: a block retrieved for one
+        requirement can genuinely satisfy another, and the fake embedder's
+        per-requirement hits are close to arbitrary anyway -- so scoring only
+        those would measure the embedder's noise rather than exercise the
+        pipeline.
+        """
+        wanted = _words(item.requirement.text)
+        scored = sorted(
+            ((len(wanted & _words(block.composed_text)), block) for block in catalogue),
+            key=lambda pair: (-pair[0], pair[1].evidence_id),
+        )
+        best, block = scored[0] if scored else (0, None)
+
+        if best == 0 or block is None:
             return JudgedRequirement(
-                requirement_id=requirement.id,
+                requirement_id=item.requirement.id,
                 status=MatchStatus.NONE,
-                rationale="Nothing retrieved for this requirement.",
+                rationale="No shared wording with any evidence (fake evaluator).",
             )
 
-        best = hits[0]
-        status = MatchStatus.STRONG if best.score >= self._strong_at else MatchStatus.PARTIAL
+        status = MatchStatus.STRONG if best >= self._strong_at else MatchStatus.PARTIAL
         return JudgedRequirement(
-            requirement_id=requirement.id,
+            requirement_id=item.requirement.id,
             status=status,
-            evidence_ids=[best.evidence.evidence_id],
-            rationale=f"Nearest evidence scored {best.score:.3f} (fake evaluator).",
+            evidence_ids=[block.evidence_id],
+            rationale=f"Shares {best} word(s) with the nearest evidence (fake evaluator).",
         )
+
+
+def _words(text: str) -> frozenset[str]:
+    """Content words, lowercased, depluralised, short and common ones dropped.
+
+    Three-letter minimum rather than a longer stoplist: "API" and "AWS"
+    matter, "is" and "an" do not, and anything shorter carries no signal at
+    this granularity.
+
+    The trailing "s" goes because a posting asks for "React applications"
+    while the evidence describes "a React application" -- one shared word
+    instead of two, which is the whole difference between PARTIAL and STRONG
+    at this threshold. It is not stemming in any real sense, and it is not
+    meant to be: the fake's job is to make the offline path exercise the
+    pipeline, and this is the smallest change that stops a plural from
+    deciding a verdict.
+    """
+    out: set[str] = set()
+    for token in _SPLIT.split(text.lower()):
+        if len(token) <= 2 or token in _STOPWORDS:
+            continue
+        if len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+            token = token[:-1]
+        out.add(token)
+    return frozenset(out)

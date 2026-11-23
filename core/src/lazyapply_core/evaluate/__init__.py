@@ -23,9 +23,9 @@ __all__ = [
 
 def build_evaluator(settings: Settings, *, fake: bool = False, run: Run | None = None) -> Evaluator:
     if fake:
-        from lazyapply_core.evaluate.fake import ScoreBasedEvaluator
+        from lazyapply_core.evaluate.fake import OverlapEvaluator
 
-        return ScoreBasedEvaluator()
+        return OverlapEvaluator()
 
     from lazyapply_core.evaluate.claude import ClaudeEvaluator
 
