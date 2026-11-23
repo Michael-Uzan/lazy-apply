@@ -14,7 +14,12 @@ holds 7 -- 40% of the composition spend bought and discarded.
 
 import pytest
 
-from lazyapply_core.compose.quota import PROJECT_BULLETS, apply_quota, limit_for
+from lazyapply_core.compose.quota import (
+    MAX_TOTAL_BULLETS,
+    PROJECT_BULLETS,
+    apply_quota,
+    limit_for,
+)
 from lazyapply_core.domain import EvidenceKind, PlanEntry, PositionPlan
 
 
@@ -196,3 +201,141 @@ class TestEvidenceDeduplication:
         kept = apply_quota((position("northwind", *duplicates, *distinct),))
 
         assert [e.requirement_id for e in kept[0].entries] == ["dup0", "own0", "own1", "own2"]
+
+
+class TestTaperIsPerSection:
+    """A project is not a job, and does not queue with them.
+
+    The page has an Experience section and a Projects section -- see
+    ``cv.html.j2``, where Projects follows Education. So "the newest
+    position" means the newest *of its own kind*. Ranking them together let
+    a 2026 project take the newest slot and push every job down one, which
+    on a two-job CV cost the current job a bullet the page had room for.
+    """
+
+    def test_a_project_does_not_push_the_jobs_down(self) -> None:
+        kept = apply_quota(
+            (
+                position(
+                    "lazy-apply", *many(8), period="2026 - present", kind=EvidenceKind.PROJECT
+                ),
+                position("current", *many(8), period="2022 - present"),
+                position("previous", *many(8), period="2018 - 2022"),
+            )
+        )
+
+        assert counts(kept) == {"lazy-apply": 2, "current": 4, "previous": 3}
+
+    def test_projects_taper_among_themselves(self) -> None:
+        """Two projects are both projects: each gets the project ceiling,
+        neither inherits an employment slot."""
+        kept = apply_quota(
+            (
+                position("newer", *many(8), period="2026 - present", kind=EvidenceKind.PROJECT),
+                position("older", *many(8), period="2024 - 2025", kind=EvidenceKind.PROJECT),
+            )
+        )
+
+        assert counts(kept) == {"newer": PROJECT_BULLETS, "older": PROJECT_BULLETS}
+
+
+class TestTotalCeiling:
+    """The page's own limit, which the per-position taper alone cannot keep.
+
+    Measured with a project section present: 7 positions hold 12 two-line
+    bullets, 6 hold 13. The taper sums to 14 on a six-job CV with a project
+    (4+3+2+1+1+1 plus 2), which renders two pages.
+    """
+
+    def test_a_six_job_cv_with_a_project_is_cut_to_the_total(self) -> None:
+        kept = apply_quota(
+            (
+                position("proj", *many(8), period="2026 - present", kind=EvidenceKind.PROJECT),
+                *(
+                    position(f"job{i}", *many(8), period=f"20{20 - 2 * i:02d} - 20{22 - 2 * i:02d}")
+                    for i in range(6)
+                ),
+            )
+        )
+
+        assert sum(counts(kept).values()) == MAX_TOTAL_BULLETS
+
+    def test_the_total_never_empties_a_position(self) -> None:
+        """A heading with nothing under it is worse than a thin heading, and
+        ``compose.content`` would render it. Catches a cap that drops bullets
+        by rank until the sum fits without caring whose last one it took."""
+        kept = apply_quota(
+            tuple(
+                position(f"job{i}", *many(4), period=f"20{20 - i:02d} - 20{21 - i:02d}")
+                for i in range(9)
+            )
+        )
+
+        assert all(count >= 1 for count in counts(kept).values())
+
+    def test_the_weakest_bullet_is_the_one_the_total_takes(self) -> None:
+        """Catches a cap that trims the tail of whichever position it reaches
+        first -- which would drop a must-have line from the current job while
+        keeping a nice-to-have under a job from 2014."""
+        strong = tuple(entry(f"must{i}", f"ev_test__m{i}", rank=0) for i in range(4))
+        weak = entry("nice", "ev_test__n", rank=3)
+
+        kept = apply_quota(
+            (
+                position("current", *strong, period="2022 - present"),
+                position(
+                    "older", entry("must_old", "ev_test__o", rank=0), weak, period="2018 - 2020"
+                ),
+                *(
+                    position(f"ancient{i}", *many(4), period=f"200{4 + i} - 200{5 + i}")
+                    for i in range(6)
+                ),
+            )
+        )
+
+        surviving = {e.requirement_id for p in kept for e in p.entries}
+        assert "nice" not in surviving
+        assert sum(counts(kept).values()) == MAX_TOTAL_BULLETS
+
+    def test_a_short_cv_is_not_touched_by_the_total(self) -> None:
+        """4+3 plus a project's 2 is 9, well inside the page. Catches a total
+        that binds before the taper does, which would make the taper
+        decorative."""
+        kept = apply_quota(
+            (
+                position("proj", *many(8), period="2026 - present", kind=EvidenceKind.PROJECT),
+                position("current", *many(8), period="2022 - present"),
+                position("previous", *many(8), period="2018 - 2022"),
+            )
+        )
+
+        assert sum(counts(kept).values()) == 9
+
+    def test_an_equal_rank_tie_is_paid_by_the_older_position(self) -> None:
+        """Direction matters, and it was wrong once. With the tie broken the
+        other way, a six-job CV gave the *current* employer 2 bullets and the
+        one before it 3 -- a CV that reads as though the career peaked in the
+        middle.
+        """
+        def jobs() -> tuple[PositionPlan, ...]:
+            return (
+                position(
+                    "current",
+                    *(entry(f"cur{i}", f"ev_test__c{i}", rank=1) for i in range(4)),
+                    period="2023 - present",
+                ),
+                position(
+                    "previous",
+                    *(entry(f"prev{i}", f"ev_test__p{i}", rank=1) for i in range(3)),
+                    period="2022 - 2023",
+                ),
+                *(
+                    position(f"older{i}", *many(2), period=f"20{14 + i:02d} - 20{15 + i:02d}")
+                    for i in range(5)
+                ),
+            )
+
+        kept = counts(apply_quota(jobs()))
+
+        assert kept["current"] == 4
+        assert kept["current"] > kept["previous"]

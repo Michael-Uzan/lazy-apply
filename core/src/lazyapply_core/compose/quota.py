@@ -8,8 +8,13 @@ Two rules, both pure, both applied to the plan *before* the composer runs:
   five requirements had chosen that block. Collapsing them is a selection
   fix, not a prose fix: no prompt can make two bullets written from identical
   evidence say different things.
-- **A per-position ceiling that tapers by recency.** The newest job earns the
-  most lines, the oldest earns one.
+- **A per-position ceiling that tapers by recency, within its own section.**
+  The newest job earns the most lines, the oldest earns one. A project
+  queues with projects, not with jobs: the page has an Experience section and
+  a Projects section, so "newest position" only means anything inside one of
+  them.
+- **A ceiling on the whole page.** The taper alone cannot keep it -- six jobs
+  and a project sum to 14 where the page holds 12.
 
 Running before the composer rather than after is the expensive half of the
 decision. The trim loop can already drop a bullet that will not fit, but it
@@ -34,6 +39,15 @@ jobs and wastes half the page on two. ``4, 3, 2, 1, 1, ...`` sums to 12 on a
 six-job CV, which renders one page, and to 7 on a two-job CV, which leaves
 room the trim loop never has to reclaim. ``5, 4, 3, 2, 1, 1`` was measured
 too, at 16, and takes two pages.
+
+With a Projects section the capacity falls again, because that section costs
+a heading of its own:
+
+    7 positions (6 jobs + a project):  12 bullets fits, 14 does not
+    6 positions (5 jobs + a project):  13 fits
+
+Hence ``MAX_TOTAL_BULLETS``. It binds only where the taper overshoots -- a
+two-job CV with a project sums to 9 and is never touched by it.
 """
 
 from __future__ import annotations
@@ -41,12 +55,15 @@ from __future__ import annotations
 from lazyapply_core.domain import EvidenceKind, PlanEntry, PositionPlan
 
 BULLETS_BY_RECENCY = (4, 3, 2)
-"""The ceiling for the newest, second and third position. Newest first.
+"""The ceiling for the newest, second and third position of a section.
 
-Position within *this CV*, not absolute age: a two-job CV's older job is the
-second position and keeps 3. That is deliberate -- the page has the room, and
-what makes an old job look old is the newer jobs above it, which a two-job CV
-has only one of.
+Position within *this CV's section*, not absolute age, and two things follow
+from that. A two-job CV's older job is the second position and keeps 3: the
+page has the room, and what makes an old job look old is the newer jobs above
+it, which a two-job CV has only one of. And a project never consumes a job's
+slot -- ranking all positions together let a 2026 project take the newest
+slot and push a two-job CV's current employer down to 3 bullets on a page
+with room for 8.
 """
 
 OLDEST_BULLETS = 1
@@ -63,12 +80,34 @@ PROJECT_BULLETS = 2
 Exactly the two lines the layout names: ``BUDGET["project_what"]`` and
 ``BUDGET["project_how"]``. A project is not on the page for its recency, so
 tapering it would let its date decide whether it gets to say how it was
-built.
+built. Every project gets the same two, which is right while a CV carries
+one; a CV with three projects spends six bullets on them and wants a budget
+for the section rather than per project.
+"""
+
+MAX_TOTAL_BULLETS = 12
+"""The most bullets the page holds, across every section.
+
+Measured with a Projects section present: 12 renders one page at seven
+positions, 14 renders two. The taper cannot enforce this on its own, because
+it reasons about one position at a time -- 4+3+2+1+1+1 is a legal set of
+ceilings that sums to an illegal page once a project adds its two.
+
+Flat rather than a function of position count, because it only ever binds at
+six or seven positions: a four-job CV's taper sums to 10 and a two-job CV's
+to 7. Above seven positions it is a floor the trim loop may still have to
+improve on, which is what the trim loop is for.
 """
 
 
 def limit_for(index: int, kind: EvidenceKind) -> int:
-    """How many bullets the position at ``index`` may keep, newest first."""
+    """How many bullets a position may keep.
+
+    Args:
+        index: Its place among the positions of its own kind, newest first.
+            Employment and projects are separate queues, because they are
+            separate sections on the page.
+    """
     if kind is EvidenceKind.PROJECT:
         return PROJECT_BULLETS
     if index < len(BULLETS_BY_RECENCY):
@@ -88,18 +127,67 @@ def apply_quota(positions: tuple[PositionPlan, ...]) -> tuple[PositionPlan, ...]
     position's *ceiling*, not where it appears -- ``compose.content`` sorts
     the page, and reordering here would give two modules an opinion about it.
     """
-    by_recency = sorted(positions, key=lambda position: position.period, reverse=True)
-    limits = {
-        position.position_id: limit_for(index, position.kind)
-        for index, position in enumerate(by_recency)
+    limits = _limits(positions)
+    kept = {
+        position.position_id: _kept(position.entries, limits[position.position_id])
+        for position in positions
     }
+    _fit_total(kept, _oldest_first(positions))
 
     return tuple(
-        position.model_copy(
-            update={"entries": _kept(position.entries, limits[position.position_id])}
-        )
+        position.model_copy(update={"entries": kept[position.position_id]})
         for position in positions
     )
+
+
+def _limits(positions: tuple[PositionPlan, ...]) -> dict[str, int]:
+    """Each position's ceiling, ranked newest-first inside its own section."""
+    limits: dict[str, int] = {}
+    for kind in (EvidenceKind.EMPLOYMENT, EvidenceKind.PROJECT):
+        section = sorted(
+            (position for position in positions if position.kind is kind),
+            key=lambda position: position.period,
+            reverse=True,
+        )
+        for index, position in enumerate(section):
+            limits[position.position_id] = limit_for(index, position.kind)
+    return limits
+
+
+def _oldest_first(positions: tuple[PositionPlan, ...]) -> list[str]:
+    """Position ids, oldest first -- the order the total ceiling takes from."""
+    return [
+        position.position_id for position in sorted(positions, key=lambda position: position.period)
+    ]
+
+
+def _fit_total(kept: dict[str, tuple[PlanEntry, ...]], oldest_first: list[str]) -> None:
+    """Drop bullets until the page's own ceiling is met. Mutates ``kept``.
+
+    The weakest rank goes first, and the oldest position breaks a tie: a
+    nice-to-have under a job from 2014 leaves before a must-have under the
+    current one.
+
+    No position is ever emptied. A heading with nothing under it still
+    renders, and a thin heading is better than a dangling one -- so if every
+    position is down to its last bullet and the total is still over, this
+    returns and the trim loop deals with what is left. That is also why the
+    loop cannot spin: every pass either removes a bullet or breaks.
+    """
+    # Negated in the sort key below: ``max`` must prefer the *smallest* of
+    # these, and 0 is the oldest position.
+    rank_of = {position_id: index for index, position_id in enumerate(oldest_first)}
+
+    while sum(len(entries) for entries in kept.values()) > MAX_TOTAL_BULLETS:
+        droppable = [
+            (entries[-1].rank, -rank_of[position_id], position_id)
+            for position_id, entries in kept.items()
+            if len(entries) > 1
+        ]
+        if not droppable:
+            return
+        _, _, position_id = max(droppable)
+        kept[position_id] = kept[position_id][:-1]
 
 
 def _kept(entries: tuple[PlanEntry, ...], limit: int) -> tuple[PlanEntry, ...]:
