@@ -45,8 +45,9 @@ class TestPublicSurface:
         trim loop reasons about page capacity before rendering, which the
         shipped loop does not -- it renders, then asks the renderer. Each
         name below is read by ``cv.css.j2``, ``lines_for``,
-        ``verify.layout`` or ``assert_fonts_available``; pinning the set is
-        what stops a decorative one from drifting back in.
+        ``verify.layout``, ``prompts.SUMMARY_MAX_WORDS`` or
+        ``assert_fonts_available``; pinning the set is what stops a decorative
+        one from drifting back in.
         """
         assert {name for name in vars(layout) if name.isupper() and not name.startswith("_")} == {
             "FONT_STACK",
@@ -63,6 +64,7 @@ class TestPublicSurface:
             "LINK_COLOR",
             "PAGE",
             "MARGIN_IN",
+            "WORDS_PER_LINE",
             "LINE_PT",
             "BUDGET",
         }

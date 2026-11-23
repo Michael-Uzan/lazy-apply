@@ -6,7 +6,7 @@ more often than the code that sends them, and the layout is the half worth
 unit-testing.
 
 The biases worth fighting here are not the matching step's. A model asked to
-write a CV reaches for three things on its own:
+write a CV reaches for four things on its own:
 
 - **Inflation.** "Led" for "contributed to", a rounded-up percentage, a
   technology the evidence never names. Rules 2 and 4 forbid it and slice 7
@@ -16,9 +16,17 @@ write a CV reaches for three things on its own:
   it needs a span derived from employment dates and a judgment about which
   jobs count. So it is forbidden outright rather than checked. Do not verify
   what you can make impossible.
+- **Length.** The summary is the one element the trim loop cannot shrink:
+  there is one of it and the page needs it, so a summary over its line budget
+  is a hard failure rather than a trimmed line. The first real call ended
+  exactly there -- six lines against a budget of five -- because the prompt
+  asked for "three or four sentences", which says nothing about lines. It now
+  states ``SUMMARY_MAX_WORDS``.
 - **First person and adjectives.** A CV bullet is a past-tense statement of
   what was done. "I am passionate about" is not a fact about anything.
 """
+
+from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
 
 POSITION_SYSTEM = """\
 You write the bullet lines of a one-page CV. One line per requirement you are \
@@ -73,7 +81,15 @@ Two places deciding prompt layout is one too many, and the brief is the half
 with tests.
 """
 
-SUMMARY_SYSTEM = """\
+SUMMARY_MAX_WORDS = (BUDGET["summary"] - 1) * WORDS_PER_LINE
+"""The summary's length ceiling, in words the model can count.
+
+One line of headroom below the budget: a model that overshoots a word
+request by a few words still has to fit, and the alternative to headroom
+is a failed CV over a rounding error.
+"""
+
+_SUMMARY_SYSTEM = """\
 You write the opening paragraph of a one-page CV: three or four sentences \
 that say who this candidate is, for this posting.
 
@@ -86,7 +102,8 @@ Rules:
 1. Use only the facts and the lines given. Every specific -- a technology, a
    number, a domain -- must appear in one of them.
 
-2. Three or four sentences. No bullet points, no headings.
+2. At most {max_words} words -- three or four short sentences. No bullet
+   points, no headings.
 
 3. Never write how long anything took or lasted. No "5+ years", no "a decade
    of". Seniority is shown by what the lines say, not asserted.
@@ -97,6 +114,10 @@ Rules:
 5. Do not flatter the company and do not say why the candidate wants the job.
    This is a CV summary, not a cover letter.\
 """
+
+SUMMARY_SYSTEM = _SUMMARY_SYSTEM.format(max_words=SUMMARY_MAX_WORDS)
+"""Formatted at import, so the cap in the text and the page's budget
+cannot disagree."""
 
 SUMMARY_USER = """\
 {brief}

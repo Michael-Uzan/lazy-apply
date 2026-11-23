@@ -213,3 +213,38 @@ class TestSummaryBrief:
 
         assert "<lines>" in brief
         assert brief.strip().endswith("</lines>")
+
+
+class TestSummaryLength:
+    """The one prompt number that a layout constant owns.
+
+    The summary is the only element on the page the trim loop cannot shrink:
+    dropping a bullet is a choice between bullets, but there is one summary
+    and the CV needs it. So a summary over its line budget is a hard failure
+    -- which is how the first real model call ended ("summary uses 6 lines;
+    the budget is 5"). Asking for "three or four sentences" says nothing
+    about lines.
+    """
+
+    def test_the_summary_prompt_states_a_word_cap(self) -> None:
+        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS, SUMMARY_SYSTEM
+
+        assert str(SUMMARY_MAX_WORDS) in SUMMARY_SYSTEM
+
+    def test_the_cap_is_derived_from_the_summary_line_budget(self) -> None:
+        """Catches a number typed into the prompt by hand. If the budget
+        changes, or the stylesheet's wrap width is re-measured, a hand-typed
+        cap keeps asking for the old length and the gate keeps failing."""
+        from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
+        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+
+        assert (BUDGET["summary"] - 1) * WORDS_PER_LINE == SUMMARY_MAX_WORDS
+
+    def test_the_cap_leaves_a_line_of_headroom(self) -> None:
+        """A model that overshoots the request by a few words still has to
+        fit. Catches a cap set to the full budget, which makes any overshoot
+        a failed CV."""
+        from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
+        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+
+        assert BUDGET["summary"] * WORDS_PER_LINE > SUMMARY_MAX_WORDS
