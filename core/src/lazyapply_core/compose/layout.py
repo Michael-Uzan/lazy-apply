@@ -22,17 +22,56 @@ from __future__ import annotations
 # --- Transcribed from the document XML (w:sz is half-points) ---------------
 FONT_STACK = "Arial, Helvetica, sans-serif"  # docDefaults/rPrDefault
 BODY_PT = 11.0  # w:sz=22
-NAME_PT = 25.0  # w:sz=50
-CONTACT_PT = 12.0  # w:sz=24
-SECTION_PT = 13.0  # w:sz=26
-LINE_HEIGHT = 1.15  # w:line=276 auto -> 276/240
+NAME_PT = 25.0  # w:sz=50, w:b, w:jc=center
+CONTACT_PT = 12.0  # w:sz=24, no w:b, w:jc=center
+SECTION_PT = 13.0  # w:sz=26, w:b + w:u=single
+
+LINE_HEIGHT = 1.0
+"""Every paragraph carries ``w:line="240" w:lineRule="auto"`` -- single.
+
+Not 1.15. ``docDefaults`` does say ``w:line="276"``, and that is what was
+transcribed here first, but a default is only what applies where nothing
+overrides it -- and in this document every paragraph overrides it. The
+stylesheet is generated from this number and ``verify.layout`` measures
+against it, so the error made every budget check compare a rendered box to a
+ruler 15% too long.
+"""
+
+BLOCK_SPACE_PT = 10.0
+"""Space above and below a section heading, an entry head and the summary.
+
+``w:before="200" w:after="200"`` twips; 200/20 = 10pt. This is the single
+biggest visual difference between the template and a stylesheet that sets
+only ``margin: 0`` -- the page reads as a wall of text without it.
+"""
+
+BULLET_INDENT_IN = 0.5
+"""``w:ind w:left="720"`` twips. Where a bullet's text starts."""
+
+BULLET_HANG_IN = 0.25
+"""``w:ind w:hanging="360"`` twips. How far the glyph hangs back into the
+margin, so wrapped lines align under the first line's text rather than under
+the bullet."""
+
+BULLET_GLYPH = "●"
+"""``numbering.xml`` lvlText for all three lists."""
+
+LINK_COLOR = "#1155cc"
+"""Hyperlinks are blue and underlined.
+
+The template defines no ``Hyperlink`` character style, so Word falls back to
+its own blue -- there is no number in the docx to transcribe. This is the
+value the reference CV renders with, and the alternative shipped first
+(``color: #000; text-decoration: none``) made every link on the page
+invisible as a link, which is worse than picking a defensible blue.
+"""
 
 PAGE = "A4"  # pgSz 11909 x 16834 twips
 MARGIN_IN = 1.0  # pgMar=1440 twips
 
 # --- Derived ---------------------------------------------------------------
 LINE_PT = BODY_PT * LINE_HEIGHT
-"""Height of one body line: 12.65pt."""
+"""Height of one body line: 11.0pt."""
 
 BUDGET: dict[str, int] = {
     "summary": 5,

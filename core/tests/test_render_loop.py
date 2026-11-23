@@ -34,10 +34,19 @@ SHORT = "Shipped the trading dashboard and measured the result."
 """One rendered line -- inside the per-bullet budget, so a document built from
 these can only ever be too *long*, never too tall in one element."""
 
-PAGEFUL = 45
+PAGEFUL = 52
 """The most ``SHORT`` bullets that still fit one page, measured on this machine
 with the profile fixture below. Like ``test_weasy.py``'s wrap width, this is a
-real measurement rather than arithmetic: 45 renders one page, 46 renders two."""
+real measurement rather than arithmetic: 52 renders one page, 53 renders two.
+
+It was 45 until the stylesheet was corrected against the docx: single line
+spacing instead of 1.15 buys back roughly seven bullets, and the 10pt of
+space the template puts around each heading spends a little of that. This
+profile fixture carries no education, links or hobbies, so it has fewer
+headings than a real CV and keeps more of the gain -- a full profile fits
+44. Either way the number has to be re-measured when the stylesheet moves,
+which is the point of pinning it: a page budget that shifted unnoticed is a
+trim loop trimming against the wrong page."""
 
 
 @pytest.fixture

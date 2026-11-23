@@ -11,27 +11,70 @@ body {
   margin: 0;
 }
 
+/* Name and contact line are centred -- w:jc="center" on both. */
 .name {
   font-size: {{ name_pt }}pt;
   font-weight: bold;
+  text-align: center;
   margin: 0;
 }
 
 .contact {
   font-size: {{ contact_pt }}pt;
-  font-weight: bold;
-  margin: 0 0 {{ line_pt }}pt 0;
+  font-weight: normal;
+  text-align: center;
+  margin: 0;
 }
 
+/* Section headings: bold AND underlined, with equal space above and below.
+   The underline is what separates a section from the entry head below it,
+   which is also bold -- without it the two read as one run of bold text. */
 h2 {
   font-size: {{ section_pt }}pt;
   font-weight: bold;
-  margin: {{ line_pt }}pt 0 0 0;
+  text-decoration: underline;
+  margin: {{ block_space_pt }}pt 0 {{ block_space_pt }}pt 0;
 }
 
-ul { margin: 0; padding-left: 1.2em; }
-li { margin: 0; }
-a { color: #000; text-decoration: none; }
+/* An employer or project heading. Bold and underlined like the docx, with
+   the same space above it that a section heading gets -- that gap is what
+   stops three jobs running together into one block. */
+.entry-head {
+  font-weight: bold;
+  text-decoration: underline;
+  margin: {{ block_space_pt }}pt 0 0 0;
+}
 
-.entry-head { font-weight: bold; margin: 0; }
-.summary, .hobbies { margin: 0; }
+/* The company is a hyperlink; the dates and the job title beside it are not,
+   so they are marked up separately and opt out of the heading's underline. */
+.entry-head .plain {
+  text-decoration: none;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Hanging indent, transcribed: text starts at w:left, the glyph hangs back
+   by w:hanging so wrapped lines align under the text and not under the dot. */
+li {
+  margin: 0;
+  padding-left: {{ bullet_indent_in }}in;
+  text-indent: -{{ bullet_hang_in }}in;
+}
+
+li::before {
+  content: "{{ bullet_glyph }}  ";
+}
+
+.summary,
+.hobbies {
+  margin: 0 0 {{ block_space_pt }}pt 0;
+}
+
+a {
+  color: {{ link_color }};
+  text-decoration: underline;
+}

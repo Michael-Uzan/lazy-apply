@@ -15,8 +15,17 @@ class TestConstants:
         assert layout.FONT_STACK.startswith("Arial")
 
     def test_line_height_matches_the_docx(self) -> None:
-        """w:line=276 auto is 276/240 = 1.15."""
-        assert layout.LINE_HEIGHT == 1.15
+        """Single, not 1.15.
+
+        ``docDefaults`` says ``w:line="276"`` -- 1.15 -- and that is what was
+        transcribed first. But every paragraph in the document overrides it
+        with ``w:line="240" w:lineRule="auto"``, and a default only applies
+        where nothing overrides it. The stylesheet is generated from this
+        number and ``verify.layout`` measures against it, so getting it wrong
+        made every budget check compare a rendered box to a ruler 15% too
+        long.
+        """
+        assert layout.LINE_HEIGHT == 1.0
 
     def test_the_page_is_a4(self) -> None:
         """The stylesheet's @page size comes from here, not from CSS."""
@@ -24,8 +33,8 @@ class TestConstants:
 
 
 class TestDerivedBudget:
-    def test_one_body_line_is_twelve_point_six_five(self) -> None:
-        assert round(layout.LINE_PT, 2) == 12.65
+    def test_one_body_line_is_eleven_point(self) -> None:
+        assert round(layout.LINE_PT, 2) == 11.0
 
 
 class TestPublicSurface:
@@ -48,6 +57,11 @@ class TestPublicSurface:
             "CONTACT_PT",
             "SECTION_PT",
             "LINE_HEIGHT",
+            "BLOCK_SPACE_PT",
+            "BULLET_INDENT_IN",
+            "BULLET_HANG_IN",
+            "BULLET_GLYPH",
+            "LINK_COLOR",
             "PAGE",
             "MARGIN_IN",
             "LINE_PT",

@@ -52,7 +52,7 @@ class TestEndToEnd:
     def test_the_summary_is_written_after_the_bullets(
         self, fit_fixtures_strong: dict[str, Any]
     ) -> None:
-        """"The summary call runs last so it can see the bullets that were
+        """ "The summary call runs last so it can see the bullets that were
         actually chosen." Catches an edge order that summarises first, which
         would promise content the page does not go on to show."""
 
@@ -92,7 +92,7 @@ class TestGate:
     def test_a_skip_verdict_never_reaches_the_composer(
         self, fit_fixtures_weak: dict[str, Any]
     ) -> None:
-        """"A CV is produced only on GENERATE." Catches a gate that runs the
+        """ "A CV is produced only on GENERATE." Catches a gate that runs the
         graph and discards the result -- which would spend real money on a
         posting the system has already said no to."""
         assert fit_fixtures_weak["report"].verdict is Verdict.SKIP
@@ -103,9 +103,7 @@ class TestGate:
 
         assert composer.positions == 0
 
-    def test_the_gate_names_the_verdict_it_refused(
-        self, fit_fixtures_weak: dict[str, Any]
-    ) -> None:
+    def test_the_gate_names_the_verdict_it_refused(self, fit_fixtures_weak: dict[str, Any]) -> None:
         """The user has to know which of the three verdicts stopped them.
         Catches a bare "cannot compose"."""
         with pytest.raises(CompositionError, match="skip"):

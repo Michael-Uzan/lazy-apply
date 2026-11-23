@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
 
 from lazyapply_core.compose import layout
 from lazyapply_core.domain import CvContent, Profile
@@ -77,23 +78,40 @@ def _year(value: str) -> str:
 _env.filters["year"] = _year
 
 
-def _stylesheet() -> str:
+def _stylesheet() -> Markup:
     """Render the print stylesheet from the layout constants.
 
     The CSS never hard-codes a size. Every number comes from ``layout``, so a
     change to the template measurements moves the stylesheet and the trim
     loop's arithmetic together.
+
+    Returned as ``Markup`` so that interpolating it into ``<style>`` does not
+    escape it. Autoescaping is on for the whole environment and must stay on
+    -- a bullet is model output. But the stylesheet is not model output: it is
+    rendered from module constants in ``layout``, and escaping it silently
+    broke the page. ``content: "●  "`` became ``content: &#34;●  &#34;``,
+    which WeasyPrint dropped as an invalid value and then failed to resync on,
+    discarding the rest of the stylesheet with it. Nothing in the suite
+    asserted on a declaration after that point, so the only symptom was a
+    warning on stderr and a page that quietly lost its bullet glyphs.
     """
-    return _env.get_template("cv.css.j2").render(
-        page=layout.PAGE,
-        margin_in=layout.MARGIN_IN,
-        font_stack=layout.FONT_STACK,
-        body_pt=layout.BODY_PT,
-        name_pt=layout.NAME_PT,
-        contact_pt=layout.CONTACT_PT,
-        section_pt=layout.SECTION_PT,
-        line_height=layout.LINE_HEIGHT,
-        line_pt=round(layout.LINE_PT, 2),
+    return Markup(
+        _env.get_template("cv.css.j2").render(
+            page=layout.PAGE,
+            margin_in=layout.MARGIN_IN,
+            font_stack=layout.FONT_STACK,
+            body_pt=layout.BODY_PT,
+            name_pt=layout.NAME_PT,
+            contact_pt=layout.CONTACT_PT,
+            section_pt=layout.SECTION_PT,
+            line_height=layout.LINE_HEIGHT,
+            line_pt=round(layout.LINE_PT, 2),
+            block_space_pt=layout.BLOCK_SPACE_PT,
+            bullet_indent_in=layout.BULLET_INDENT_IN,
+            bullet_hang_in=layout.BULLET_HANG_IN,
+            bullet_glyph=layout.BULLET_GLYPH,
+            link_color=layout.LINK_COLOR,
+        )
     )
 
 

@@ -22,8 +22,8 @@
 <h2>Experience</h2>
 {% for entry in content.experience %}
 <p class="entry-head">
-  {% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}
-  | {{ entry.period }} | {{ entry.detail }}
+  {%- if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}
+  <span class="plain"> | {{ entry.period }} | {{ entry.detail }}</span>
 </p>
 <ul>
   {% for bullet in entry.bullets %}<li data-budget="{{ bullet.budget }}">{{ bullet.text }}</li>{% endfor %}
@@ -35,8 +35,8 @@
 <h2>Education</h2>
 {% for item in profile.education %}
 <p class="entry-head">
-  {% if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}
-  | {{ item.graduated | year }} | {{ item.degree }}
+  {%- if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}
+  <span class="plain"> | {{ item.graduated | year }} | {{ item.degree }}</span>
 </p>
 {% endfor %}
 {% endif %}
@@ -45,8 +45,8 @@
 <h2>Projects</h2>
 {% for entry in content.projects %}
 <p class="entry-head">
-  {{ entry.label }} | {{ entry.period }}
-  {%- for link in entry.links %} | <a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+  {{ entry.label }}<span class="plain"> | {{ entry.period }} | </span>
+  {%- for link in entry.links %}{% if not loop.first %}<span class="plain"> | </span>{% endif %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
 </p>
 <ul>
   {% for bullet in entry.bullets %}<li data-budget="{{ bullet.budget }}">{{ bullet.text }}</li>{% endfor %}

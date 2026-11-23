@@ -49,8 +49,35 @@ Only meaningful for the fake. Real sufficiency is the model's call.
 _SPLIT = re.compile(r"[^a-z0-9+.#-]+")
 
 _STOPWORDS = frozenset(
-    """a an and at for in of or the to with years year experience strong solid
-    proven ability able using use used work working across both plus""".split()
+    [
+        "a",
+        "an",
+        "and",
+        "at",
+        "for",
+        "in",
+        "of",
+        "or",
+        "the",
+        "to",
+        "with",
+        "years",
+        "year",
+        "experience",
+        "strong",
+        "solid",
+        "proven",
+        "ability",
+        "able",
+        "using",
+        "use",
+        "used",
+        "work",
+        "working",
+        "across",
+        "both",
+        "plus",
+    ]
 )
 
 
