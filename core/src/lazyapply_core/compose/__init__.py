@@ -7,7 +7,7 @@ prose, code owns the facts and the layout.
 
 from __future__ import annotations
 
-from lazyapply_core.compose.base import Composer, CompositionError
+from lazyapply_core.compose.base import Composer
 from lazyapply_core.config import Settings
 from lazyapply_core.telemetry import Run
 
@@ -17,13 +17,27 @@ __all__ = ["build_composer"]
 def build_composer(settings: Settings, *, fake: bool = False, run: Run | None = None) -> Composer:
     """The only place the fake/real choice is made.
 
-    Task 21 adds the Claude branch. Until then ``--fake`` is the only path,
-    and anything else says so here rather than failing somewhere less
-    legible.
+    ``settings.composition_model``, not ``judgment_model``: the key that will
+    identify a cached set of bullets folds in the composer's model, and the
+    two settings coincide today only by having the same default.
+
+    Both imports are local. ``FakeComposer`` so the offline path never loads
+    the SDK, and ``ClaudeComposer`` for the same reason in reverse -- importing
+    it at module scope would put ``anthropic`` on the import path of every
+    command that merely mentions composition.
     """
-    if not fake:
-        raise CompositionError("only --fake is implemented so far (ClaudeComposer arrives next)")
+    if fake:
+        from lazyapply_core.compose.fake import FakeComposer
 
-    from lazyapply_core.compose.fake import FakeComposer
+        return FakeComposer()
 
-    return FakeComposer()
+    from lazyapply_core.compose.claude import ClaudeComposer
+
+    context = run or Run.off("cv")
+    return ClaudeComposer(
+        api_key=settings.anthropic_api_key,
+        model=settings.composition_model,
+        telemetry=context.telemetry,
+        command=context.command,
+        run=context.id,
+    )
