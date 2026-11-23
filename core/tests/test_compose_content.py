@@ -242,3 +242,14 @@ class TestShape:
         )
 
         assert content.experience == ()
+
+
+def test_the_shared_fixture_builds_a_renderable_content(
+    content_fixtures: dict[str, object],
+) -> None:
+    """Exercises conftest's content_fixtures end to end. Catches a fixture
+    that drifted from the bridge's signature -- which would fail in slices 7
+    and 8 as a dozen unrelated errors at once."""
+    content = content_fixtures["content"]
+    assert content.summary
+    assert content.all_bullets
