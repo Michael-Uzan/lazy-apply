@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
@@ -355,3 +356,56 @@ class TestComposeCommand:
         assert result.exit_code == 1
         assert "lazyapply fit" in result.stdout
         assert "Traceback" not in result.stdout
+
+    def test_a_corrupted_number_fails_the_command(
+        self, tmp_path: Path, seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The slice's deliverable, from the outside: corrupting a number is a
+        hard failure. Catches a verifier wired into the graph but not into the
+        exit code -- which would print a warning and still write the PDF.
+
+        The corruption is appended to the composer's own output rather than
+        substituted into an existing figure, because the fake only quotes a
+        block's opening 18 words -- real retrieval decides which block that
+        is, and a substitution-based corruption would silently do nothing on
+        a run whose first bullet happens to quote a sentence with no digit in
+        it. An appended, invented figure corrupts the run regardless of which
+        block was selected.
+        """
+        from lazyapply_core.compose import fake as fake_module
+
+        original = fake_module.FakeComposer.write_position
+
+        def inflating(self: object, position: object, **kwargs: object) -> object:
+            written = original(self, position, **kwargs)  # type: ignore[arg-type]
+            first, *rest = written.bullets
+            corrupted = first.model_copy(
+                update={"text": first.text.rstrip(".") + ", lifting throughput 999%."}
+            )
+            return written.model_copy(update={"bullets": [corrupted, *rest]})
+
+        monkeypatch.setattr(fake_module.FakeComposer, "write_position", inflating)
+
+        out = tmp_path / "cv.pdf"
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/strong-match.txt"),
+                "--out",
+                str(out),
+                "--data-dir",
+                str(EXAMPLE),
+                "--cache-dir",
+                str(seeded_cache),
+                "--top-k",
+                "5",
+                "--fake",
+                "--in-memory",
+                "--no-telemetry",
+            ],
+        )
+
+        assert result.exit_code == 1
+        assert "999" in result.output
+        assert not out.exists()

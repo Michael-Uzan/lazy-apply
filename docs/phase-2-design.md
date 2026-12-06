@@ -268,14 +268,29 @@ is the single bounded `repair`.
 | citations | every `evidence_id` in a bullet exists in the pack | hard |
 | numbers | every numeral in a bullet appears in its cited evidence | hard |
 | terms | every technology named appears in the known vocabulary — see below | hard |
-| durations | no bullet may contain a `N years` claim at all — see below | hard |
-| hard facts | employers, titles, dates in the output are byte-identical to `profile.json` | hard |
-| coverage | every must-have scored STRONG or PARTIAL has ≥ 1 bullet citing the same evidence | hard |
+| durations | every span in a bullet appears in the evidence that bullet cites — see below | hard |
+| hard facts (page) | employer, title and dates on the page are byte-identical to the selection plan | hard |
+| hard facts (plan) | every employment heading in the plan is byte-identical to `profile.json` | hard |
+| coverage | every must-have **the plan asked for** has ≥ 1 bullet citing the same evidence | hard |
 
 The citation verifier from slice 8 runs here unchanged.
 
+Both links of the hard-fact chain are checked. Checking only the first would
+pass a plan whose own heading had drifted from the profile — which is not
+hypothetical: the plan builder once read these fields off evidence front
+matter. Projects are checked against the plan only, because a project has no
+`Profile.position` by design.
+
+Coverage is measured against the plan rather than the report, because
+`compose.quota` drops planned entries on purpose to fit the page. A
+report-driven check would fail every quota'd CV — a verifier failing the
+design rather than the document.
+
 **Known vocabulary** is the union of every `tags:` entry across all evidence,
-`profile.stack`, and the tokens of the role's own requirement text. A bullet
+the prose of the evidence itself, `profile.stack`, and the tokens of the role's
+own requirement text. The evidence prose is in the union because a block that
+names Kafka in a sentence without tagging it has still claimed Kafka, and
+leaving it out would flag a correctly grounded bullet. A bullet
 may name a technology only if it appears in that union. This is a closed set
 computed at plan time, so the check is a set membership test with no judgment
 in it. A term outside the union means the model introduced a technology
@@ -286,16 +301,23 @@ reads "cut manual triage 60%", the CV reads "65%" — a reader cannot detect it,
 and it is the failure that makes the whole system untrustworthy. It is also a
 regex and a set membership test.
 
-### Durations: forbid rather than verify
+### Durations: never derived
 
 A claim like *"6 years with React and TypeScript"* would have to be verified by
 deriving a span from employment dates and deciding which jobs count as React
-work. Instead the model is forbidden from writing durations at all. Where one
-is needed, code computes it from `profile.positions` and injects it.
+work — judgment, in a check that has none. So a span is never derived: it is
+allowed only where a block the bullet cites already states it, and code injects
+any span the page needs from `profile.positions`.
 
 > Do not verify what you can make impossible.
 
-This is the same move Phase 1 makes with dates and degrees.
+This is the same move Phase 1 makes with dates and degrees. The first
+implementation forbade spans outright, which read as the stricter rule and was
+in fact the weaker one: the example evidence says *"Onboarded four junior
+engineers over two years"*, so a composer quoting its own evidence verbatim
+failed. A check that fires on correct content is a check that gets switched
+off, and grounding the span in the cited block keeps the guarantee that
+mattered.
 
 ### Layout stage — after render
 

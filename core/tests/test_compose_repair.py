@@ -1,0 +1,203 @@
+"""The repair cycle: one bounded retry, then an honest failure.
+
+Every test here drives the compiled graph through ``compose_cv``, because the
+cycle is wiring -- the verifiers and the composer are each tested on their
+own, and a test that called them directly would pass against a graph with the
+conditional edge missing.
+"""
+
+from typing import Any
+
+import pytest
+
+from lazyapply_core.compose.base import CompositionError
+from lazyapply_core.compose.fake import FakeComposer
+from lazyapply_core.compose.pipeline import compose_cv
+from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
+
+
+class BadThenGood(FakeComposer):
+    """Writes an ungrounded line first, a grounded one on the retry.
+
+    The shape the repair cycle exists for: a model that got one position
+    wrong and gets it right when told what was wrong.
+    """
+
+    def __init__(self, *, bad_rounds: int = 1) -> None:
+        super().__init__()
+        self._bad_rounds = bad_rounds
+        self.seen: list[str] = []
+
+    def write_position(self, position: Any, **kwargs: Any) -> PositionBullets:
+        self.seen.append(position.position_id)
+        written = super().write_position(position, **kwargs)
+        if self.positions > self._bad_rounds:
+            return written
+        return PositionBullets(
+            bullets=[
+                ComposedBullet(
+                    requirement_id=bullet.requirement_id,
+                    evidence_ids=["ev_test__invented"],
+                    text=bullet.text,
+                )
+                for bullet in written.bullets
+            ]
+        )
+
+
+class AlwaysBad(FakeComposer):
+    """Never grounded. Proves the bound, not the recovery."""
+
+    def write_position(self, position: Any, **kwargs: Any) -> PositionBullets:
+        written = super().write_position(position, **kwargs)
+        return PositionBullets(
+            bullets=[
+                ComposedBullet(
+                    requirement_id=bullet.requirement_id,
+                    evidence_ids=["ev_test__invented"],
+                    text=bullet.text,
+                )
+                for bullet in written.bullets
+            ]
+        )
+
+
+def inputs(fixtures: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "report": fixtures["report"],
+        "role": fixtures["role"],
+        "profile": fixtures["profile"],
+        "evidence": {ev.evidence_id: ev for ev in fixtures["evidence"]},
+    }
+
+
+class TestTheHappyPath:
+    def test_clean_content_never_reaches_repair(self, fit_fixtures_strong: dict[str, Any]) -> None:
+        """The common case must cost nothing extra. Catches a cycle that
+        always runs one repair round, which would double the bill."""
+        composer = FakeComposer()
+        result = compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        assert result.repairs == 0
+        assert composer.positions == len(result.plan.positions)
+
+
+class TestRepair:
+    def test_a_failing_position_is_recomposed_and_the_cv_ships(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The cycle working. Catches a verify node wired straight to render,
+        which would ship an ungrounded CV."""
+        composer = BadThenGood()
+        result = compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        assert result.repairs == 1
+        assert result.rendered.page_count == 1
+
+    def test_only_the_failing_positions_are_recomposed(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The saving the per-position granularity exists for, and the reason
+        Violation carries a position_id. Catches a repair that clears the
+        whole bullets dict, which would pay for every position to fix one."""
+
+        class OneBadPosition(FakeComposer):
+            def __init__(self) -> None:
+                super().__init__()
+                self.bad = ""
+                self.seen: list[str] = []
+
+            def write_position(self, position: Any, **kwargs: Any) -> PositionBullets:
+                self.seen.append(position.position_id)
+                written = super().write_position(position, **kwargs)
+                if not self.bad:
+                    self.bad = position.position_id
+                if position.position_id == self.bad and self.seen.count(self.bad) == 1:
+                    return PositionBullets(
+                        bullets=[
+                            ComposedBullet(
+                                requirement_id=b.requirement_id,
+                                evidence_ids=["ev_test__invented"],
+                                text=b.text,
+                            )
+                            for b in written.bullets
+                        ]
+                    )
+                return written
+
+        composer = OneBadPosition()
+        compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        recomposed = [pid for pid in composer.seen if composer.seen.count(pid) > 1]
+        assert set(recomposed) == {composer.bad}
+
+    def test_the_summary_is_rewritten_after_a_repair(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The summary is written from the bullets. Repairing a position and
+        keeping the old summary leaves the page introducing content it no
+        longer carries. Catches a repair edge that routes back to assemble
+        instead of to compose."""
+        composer = BadThenGood()
+        compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        assert composer.summaries == 2
+
+
+class TestTheBound:
+    def test_a_second_failure_is_a_hard_failure(self, fit_fixtures_strong: dict[str, Any]) -> None:
+        """ "Exhausting either counter is a hard failure with a readable
+        reason, not a silently worse CV." Catches retry-until-success, which
+        on a model that cannot ground its claims spends money forever."""
+        with pytest.raises(CompositionError, match="could not be grounded"):
+            compose_cv(composer=AlwaysBad(), **inputs(fit_fixtures_strong))
+
+    def test_the_failure_names_what_was_wrong(self, fit_fixtures_strong: dict[str, Any]) -> None:
+        """The user has to be able to act on it. Catches a bare "composition
+        failed"."""
+        with pytest.raises(CompositionError, match="ev_test__invented"):
+            compose_cv(composer=AlwaysBad(), **inputs(fit_fixtures_strong))
+
+    def test_exactly_two_rounds_are_spent_before_giving_up(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """One original round and one repair. The summary is written once per
+        round, so its call count *is* the round count. Catches an off-by-one
+        that buys a third round, and one that never repairs at all."""
+        composer = AlwaysBad()
+        with pytest.raises(CompositionError):
+            compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        assert composer.summaries == 2
+
+
+class TestPostTrimCoverage:
+    def test_a_trim_that_drops_the_last_covering_bullet_fails_the_run(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The gap the design does not name: content verification runs before
+        render, and trim drops bullets after it. Rank makes this unlikely --
+        must-have STRONG is rank 0 and dropped last -- but a CV whose verdict
+        the page no longer justifies must never ship. Catches a graph that
+        ends at render.
+
+        Driven by an over-long composer, so the trim loop really runs rather
+        than being simulated.
+        """
+
+        class Verbose(FakeComposer):
+            def write_position(self, position: Any, **kwargs: Any) -> PositionBullets:
+                written = super().write_position(position, **kwargs)
+                return PositionBullets(
+                    bullets=[
+                        ComposedBullet(
+                            requirement_id=b.requirement_id,
+                            evidence_ids=b.evidence_ids,
+                            text=(b.text + " ") * 40,
+                        )
+                        for b in written.bullets
+                    ]
+                )
+
+        with pytest.raises(CompositionError):
+            compose_cv(composer=Verbose(), **inputs(fit_fixtures_strong))
