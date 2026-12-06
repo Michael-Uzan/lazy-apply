@@ -22,7 +22,7 @@
 - **Commit and push only after the owner has approved at the review gate.** Write the code, run the checks, present the result, wait.
 - Commit messages: Conventional Commits, ending with the attribution footer this session is configured with.
 - Checks before every commit, run from `core/`: `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`.
-- **Behavioural acceptance for Tasks 3–7:** `lazyapply cv data/example/roles/strong-match.txt --fake --out /tmp/after.pdf` must produce a byte-identical PDF to the one `main` produces today.
+- **Behavioural acceptance for Tasks 3–7:** from `core/`, `uv run lazyapply cv ../data/example/roles/strong-match.txt --fake --in-memory --top-k 5 --data-dir ../data/example --out /tmp/after.pdf` must produce a byte-identical PDF to the one `main` produces today. There is no installed `lazyapply` binary; every command runs through uv.
 
 ## Dependency on PR 1
 
@@ -154,16 +154,18 @@ uv run mypy                       strict, src only
 The CLI, from the repo root:
 
 ```
-lazyapply ingest                  parse, embed and upsert evidence
-lazyapply fit <role.txt>          the verdict, with citations and gaps
-lazyapply plan <role.txt>         what the composer would be asked to write
-lazyapply cv <role.txt>           render the tailored CV to PDF
-lazyapply eval                    recall@k and MRR over the golden set
-lazyapply cost                    spend, from the telemetry log
+uv run lazyapply ingest           parse, embed and upsert evidence
+uv run lazyapply search "react"   semantic search over stored evidence
+uv run lazyapply fit <role.txt>   the verdict, with citations and gaps
+uv run lazyapply plan <role.txt>  what the composer would be asked to write, and the cache key
+uv run lazyapply cv <role.txt>    render the tailored CV to PDF
+uv run lazyapply eval             recall@k and MRR over the golden set
+uv run lazyapply cost             spend, from the telemetry log
 ```
 
-Add `--fake` to any command that would call a model, and `--data-dir data/example` to run
-against the committed sample. `uv run pytest && uv run ruff check . && uv run ruff
+There is no installed `lazyapply` binary -- every command runs through uv, from `core/`. Add
+`--fake` to any command that would call a model, `--in-memory` to skip Qdrant, and
+`--data-dir ../data/example` to run against the committed sample. `uv run pytest && uv run ruff check . && uv run ruff
 format --check . && uv run mypy` must pass before every commit.
 
 ## Rules
@@ -232,8 +234,9 @@ Ported from `../portfolio/.claude/rules/workflow.md`, adapted to Python and to t
 3. Write the failing test first for pure logic. Watch it fail for the right reason.
 4. Before asking to commit, from `core/`:
    `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`.
-   Anything touching the rendered CV: also
-   `lazyapply cv data/example/roles/strong-match.txt --fake --out /tmp/check.pdf` and look at it.
+   Anything touching the rendered CV: also, from `core/`,
+   `uv run lazyapply cv ../data/example/roles/strong-match.txt --fake --in-memory --top-k 5
+   --data-dir ../data/example --out /tmp/check.pdf`, and open it.
 5. **Show the result first and wait for approval.** Never commit or push before the owner has
    seen it. Iterate locally so there are no "add X, revert X" pairs in the history.
 6. **Stage explicitly, file by file.** Never `git add -A` or `git add .` — the owner edits
@@ -721,10 +724,12 @@ Expected: the two new tests pass, and 737 passed overall (735 + 2). Any other fa
 
 ```bash
 cd /Users/looply/Documents/code-projects/lazy-apply
-git stash && lazyapply cv data/example/roles/strong-match.txt --fake --top-k 5 \
-  --data-dir data/example --out /tmp/before.pdf && git stash pop
-lazyapply cv data/example/roles/strong-match.txt --fake --top-k 5 \
-  --data-dir data/example --out /tmp/after.pdf
+git stash
+(cd core && uv run lazyapply cv ../data/example/roles/strong-match.txt \
+  --fake --in-memory --top-k 5 --data-dir ../data/example --out /tmp/before.pdf)
+git stash pop
+(cd core && uv run lazyapply cv ../data/example/roles/strong-match.txt \
+  --fake --in-memory --top-k 5 --data-dir ../data/example --out /tmp/after.pdf)
 cmp /tmp/before.pdf /tmp/after.pdf && echo "IDENTICAL"
 ```
 
@@ -1391,8 +1396,8 @@ Expected: 750 passed (735 + 2 + 5 + 5 + 3). A failure in an existing `test_compo
 
 ```bash
 cd /Users/looply/Documents/code-projects/lazy-apply
-lazyapply cv data/example/roles/strong-match.txt --fake --top-k 5 \
-  --data-dir data/example --out /tmp/after6.pdf
+(cd core && uv run lazyapply cv ../data/example/roles/strong-match.txt \
+  --fake --in-memory --top-k 5 --data-dir ../data/example --out /tmp/after6.pdf)
 cmp /tmp/before.pdf /tmp/after6.pdf && echo "IDENTICAL"
 ```
 
@@ -1554,7 +1559,7 @@ Stop. Walk the owner through:
 1. `config.py`'s two new settings — and why the SDKs keep owning the backoff.
 2. `estimate.py` — the `n + 1` call count, why it is worst-case only, and why an unpriced model raises rather than estimating zero.
 3. `select`'s new skip, and why the plan must be the *same object* that was priced.
-4. Run `lazyapply cv … --max-spend 0.0000001` and read the refusal together.
+4. Run the CV command with `--max-spend 0.0000001` and read the refusal together.
 5. Run it without the flag and show the estimate line above the PDF line.
 6. The schema retry's bound, and the one thing it gets wrong on purpose (Step 4's note).
 
