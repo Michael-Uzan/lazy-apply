@@ -1,0 +1,36 @@
+# Naming & structure
+
+## Package boundaries
+
+- `domain/` imports nothing from a sibling package and touches no network. Types only.
+- `embed/`, `store/`, `retrieve/`, `evaluate/`, `compose/` each own one stage. A stage holds its
+  own `base.py` protocol, its real client, its fake, its `prompts.py` and its `schema.py`.
+- `config.py` holds every knob: thresholds, model ids, paths, limits.
+- `telemetry/` is write-only from the rest of the system. Nothing reads it to make a decision,
+  which is what lets it be deleted without changing any behaviour.
+
+## Splitting a module
+
+- Split by **what the code reads**, not by severity and not by layer. `compose/verify/` has
+  `content.py` (reads ids), `prose.py` (reads text), `facts.py` (reads the plan and the profile)
+  and `layout.py` (reads the rendered page).
+- A graph or pipeline module holds wiring only. Nodes stay thin and delegate to functions that
+  are already unit-tested without the graph, so the suite never needs a graph to test the work.
+
+## Where a value lives
+
+- A user might tune it → `config.py`.
+- Only one module cares → a module constant beside it, with a docstring.
+- It is a published fact that can go stale (a price, a model id) → `telemetry/pricing.py`, with
+  the date it was checked. An unrecognised model raises rather than costing nothing.
+- It identifies a cached artefact → `compose/keys.py`, and bump the version constant when the
+  thing it identifies changes shape.
+- Never inside a prompt string.
+
+## Schemas vs domain types
+
+- `schema.py` in a stage is the shape asked of a model. It carries only what the model decides —
+  no ranks, no budgets, no employer, nothing code already knows.
+- `domain/` is the shape the system reasons about. The bridge between them is explicit and
+  tested (`compose/content.py`), because that bridge is where a model's output stops being
+  untrusted.
