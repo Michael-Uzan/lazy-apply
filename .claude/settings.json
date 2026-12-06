@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run pytest)",
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff check .)",
+      "Bash(uv run ruff format --check .)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run mypy)",
+      "Bash(uv run mypy:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cmd=$(jq -r '.tool_input.command // empty'); branch=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --abbrev-ref HEAD 2>/dev/null); case \"$cmd\" in *'git add -A'*|*'git add .'*) echo 'refused: stage explicit paths, never -A or . -- the owner edits config in parallel (.claude/rules/workflow.md)' >&2; exit 2;; esac; case \"$cmd\" in *'git commit'*|*'git push'*|*'git merge'*) if [ \"$branch\" = main ]; then echo \"refused: HEAD is $branch. Cut a branch; the owner merges (.claude/rules/workflow.md)\" >&2; exit 2; fi;; esac; exit 0"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.py) cd \"$CLAUDE_PROJECT_DIR/core\" && uv run ruff format \"$f\" >&2 && uv run ruff check --fix \"$f\" >&2 || exit 2;; esac; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}
