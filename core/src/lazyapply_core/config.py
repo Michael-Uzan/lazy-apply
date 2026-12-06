@@ -14,6 +14,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+DEFAULT_MAX_RETRIES = 5
+"""Default for ``Settings.max_retries``, and for a client built without
+settings in hand.
+
+Defined here rather than four times over, because every provider module needs
+the same fallback and a knob with four definitions is four knobs.
+"""
+
+DEFAULT_REQUEST_TIMEOUT_S = 60.0
+"""Default for ``Settings.request_timeout_s``. See it for the reasoning."""
+
 
 class Thresholds(BaseModel):
     """Verdict boundaries. See ``evaluate.verdict`` for how they combine."""
@@ -56,6 +67,29 @@ class Settings(BaseSettings):
     something false: changing the evaluator's model would have invalidated
     every stored CV, and changing the composer's would not have invalidated
     any. Same default, so no key changes when this lands.
+    """
+
+    # --- Provider behaviour -------------------------------------------------
+    max_retries: int = DEFAULT_MAX_RETRIES
+    """Retries per request, passed to every provider client.
+
+    The Anthropic SDK's own default is 2. That is a reasonable number and not
+    the point: inheriting it silently means a rate-limited run and a slow run
+    look identical in the cost report, and nothing in this repo stated what
+    the policy was. ``telemetry.report`` already notes one rate-limited retry
+    skewing median latency, which is that gap having cost something.
+
+    The SDKs keep owning the backoff. Both do exponential backoff with jitter
+    and honour ``Retry-After``; reimplementing that here would be more code
+    doing the same job slightly worse.
+    """
+
+    request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S
+    """Per-request timeout, in seconds.
+
+    One composition call writes at most ``MAX_OUTPUT_TOKENS`` of prose, so a
+    minute is generous. Without a value here a hung connection hangs the
+    command with nothing to interrupt it.
     """
 
     # --- Vector store -------------------------------------------------------
