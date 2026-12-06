@@ -42,6 +42,12 @@ class FakeComposer:
         self.positions = 0
         self.summaries = 0
 
+    @property
+    def model_id(self) -> str:
+        """``"fake"`` is in ``telemetry.pricing.FREE_MODELS``, so an offline
+        run estimates $0.0000 rather than raising UnknownModelError."""
+        return "fake"
+
     def write_position(
         self,
         position: PositionPlan,

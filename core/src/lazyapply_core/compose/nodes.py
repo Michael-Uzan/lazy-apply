@@ -78,7 +78,13 @@ class ComposeState(TypedDict, total=False):
 def select(state: ComposeState) -> ComposeState:
     """Decide what will be written, before anything is.
 
-    Two stages, deliberately separate. ``build_plan`` groups the matched
+    Returns ``{}`` when the state already carries a plan. ``pipeline`` builds
+    and quotas one in order to price the run before spending anything, and
+    rebuilding it here would compose against a different object than the one
+    that was priced -- the same skip-what-is-already-written rule
+    ``compose_node`` has had since slice 5.
+
+    Two stages otherwise, deliberately separate. ``build_plan`` groups the matched
     requirements by employer and sources each heading's hard facts;
     ``apply_quota`` then cuts each position to what the page holds. The cut
     belongs here rather than inside ``build_plan`` so that grouping can be
@@ -86,6 +92,9 @@ def select(state: ComposeState) -> ComposeState:
     belongs *before* ``compose_node`` so the model is never paid to write a
     bullet the trim loop would discard.
     """
+    if state.get("plan") is not None:
+        return {}
+
     plan = build_plan(
         report=state["report"],
         role=state["role"],

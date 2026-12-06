@@ -28,6 +28,7 @@ from lazyapply_core.cli._shared import (
 )
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import CompositionError
+from lazyapply_core.compose.estimate import CostEstimate
 from lazyapply_core.compose.keys import plan_key
 from lazyapply_core.compose.pipeline import compose_cv
 from lazyapply_core.compose.plan import build_plan
@@ -59,6 +60,13 @@ OptionalRoleFile = Annotated[
     typer.Argument(help="Plain-text job posting. Omit it and pass --preview for a layout check."),
 ]
 TopK = Annotated[int, typer.Option("--top-k", help="Candidates retrieved per requirement.")]
+MaxSpend = Annotated[
+    float | None,
+    typer.Option(
+        "--max-spend",
+        help="Refuse to start if the CV could cost more than this, in USD.",
+    ),
+]
 
 
 def cv(
@@ -66,6 +74,7 @@ def cv(
     out: Out = Path("cv.pdf"),
     preview: Preview = False,
     top_k: TopK = 3,
+    max_spend: MaxSpend = None,
     data_dir: DataDir = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
@@ -105,12 +114,19 @@ def cv(
         assert_fonts_available()
 
         if role_file is not None:
-            rendered, trims = _compose(
-                role_file, settings, top_k=top_k, fake=fake, in_memory=in_memory, run=run
+            rendered, trims, estimate = _compose(
+                role_file,
+                settings,
+                top_k=top_k,
+                fake=fake,
+                in_memory=in_memory,
+                run=run,
+                max_spend=max_spend,
             )
         else:
             profile = load_profile(settings.profile_path)
             rendered, trims = render_pdf(assemble(profile, placeholder_content(profile))), 0
+            estimate = None
     except (
         ParseError,
         FontUnavailableError,
@@ -125,6 +141,11 @@ def cv(
 
     out.write_bytes(rendered.pdf)
 
+    # Before the PDF line, not after: the cost is what the user came to this
+    # command uncertain about, and --preview has none to report.
+    if estimate is not None:
+        typer.echo(estimate.summary())
+
     pages = rendered.page_count
     trimmed = f", {trims} bullet{'s' if trims != 1 else ''} trimmed" if trims else ""
     typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed})")
@@ -138,7 +159,8 @@ def _compose(
     fake: bool,
     in_memory: bool,
     run: Run,
-) -> tuple[RenderedCv, int]:
+    max_spend: float | None = None,
+) -> tuple[RenderedCv, int, CostEstimate]:
     """Fit check, then compose. Shares ``_plan_inputs`` with ``plan``."""
     if not role_file.is_file():
         raise abort(f"role file not found: {role_file}")
@@ -152,8 +174,9 @@ def _compose(
         profile=profile,
         evidence={ev.evidence_id: ev for ev in evidence},
         composer=build_composer(settings, fake=fake, run=run),
+        max_spend=max_spend,
     )
-    return result.rendered, result.trims
+    return result.rendered, result.trims, result.estimate
 
 
 def plan(

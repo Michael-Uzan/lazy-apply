@@ -12,6 +12,7 @@ from __future__ import annotations
 from time import perf_counter
 from typing import Any
 
+from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.domain import EvidencePack, Profile
 from lazyapply_core.evaluate.base import EvaluationError
 from lazyapply_core.evaluate.prompts import MATCHING_SYSTEM, MATCHING_USER
@@ -37,6 +38,8 @@ class ClaudeEvaluator:
         client: Any | None = None,
         telemetry: Telemetry | None = None,
         command: str = "matching",
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S,
         run: str = "",
     ) -> None:
         """
@@ -45,7 +48,13 @@ class ClaudeEvaluator:
                 shape is verified with no key and no network.
         """
         self._model = model
-        self._client = client if client is not None else _build_client(api_key)
+        self._client = (
+            client
+            if client is not None
+            else _build_client(
+                api_key, max_retries=max_retries, request_timeout_s=request_timeout_s
+            )
+        )
         self._telemetry = telemetry or NullTelemetry()
         self._command = command
         self._run = run
@@ -82,10 +91,10 @@ class ClaudeEvaluator:
         return parsed
 
 
-def _build_client(api_key: str | None) -> Any:
+def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
     if not api_key:
         raise EvaluationError("ANTHROPIC_API_KEY is not set; add it to .env")
 
     import anthropic
 
-    return anthropic.Anthropic(api_key=api_key)
+    return anthropic.Anthropic(api_key=api_key, max_retries=max_retries, timeout=request_timeout_s)

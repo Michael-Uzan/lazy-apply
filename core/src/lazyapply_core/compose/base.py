@@ -33,6 +33,19 @@ class CompositionError(Exception):
 class Composer(Protocol):
     """Writes the prose, and nothing else."""
 
+    @property
+    def model_id(self) -> str:
+        """Which model this composer speaks to, for pricing and for cache keys.
+
+        On the protocol rather than read off the settings by each caller,
+        because the two can disagree: ``compose.keys.plan_key`` already folds
+        a model id into the key that identifies stored bullets, and a caller
+        that priced ``settings.composition_model`` while a composer had been
+        constructed with something else would gate the wrong number. The
+        offline fake answers ``"fake"``, which ``telemetry.pricing`` treats as
+        free because it makes no request.
+        """
+
     def write_position(
         self,
         position: PositionPlan,

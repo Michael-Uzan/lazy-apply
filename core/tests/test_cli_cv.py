@@ -409,3 +409,91 @@ class TestComposeCommand:
         assert result.exit_code == 1
         assert "999" in result.output
         assert not out.exists()
+
+
+class TestTheSpendGate:
+    """The flag is wired; the refusal itself is tested in
+    ``test_compose_repair.py``.
+
+    The gate cannot be made to fire through this command offline:
+    ``--fake`` builds a ``FakeComposer``, whose ``model_id`` is ``"fake"`` and
+    therefore free, and no positive budget is exceeded by a run costing
+    exactly zero. Firing it here would mean a real, paid call. So the pipeline
+    tests inject a composer that reports a priced model id, and these two
+    prove the option reaches it and the number reaches the user.
+    """
+
+    def test_max_spend_is_accepted_and_does_not_refuse_a_free_run(
+        self, tmp_path: Path, seeded_cache: Path
+    ) -> None:
+        """Catches the option declared but never threaded into compose_cv --
+        typer would accept it, the run would succeed, and the gate would
+        silently do nothing on a paid run too. Also catches a gate comparing
+        against None."""
+        out = tmp_path / "cv.pdf"
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/strong-match.txt"),
+                "--out",
+                str(out),
+                "--data-dir",
+                str(EXAMPLE),
+                "--cache-dir",
+                str(seeded_cache),
+                "--top-k",
+                "5",
+                "--fake",
+                "--in-memory",
+                "--no-telemetry",
+                "--max-spend",
+                "0.0000001",
+            ],
+        )
+
+        assert result.exit_code == 0, result.stdout
+        assert out.read_bytes().startswith(b"%PDF")
+        assert "up to $0.0000" in result.stdout
+
+    def test_the_estimate_is_printed_on_a_normal_run(
+        self, tmp_path: Path, seeded_cache: Path
+    ) -> None:
+        """Catches an estimate computed and thrown away. Slice 8's claim is
+        that the second run is free, and that cannot be shown without the
+        first run's number being visible to the user."""
+        out = tmp_path / "cv.pdf"
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/strong-match.txt"),
+                "--out",
+                str(out),
+                "--data-dir",
+                str(EXAMPLE),
+                "--cache-dir",
+                str(seeded_cache),
+                "--top-k",
+                "5",
+                "--fake",
+                "--in-memory",
+                "--no-telemetry",
+            ],
+        )
+
+        assert result.exit_code == 0, result.stdout
+        assert "calls, up to $" in result.stdout
+        assert out.read_bytes().startswith(b"%PDF")
+
+    def test_preview_reports_no_estimate(self, tmp_path: Path) -> None:
+        """--preview makes no call, so there is nothing to price. Catches a
+        print moved outside the `is not None` guard, which would crash the
+        one path in this command that costs nothing."""
+        out = tmp_path / "cv.pdf"
+        result = runner.invoke(
+            app, ["cv", "--preview", "--data-dir", str(EXAMPLE), "--out", str(out)]
+        )
+
+        assert result.exit_code == 0, result.stdout
+        assert "up to $" not in result.stdout

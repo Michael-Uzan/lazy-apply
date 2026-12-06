@@ -201,3 +201,83 @@ class TestPostTrimCoverage:
 
         with pytest.raises(CompositionError):
             compose_cv(composer=Verbose(), **inputs(fit_fixtures_strong))
+
+
+class PricedFake(FakeComposer):
+    """The offline composer, reporting a priced model id.
+
+    ``FakeComposer.model_id`` is ``"fake"``, which ``telemetry.pricing`` treats
+    as free because it makes no request. That is correct, and it makes the
+    spend gate untestable through the fake: no positive budget can be exceeded
+    by a run that costs exactly zero. Overriding only the id prices the same
+    offline run, so the gate is exercised with no key, no network and no spend.
+    """
+
+    @property
+    def model_id(self) -> str:
+        return "claude-haiku-4-5"
+
+
+class TestTheSpendGate:
+    def test_a_run_over_the_budget_is_refused_before_any_position_is_written(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The whole point of the gate: the money is not spent. Catches a
+        check placed after the graph runs, which would have paid for every
+        position before noticing -- and catches one placed after `select`,
+        which would still be free but would report a cost the caller could no
+        longer refuse."""
+        composer = PricedFake()
+
+        with pytest.raises(CompositionError, match="would cost up to"):
+            compose_cv(composer=composer, max_spend=0.0001, **inputs(fit_fixtures_strong))
+
+        assert composer.positions == 0
+
+    def test_the_refusal_names_the_cost_the_calls_and_the_budget(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """A refusal the user cannot act on is a crash with better manners.
+        Catches a message that says only "too expensive", leaving them to
+        guess what to pass."""
+        with pytest.raises(CompositionError) as raised:
+            compose_cv(composer=PricedFake(), max_spend=0.0001, **inputs(fit_fixtures_strong))
+
+        message = str(raised.value)
+
+        assert "calls" in message
+        assert "--max-spend" in message
+        assert "$0.0001" in message
+
+    def test_a_budget_the_run_fits_under_changes_nothing(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """Catches an off-by-one comparison -- `>=` instead of `>` at the
+        boundary, or a gate that fires whenever max_spend is passed at all."""
+        result = compose_cv(composer=PricedFake(), max_spend=100.0, **inputs(fit_fixtures_strong))
+
+        assert result.rendered.page_count == 1
+
+    def test_no_budget_still_reports_the_estimate(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The number is computed either way. Catches an estimate skipped
+        when max_spend is None, which would make the first run's cost
+        invisible -- and slice 8's "the second run is free" unprovable."""
+        result = compose_cv(composer=FakeComposer(), **inputs(fit_fixtures_strong))
+
+        assert result.estimate.calls == len(result.plan.positions) + 1
+        assert result.estimate.worst_case_usd == 0.0
+
+    def test_the_gated_plan_is_the_plan_that_runs(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """The reason `select` skips a seeded plan. Catches a pipeline that
+        prices one plan and lets the graph build another: the composer would
+        be asked for exactly as many positions as the estimate counted, and
+        any drift between the two would show up here first."""
+        composer = FakeComposer()
+        result = compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        assert composer.positions == len(result.plan.positions)
+        assert result.estimate.calls == composer.positions + 1

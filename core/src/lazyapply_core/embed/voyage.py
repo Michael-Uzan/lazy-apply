@@ -11,6 +11,7 @@ from collections.abc import Iterator, Sequence
 from time import perf_counter
 from typing import Any
 
+from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.embed.base import EmbeddingError, Vector
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_voyage
@@ -47,6 +48,8 @@ class VoyageEmbedder:
         client: Any | None = None,
         telemetry: Telemetry | None = None,
         command: str = "embed",
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S,
         run: str = "",
     ) -> None:
         """
@@ -58,7 +61,13 @@ class VoyageEmbedder:
         self._model = model
         self._dimensions = dimensions
         self._batch_size = batch_size
-        self._client = client if client is not None else _build_client(api_key)
+        self._client = (
+            client
+            if client is not None
+            else _build_client(
+                api_key, max_retries=max_retries, request_timeout_s=request_timeout_s
+            )
+        )
         self._telemetry = telemetry or NullTelemetry()
         self._command = command
         self._run = run
@@ -120,11 +129,13 @@ def _batched(texts: Sequence[str], size: int) -> Iterator[Sequence[str]]:
         yield texts[start : start + size]
 
 
-def _build_client(api_key: str | None) -> Any:
+def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
     if not api_key:
         raise ValueError("VOYAGE_API_KEY is not set; add it to .env")
 
     import voyageai
 
     # The SDK has no explicit __all__, so mypy cannot see Client.
-    return voyageai.Client(api_key=api_key)  # type: ignore[attr-defined]
+    return voyageai.Client(  # type: ignore[attr-defined]
+        api_key=api_key, max_retries=max_retries, timeout=request_timeout_s
+    )

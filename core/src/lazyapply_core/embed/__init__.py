@@ -34,6 +34,8 @@ def build_embedder(
             api_key=settings.voyage_api_key,
             model=settings.embedding_model,
             dimensions=settings.vector_size,
+            max_retries=settings.max_retries,
+            request_timeout_s=settings.request_timeout_s,
             telemetry=context.telemetry,
             command=context.command,
             run=context.id,

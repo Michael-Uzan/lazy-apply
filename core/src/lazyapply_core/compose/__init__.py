@@ -37,6 +37,8 @@ def build_composer(settings: Settings, *, fake: bool = False, run: Run | None = 
     return ClaudeComposer(
         api_key=settings.anthropic_api_key,
         model=settings.composition_model,
+        max_retries=settings.max_retries,
+        request_timeout_s=settings.request_timeout_s,
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,
