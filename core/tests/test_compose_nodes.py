@@ -1,0 +1,53 @@
+"""The nodes live in their own module, and the graph still wires them.
+
+A split that left a stale copy behind in ``graph.py`` would pass every
+existing test -- they all reach the nodes through ``build_graph``, which would
+keep calling whichever copy it imported. These two assert the split actually
+happened, rather than that the pipeline still works.
+"""
+
+from pathlib import Path
+
+from lazyapply_core.compose import graph as graph_module
+from lazyapply_core.compose import nodes
+
+NODE_NAMES = frozenset(
+    {
+        "select",
+        "compose_node",
+        "summarize_node",
+        "assemble",
+        "render",
+        "verify",
+        "repair",
+        "recheck_coverage",
+    }
+)
+
+
+class TestTheSplit:
+    def test_the_nodes_module_owns_every_node(self) -> None:
+        """Catches a split that copied the nodes into nodes.py but left them
+        defined in graph.py too. The graph would import its own stale copy,
+        every behavioural test would still pass, and the next edit would land
+        in whichever file the author happened to open."""
+        assert set(vars(nodes)) >= NODE_NAMES
+
+        for name in NODE_NAMES:
+            assert getattr(graph_module, name).__module__ == nodes.__name__
+
+    def test_graph_py_stays_wiring(self) -> None:
+        """The reason for the split, asserted rather than hoped for. Catches a
+        later change that moves a node body back into graph.py, which is how
+        it reached 315 lines in the first place."""
+        source = Path(graph_module.__file__ or "").read_text()
+
+        assert len(source.splitlines()) <= 120
+
+    def test_the_state_type_and_the_bound_are_re_exported(self) -> None:
+        """``ComposeState`` and ``REPAIR_LIMIT`` move to nodes.py so the import
+        runs one way, but pipeline.py and the tests import them from graph.py.
+        Catches a split that moves them without re-exporting, which breaks
+        every caller for no reason the caller can see."""
+        assert graph_module.ComposeState is nodes.ComposeState
+        assert graph_module.REPAIR_LIMIT == nodes.REPAIR_LIMIT
