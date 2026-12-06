@@ -27,10 +27,12 @@ from lazyapply_core.compose.brief import render_position, render_summary
 from lazyapply_core.compose.prompts import (
     POSITION_SYSTEM,
     POSITION_USER,
+    RETRY_FEEDBACK,
     SUMMARY_SYSTEM,
     SUMMARY_USER,
 )
 from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
+from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
@@ -46,6 +48,16 @@ ceiling because the output is prose for a page that holds 55 lines in total.
 T = TypeVar("T")
 
 
+class _SchemaError(CompositionError):
+    """The model answered, but not in the shape that was asked for.
+
+    A ``CompositionError`` to every caller -- nothing outside this module
+    knows or needs this type. It exists only so ``_call`` can retry the one
+    failure a second ask might fix, without also retrying a provider fault
+    the SDK has already exhausted its own retries on.
+    """
+
+
 class ClaudeComposer:
     def __init__(
         self,
@@ -55,6 +67,8 @@ class ClaudeComposer:
         client: Any | None = None,
         telemetry: Telemetry | None = None,
         command: str = "composition",
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S,
         run: str = "",
     ) -> None:
         """
@@ -63,10 +77,20 @@ class ClaudeComposer:
                 shape is verified with no key and no network.
         """
         self._model = model
-        self._client = client if client is not None else _build_client(api_key)
+        self._client = (
+            client
+            if client is not None
+            else _build_client(
+                api_key, max_retries=max_retries, request_timeout_s=request_timeout_s
+            )
+        )
         self._telemetry = telemetry or NullTelemetry()
         self._command = command
         self._run = run
+
+    @property
+    def model_id(self) -> str:
+        return self._model
 
     def write_position(
         self,
@@ -107,13 +131,39 @@ class ClaudeComposer:
         )
 
     def _call(self, *, system: str, prompt: str, output_format: type[T]) -> T:
-        """One request, with telemetry and one failure mode.
+        """One request, retried once if the schema comes back unsatisfied.
 
         Shared by both calls because everything that differs between them --
         the system prompt, the brief, the schema -- is an argument, and
         everything that does not differ is the part worth having once:
-        timing, the provider-error wrapper, and the refusal check.
+        timing, the provider-error wrapper, the refusal check, and now the
+        retry.
+
+        Bounded at one for the same reason ``REPAIR_LIMIT`` is: a model that
+        could not satisfy the schema when told what was wrong with its last
+        attempt will not satisfy it on a third ask. The retry earns its place
+        only because the sunk cost is already paid -- a CV dying on its fourth
+        position has already paid for the first three.
+
+        Only a schema failure is retried, which is what ``_SchemaError``
+        exists to say. A provider fault has already been retried
+        ``max_retries`` times with backoff inside the SDK before it reached
+        here, so trying again would spend one more request to learn the same
+        thing -- and re-sending a prompt because the network failed is asking
+        a question nobody rejected. Separating them needs no knowledge of the
+        SDK's exception types: the only failure this module raises *itself* is
+        the one from the ``isinstance`` guard, so that is the one that gets
+        its own type.
         """
+        try:
+            return self._attempt(system=system, prompt=prompt, output_format=output_format)
+        except _SchemaError:
+            return self._attempt(
+                system=system, prompt=prompt + RETRY_FEEDBACK, output_format=output_format
+            )
+
+    def _attempt(self, *, system: str, prompt: str, output_format: type[T]) -> T:
+        """One request, with telemetry and one failure mode."""
         started = perf_counter()
         try:
             response = self._client.messages.parse(
@@ -140,14 +190,14 @@ class ClaudeComposer:
             # A refusal, or a stop before the schema was satisfied. isinstance
             # rather than a None check: the wrong schema back would otherwise
             # reach compose.content as an object with no `bullets`.
-            raise CompositionError(f"{self._model} returned no structured output")
+            raise _SchemaError(f"{self._model} returned no structured output")
         return parsed
 
 
-def _build_client(api_key: str | None) -> Any:
+def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
     if not api_key:
         raise CompositionError("ANTHROPIC_API_KEY is not set; add it to .env")
 
     import anthropic
 
-    return anthropic.Anthropic(api_key=api_key)
+    return anthropic.Anthropic(api_key=api_key, max_retries=max_retries, timeout=request_timeout_s)

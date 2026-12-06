@@ -145,3 +145,18 @@ NO_LINES = "(no lines were written)"
 Absence stated in words, for the same reason ``evaluate.prompts`` states it:
 a blank section is something a model skims past, or feels obliged to fill.
 """
+
+RETRY_FEEDBACK = """
+
+Your previous reply did not match the required structure. Send the same \
+content again as a valid structured response, with every required field \
+present. Change nothing else about what you wrote."""
+"""Appended to the prompt on the one schema retry.
+
+"Change nothing else" because the failure is the envelope, not the prose. A
+model told merely that something was wrong rewrites the content too, and the
+content had not been rejected -- it had not been read. Keeping it also keeps
+the retry honest: the same claims, grounded in the same evidence, so the
+verifiers downstream are judging a second attempt at the same bullet rather
+than a different bullet.
+"""
