@@ -2,17 +2,25 @@
 
 ## Size
 
-- Source files ≤ ~200 lines. Split by responsibility before they sprawl. `compose/verify/` is
-  the pattern: one module per thing that is checked, not one module called `checks.py`.
+- Source files ≤ ~200 lines **of logic**. Split by responsibility before they sprawl.
+  `compose/verify/` is the pattern: one module per thing that is checked, not one module called
+  `checks.py`.
+- The ceiling measures how much reasoning a file holds, not how many lines it has. A flat
+  collection of thin, independent pieces — a CLI's option table, a graph's node functions,
+  prompt text — is fine past it, because nothing in it interacts: you read one piece without
+  holding the others. A file with nested control flow, shared mutable state, or one long
+  function is not, and 150 lines of that is already too many.
 - **Not enforced by a linter** — ruff has no file-length rule, unlike ESLint's `max-lines`. It
-  is a review item, which means it needs saying out loud when a file crosses.
-- Over the ceiling today, and shrinking rather than growing: `cli/cv.py` (251),
-  `compose/nodes.py` (243), `ingest/parser.py` (216), `compose/quota.py` (213),
-  `evals/runner.py` (205). Don't add to these five without splitting them.
-- `compose/nodes.py` is on that list by inheritance: it holds the node bodies that made
-  `graph.py` 315 lines, and splitting it again now would be guessing at the seam. The next thing
-  to touch it is slice 8's cache node, which is the point at which the seam becomes obvious —
-  split it then, not before.
+  is a review item, which is why it needs saying out loud when a file crosses, and why the
+  judgement above has to be written down rather than left to whoever is reviewing.
+- Over the ceiling and genuinely owing a split: `ingest/parser.py` (216), `compose/quota.py`
+  (213), `evals/runner.py` (205). Dense logic in all three — stateful parsing, the rank taper,
+  the eval loop — so length really does track difficulty. Don't add to these without splitting.
+- Over the ceiling and fine, by the rule above: `cli/cv.py` (typer option declarations plus
+  wiring, and splitting `plan` out would force `_plan_inputs` into a third module and separate
+  two commands that share the fit-check pipeline) and `compose/nodes.py` (eight thin node
+  functions, no shared state beyond `ComposeState`, each delegating to something unit-tested
+  elsewhere; splitting means eight 25-line modules behind a barrel, or an arbitrary cut).
 
 ## Docstrings and comments
 
