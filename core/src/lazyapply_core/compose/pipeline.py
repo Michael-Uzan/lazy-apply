@@ -19,7 +19,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from lazyapply_core.compose.base import Composer, CompositionError
+from lazyapply_core.compose.estimate import CostEstimate, estimate_cv_cost
 from lazyapply_core.compose.graph import build_graph
+from lazyapply_core.compose.plan import build_plan
+from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.domain import (
@@ -45,6 +48,11 @@ class ComposeResult:
     trims: int
     repairs: int
 
+    estimate: CostEstimate
+    """What the run was priced at before it started. Reported so the first
+    run's cost is visible, which is the only way slice 8's "the second run is
+    free" can be shown rather than asserted."""
+
 
 def compose_cv(
     *,
@@ -53,13 +61,20 @@ def compose_cv(
     profile: Profile,
     evidence: dict[str, Evidence],
     composer: Composer,
+    max_spend: float | None = None,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
 
+    Args:
+        max_spend: refuse to start if the worst case exceeds this, in USD.
+            ``None`` disables the gate, which is the default: the number is
+            still computed and reported either way.
+
     Raises:
-        CompositionError: if the verdict is not GENERATE, if a bullet cannot
-            be placed, if content verification could not be satisfied within
-            the repair bound, or if the page could not be made to fit.
+        CompositionError: if the verdict is not GENERATE, if the run would
+            cost more than ``max_spend``, if a bullet cannot be placed, if
+            content verification could not be satisfied within the repair
+            bound, or if the page could not be made to fit.
     """
     if report.verdict is not Verdict.GENERATE:
         raise CompositionError(
@@ -67,8 +82,31 @@ def compose_cv(
             f"run `lazyapply fit` to see which must-haves are unmet"
         )
 
+    # Planned here rather than left to the graph's ``select`` node, because
+    # pricing the run needs the plan and refusing it has to happen before the
+    # first call. ``select`` skips a plan already in state, so this is built
+    # once and the graph composes against the very object that was gated.
+    planned = build_plan(
+        report=report, role=role, profile=profile, evidence=tuple(evidence.values())
+    )
+    plan = planned.model_copy(update={"positions": apply_quota(planned.positions)})
+    estimate = estimate_cv_cost(
+        plan, evidence=evidence, role=role, profile=profile, model=composer.model_id
+    )
+    if max_spend is not None and estimate.worst_case_usd > max_spend:
+        raise CompositionError(
+            f"this CV would cost up to ${estimate.worst_case_usd:.4f} "
+            f"({estimate.calls} calls), over the --max-spend of ${max_spend:.4f}"
+        )
+
     final = build_graph(composer).invoke(
-        {"report": report, "role": role, "profile": profile, "evidence": evidence}
+        {
+            "report": report,
+            "role": role,
+            "profile": profile,
+            "evidence": evidence,
+            "plan": plan,
+        }
     )
 
     violations = final.get("violations") or ()
@@ -86,4 +124,5 @@ def compose_cv(
         summary=final["summary"],
         trims=final.get("trims", 0),
         repairs=final.get("repairs", 0),
+        estimate=estimate,
     )

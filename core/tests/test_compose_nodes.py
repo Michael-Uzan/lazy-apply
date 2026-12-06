@@ -7,6 +7,7 @@ happened, rather than that the pipeline still works.
 """
 
 from pathlib import Path
+from typing import Any
 
 from lazyapply_core.compose import graph as graph_module
 from lazyapply_core.compose import nodes
@@ -51,3 +52,49 @@ class TestTheSplit:
         every caller for no reason the caller can see."""
         assert graph_module.ComposeState is nodes.ComposeState
         assert graph_module.REPAIR_LIMIT == nodes.REPAIR_LIMIT
+
+
+class TestSelectSkipsASeededPlan:
+    """``pipeline`` builds and quotas the plan in order to price the run, then
+    seeds it into the graph's initial state. ``select`` has to leave it alone.
+    """
+
+    def test_a_plan_already_in_state_is_not_rebuilt(self, content_fixtures: dict[str, Any]) -> None:
+        """Catches a select that rebuilds unconditionally. The graph would
+        compose against a different plan object than the one that was priced
+        and gated, so the estimate would describe a run that never happened --
+        and --max-spend would be guarding the wrong thing."""
+        from lazyapply_core.compose.nodes import select
+
+        plan = content_fixtures["plan"]
+        trimmed = plan.model_copy(update={"positions": plan.positions[:1]})
+
+        result = select(
+            {
+                "plan": trimmed,
+                "report": content_fixtures["report"],
+                "role": content_fixtures["role"],
+                "profile": content_fixtures["profile"],
+                "evidence": content_fixtures["by_id"],
+            }
+        )
+
+        assert result == {}
+
+    def test_an_empty_state_still_builds_the_plan(self, content_fixtures: dict[str, Any]) -> None:
+        """The skip must key on presence, not on truthiness or on a key being
+        declared. Catches a guard written as `if "plan" in state`, which on a
+        TypedDict(total=False) is the same test but becomes wrong the moment
+        anything seeds the key with None."""
+        from lazyapply_core.compose.nodes import select
+
+        result = select(
+            {
+                "report": content_fixtures["report"],
+                "role": content_fixtures["role"],
+                "profile": content_fixtures["profile"],
+                "evidence": content_fixtures["by_id"],
+            }
+        )
+
+        assert result["plan"].positions
