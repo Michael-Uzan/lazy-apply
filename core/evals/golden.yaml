@@ -149,3 +149,28 @@ cases:
       - id: wireless_telemetry
         relevant: []
         status: none
+
+# ---------------------------------------------------------------------
+# CV cases. Separate from the fit cases above because they label a
+# different artefact: what must appear on the page, not what must be
+# retrieved for it. Only GENERATE postings appear here -- the others
+# produce no CV by design.
+#
+# Most of these are assertions rather than scores. A non-zero
+# fact_violations count is a bug, not a number to improve.
+# ---------------------------------------------------------------------
+cv_cases:
+  - role: strong-match.txt
+    expect_page_count: 1
+    expect_covered:
+      - react_production
+      - typescript
+      - api_design
+      - nodejs_services
+      - postgres_data_modelling
+      - realtime_browser
+      - performance_work
+      - architecture_ownership
+    note: >
+      every must-have the fit case labels strong or partial. A CV that omits
+      one of these is a CV the GENERATE verdict does not justify.

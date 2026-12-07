@@ -25,6 +25,9 @@ SUPPORTED_VERSION = 1
 """Bumped only when the label format changes. Refusing an unknown version
 keeps numbers already published from an older format from being mixed in."""
 
+_CV_FIELDS = frozenset({"role", "expect_page_count", "expect_covered", "note"})
+"""Every key a ``cv_cases`` entry may carry. Anything else is refused by name."""
+
 _EVIDENCE_ID = re.compile(r"^ev_[a-z0-9]+(?:-[a-z0-9]+)*__[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
@@ -70,8 +73,25 @@ class GoldenCase:
 
 
 @dataclass(frozen=True)
+class GoldenCvCase:
+    """One posting, and what its CV must carry.
+
+    A different labelling job from ``GoldenCase``: that one says what should
+    be *retrieved*, this one says what must reach the *page*. Keeping them
+    apart means a retrieval label and a CV label can disagree, which is
+    information rather than a conflict.
+    """
+
+    role: str
+    expect_page_count: int
+    expect_covered: frozenset[str]
+    note: str | None = None
+
+
+@dataclass(frozen=True)
 class GoldenSet:
     cases: tuple[GoldenCase, ...]
+    cv_cases: tuple[GoldenCvCase, ...] = ()
 
 
 def load_golden(path: Path = DEFAULT_GOLDEN_PATH) -> GoldenSet:
@@ -80,7 +100,8 @@ def load_golden(path: Path = DEFAULT_GOLDEN_PATH) -> GoldenSet:
     Raises:
         GoldenError: on a missing file, malformed YAML, an unsupported
             version, an unknown status or verdict, a malformed evidence id, a
-            duplicate requirement id, or a case with no requirements.
+            duplicate requirement id, a case with no requirements, or a
+            cv_case with no role or an unknown field.
     """
     if not path.is_file():
         raise GoldenError(f"golden set not found: {path}")
@@ -96,7 +117,10 @@ def load_golden(path: Path = DEFAULT_GOLDEN_PATH) -> GoldenSet:
             f"unsupported golden set version {version!r}, expected {SUPPORTED_VERSION}"
         )
 
-    return GoldenSet(cases=tuple(_case(entry) for entry in raw.get("cases") or ()))
+    return GoldenSet(
+        cases=tuple(_case(entry) for entry in raw.get("cases") or ()),
+        cv_cases=tuple(_cv_case(entry) for entry in raw.get("cv_cases") or ()),
+    )
 
 
 def _case(entry: dict[str, Any]) -> GoldenCase:
@@ -115,6 +139,24 @@ def _case(entry: dict[str, Any]) -> GoldenCase:
         role=role,
         expected_verdict=_enum(Verdict, entry.get("expected_verdict"), "verdict", role),
         requirements=requirements,
+    )
+
+
+def _cv_case(entry: dict[str, Any]) -> GoldenCvCase:
+    if not entry.get("role"):
+        raise GoldenError("a cv_case has no role")
+
+    role = str(entry["role"])
+    unknown = sorted(set(entry) - _CV_FIELDS)
+    if unknown:
+        raise GoldenError(f"{role}: unknown cv_case field(s): {', '.join(unknown)}")
+
+    note = entry.get("note")
+    return GoldenCvCase(
+        role=role,
+        expect_page_count=int(entry.get("expect_page_count", 1)),
+        expect_covered=frozenset(str(r) for r in entry.get("expect_covered") or ()),
+        note=None if note is None else str(note).strip(),
     )
 
 

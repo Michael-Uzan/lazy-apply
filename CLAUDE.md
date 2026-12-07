@@ -62,6 +62,7 @@ uv run lazyapply fit <role.txt>   the verdict, with citations and gaps
 uv run lazyapply plan <role.txt>  what the composer would be asked to write, and the cache key
 uv run lazyapply cv <role.txt>    render the tailored CV to PDF
 uv run lazyapply eval             recall@k and MRR over the golden set
+uv run lazyapply eval --cv        the CV assertions: facts, coverage, pages, cache hits
 uv run lazyapply cost             spend, from the telemetry log
 ```
 

@@ -108,3 +108,42 @@ class TestFakeExtractionHint:
         assert result.exit_code != 0
         assert "data/example/cache" in result.output
         assert "Traceback" not in result.output
+
+
+class TestCv:
+    def test_every_assertion_passes_on_the_example(self, seeded_cache: Path) -> None:
+        """The end-to-end check: the example posting composes, verifies, fits
+        one page and hits the cache the second time. Catches a printer or a
+        wiring slip that reports a failure for a CV that is fine."""
+        result = run("--cv", cache=seeded_cache)
+        assert result.exit_code == 0, result.output
+        assert "✗" not in result.output
+        assert result.output.count("✓") == 4
+
+    def test_reports_both_costs_without_asserting_them(self, seeded_cache: Path) -> None:
+        """Catches a cost printed as a pass/fail line: cost is reported, not
+        targeted, so it must carry no mark."""
+        out = run("--cv", cache=seeded_cache).output
+        cost_line = next(line for line in out.splitlines() if "cost" in line.lower())
+        assert "$0.00" in cost_line
+        assert "✓" not in cost_line
+        assert "✗" not in cost_line
+
+    def test_measures_the_cv_instead_of_retrieval(self, seeded_cache: Path) -> None:
+        """Catches `--cv` that bolts a block onto the retrieval run, which
+        would pay for a judgment the caller did not ask about."""
+        out = run("--cv", cache=seeded_cache).output
+        assert "recall" not in out.lower()
+
+    def test_a_case_with_no_cv_to_measure_fails_cleanly(
+        self, seeded_cache: Path, tmp_path: Path
+    ) -> None:
+        """A CV case whose posting is not a GENERATE verdict has no CV to
+        measure. Catches a traceback in place of the reason."""
+        golden = tmp_path / "golden.yaml"
+        golden.write_text(
+            "version: 1\ncases: []\ncv_cases:\n  - role: bad-match.txt\n    expect_page_count: 1\n"
+        )
+        result = run("--cv", "--golden", str(golden), cache=seeded_cache)
+        assert result.exit_code != 0
+        assert "Traceback" not in result.output

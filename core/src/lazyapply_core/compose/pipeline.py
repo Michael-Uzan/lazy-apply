@@ -82,6 +82,29 @@ class ComposeResult:
     which is the truth rather than a stale cold price."""
 
 
+def plan_for(
+    *,
+    report: FitReport,
+    role: Role,
+    profile: Profile,
+    evidence: dict[str, Evidence],
+) -> SelectionPlan:
+    """The plan a run composes against: grouped by position, then cut to the page.
+
+    Guarantees one answer to "what will this CV be asked to say": the gate, the
+    cache keys and the graph all read this object, so a caller that wants the
+    keys (the CV evals) gets the same ones ``compose_cv`` will use.
+
+    Raises:
+        ValueError: from ``build_plan``, when employment evidence names an
+            employer that is not in ``profile.json``.
+    """
+    planned = build_plan(
+        report=report, role=role, profile=profile, evidence=tuple(evidence.values())
+    )
+    return planned.model_copy(update={"positions": apply_quota(planned.positions)})
+
+
 def compose_cv(
     *,
     report: FitReport,
@@ -120,10 +143,7 @@ def compose_cv(
     # pricing the run needs the plan and refusing it has to happen before the
     # first call. ``select`` skips a plan already in state, so this is built
     # once and the graph composes against the very object that was gated.
-    planned = build_plan(
-        report=report, role=role, profile=profile, evidence=tuple(evidence.values())
-    )
-    plan = planned.model_copy(update={"positions": apply_quota(planned.positions)})
+    plan = plan_for(report=report, role=role, profile=profile, evidence=evidence)
     key = compute_plan_key(plan, by_id=evidence, model_id=composer.model_id)
 
     stored = store.get(key) if store is not None else None
