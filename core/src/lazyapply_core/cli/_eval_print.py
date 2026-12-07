@@ -15,6 +15,7 @@ from __future__ import annotations
 import typer
 
 from lazyapply_core.config import Settings
+from lazyapply_core.evals.cv import CvMetrics
 from lazyapply_core.evals.runner import MatchingScore, RetrievalScore, ThresholdMargin
 
 _BORDERLINE_MARGIN = 0.1
@@ -130,3 +131,34 @@ def print_matching(scores: list[MatchingScore], model: str) -> None:
             typer.echo(
                 f"{'':<22}expected {expected.value}, got {actual.value} ({result.direction(pair)})"
             )
+
+
+def _mark(passed: bool) -> str:
+    return "✓" if passed else "✗"
+
+
+def print_cv(metrics: tuple[CvMetrics, ...], model: str) -> None:
+    """One block per posting: four assertions, then the two costs.
+
+    The costs carry no mark on purpose. They are reported rather than
+    targeted, and a tick beside a number invites reading it as a target.
+    """
+    typer.secho(f"CV  ({model})", bold=True)
+
+    for item in metrics:
+        typer.echo(f"\n{item.role}")
+        typer.echo(f"  {_mark(item.fact_violations == 0)} fact violations   {item.fact_violations}")
+        typer.echo(
+            f"  {_mark(item.covered == item.expected_covered)} covered           "
+            f"{item.covered}/{item.expected_covered} met must-haves"
+        )
+        typer.echo(f"    addressed         {item.addressed}/{item.expected_covered} own a bullet")
+        typer.echo(
+            f"  {_mark(item.page_count == item.expect_page_count)} pages             "
+            f"{item.page_count} (expected {item.expect_page_count})"
+        )
+        typer.echo(
+            f"  {_mark(item.cache_hits == item.cache_total)} cache hits, 2nd   "
+            f"{item.cache_hits}/{item.cache_total} positions"
+        )
+        typer.echo(f"    cost  cold ${item.cold_cost:.2f}, warm ${item.warm_cost:.2f}")

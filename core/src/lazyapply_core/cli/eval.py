@@ -17,7 +17,13 @@ from typing import Annotated
 
 import typer
 
-from lazyapply_core.cli._eval_print import print_margins, print_matching, print_retrieval
+from lazyapply_core.cli._eval_cv import measure_cv
+from lazyapply_core.cli._eval_print import (
+    print_cv,
+    print_margins,
+    print_matching,
+    print_retrieval,
+)
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -28,6 +34,7 @@ from lazyapply_core.cli._shared import (
     run_for,
     settings_for,
 )
+from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import EvidencePack, Profile, Role
 from lazyapply_core.embed import build_embedder
@@ -67,6 +74,14 @@ Sweep = Annotated[
     bool,
     typer.Option("--sweep", help=f"Score every cutoff from 1 to {_MAX_SWEEP_K} to choose --top-k."),
 ]
+Cv = Annotated[
+    bool,
+    typer.Option("--cv", help="Measure the composed CV instead of retrieval and judgment."),
+]
+Real = Annotated[
+    bool,
+    typer.Option("--real", help="With --cv: compose with Claude instead of the fake. Costs money."),
+]
 
 
 def eval_(
@@ -74,6 +89,8 @@ def eval_(
     top_k: TopK = 3,
     sweep: Sweep = False,
     retrieval_only: RetrievalOnly = False,
+    cv: Cv = False,
+    real: Real = False,
     data_dir: DataDir = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
@@ -83,6 +100,20 @@ def eval_(
     """Score retrieval and judgment against the hand-labelled golden set."""
     settings = settings_for(data_dir, cache_dir)
     run = run_for("eval", settings, no_telemetry=no_telemetry)
+
+    if cv:
+        _eval_cv(
+            golden,
+            settings,
+            fake=fake,
+            real=real,
+            in_memory=in_memory,
+            no_telemetry=no_telemetry,
+        )
+        return
+
+    if real:
+        raise abort("--real only applies to --cv")
 
     try:
         golden_set = load_golden(golden or DEFAULT_GOLDEN_PATH)
@@ -116,6 +147,45 @@ def eval_(
     if matching:
         print_matching(matching, settings.judgment_model)
     print_margins(margins, settings)
+
+
+def _eval_cv(
+    golden: Path | None,
+    settings: Settings,
+    *,
+    fake: bool,
+    real: bool,
+    in_memory: bool,
+    no_telemetry: bool,
+) -> None:
+    """The ``--cv`` branch: no retrieval table, no judgment, just the page."""
+    try:
+        cv_cases = load_golden(golden or DEFAULT_GOLDEN_PATH).cv_cases
+        metrics = measure_cv(
+            cv_cases,
+            settings,
+            fake=fake,
+            real=real,
+            in_memory=in_memory,
+            no_telemetry=no_telemetry,
+        )
+    except LabelDriftError as exc:
+        raise abort(f"{exc}{_drift_hint(fake)}") from exc
+    except (
+        GoldenError,
+        ParseError,
+        ExtractionError,
+        EmbeddingError,
+        EvaluationError,
+        CitationError,
+        CompositionError,
+        # build_plan raises it for employment evidence whose employer is not in
+        # profile.json: a data mistake to report, as `cv` and `plan` do.
+        ValueError,
+    ) as exc:
+        raise abort(f"{exc}{_drift_hint(fake)}") from exc
+
+    print_cv(metrics, settings.composition_model if real else "fake composer")
 
 
 def _drift_hint(fake: bool) -> str:
