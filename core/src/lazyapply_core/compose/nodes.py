@@ -22,7 +22,9 @@ from collections.abc import Callable
 from typing import TypedDict
 
 from lazyapply_core.compose.base import Composer
+from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.content import build_content
+from lazyapply_core.compose.keys import position_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
@@ -33,6 +35,7 @@ from lazyapply_core.domain import (
     CvContent,
     Evidence,
     FitReport,
+    PositionPlan,
     Profile,
     Role,
     SelectionPlan,
@@ -63,6 +66,21 @@ class ComposeState(TypedDict, total=False):
     role: Role
     profile: Profile
     evidence: dict[str, Evidence]
+
+    cache: BulletCache | None
+    """Where composed bullets are read from and written to. ``None`` disables
+    reuse, which is what the offline tests of the uncached path pass."""
+
+    model_id: str
+    """The composer's own model id, folded into every cache key.
+
+    In state rather than read from settings, and seeded by ``pipeline`` from
+    ``composer.model_id``, so there is exactly one place the value comes
+    from. Two sources would disagree the moment they could: a ``--fake`` run
+    takes its composer from ``build_composer`` and its model name from
+    settings, so keying on settings would file the fake's quoted-evidence
+    bullets under the real model's id and serve them to a paying run.
+    """
 
     # --- filled by nodes ----------------------------------------------------
     plan: SelectionPlan
@@ -105,25 +123,39 @@ def select(state: ComposeState) -> ComposeState:
 
 
 def compose_node(composer: Composer) -> Callable[[ComposeState], ComposeState]:
-    """One model call per position -- skipping any already written.
+    """One model call per position -- skipping any already written or cached.
 
-    The skip is what makes slice 7's repair and slice 8's bullet cache drop
-    in without touching this node: repair clears only the failing positions
-    from ``bullets`` and routes back here, and the cache pre-fills the ones it
-    already has.
+    Three sources fill ``bullets``, in order of cost: what an earlier round
+    left in state, what the cache holds, and the model. One skip rule covers
+    all three, which is what keeps "how many model calls did this cost"
+    answerable in one place -- and what let slice 7's repair cycle land
+    without touching this node: ``repair`` clears only the failing positions
+    and routes back here.
+
+    Reads the cache but never writes it. ``verify`` does the writing, so that
+    only bullets that passed fact-checking are ever stored.
     """
 
     def compose(state: ComposeState) -> ComposeState:
+        cache = state.get("cache")
         written = dict(state.get("bullets") or {})
+
         for position in state["plan"].positions:
             if position.position_id in written:
                 continue
+
+            stored = cache.get(_key(state, position)) if cache is not None else None
+            if stored is not None:
+                written[position.position_id] = stored
+                continue
+
             written[position.position_id] = composer.write_position(
                 position,
                 evidence=state["evidence"],
                 profile=state["profile"],
                 role=state["role"],
             )
+
         return {"bullets": written}
 
     return compose
@@ -172,27 +204,39 @@ def render(state: ComposeState) -> ComposeState:
 
 
 def verify(state: ComposeState) -> ComposeState:
-    """Every content check, before anything is rendered.
+    """Every content check, before anything is rendered -- then cache what passed.
 
     Before, because a CV that fails fact-checking should not cost a render,
     and because an early repair is cheaper than a late one.
+
+    The cache write lives here rather than in ``compose`` because only
+    verified bullets may be stored. A cache of prose that failed
+    fact-checking is a cache that serves a known-bad CV for free, forever and
+    at no cost to notice -- and ``compose`` cannot know yet, since it runs
+    two nodes before the checks.
     """
     vocabulary = build_vocabulary(
         evidence=state["evidence"].values(),
         profile=state["profile"],
         role=state["role"],
     )
-    return {
-        "violations": verify_content(
-            state["bullets"],
-            role=state["role"],
-            plan=state["plan"],
-            profile=state["profile"],
-            evidence=state["evidence"],
-            vocabulary=vocabulary,
-            content=state["content"],
-        )
-    }
+    violations = verify_content(
+        state["bullets"],
+        role=state["role"],
+        plan=state["plan"],
+        profile=state["profile"],
+        evidence=state["evidence"],
+        vocabulary=vocabulary,
+        content=state["content"],
+    )
+    cache = state.get("cache")
+    if not violations and cache is not None:
+        for position in state["plan"].positions:
+            written = state["bullets"].get(position.position_id)
+            if written is not None:
+                cache.put(_key(state, position), written)
+
+    return {"violations": violations}
 
 
 def repair(state: ComposeState) -> ComposeState:
@@ -233,6 +277,16 @@ def recheck_coverage(state: ComposeState) -> ComposeState:
             ),
         )
     }
+
+
+def _key(state: ComposeState, position: PositionPlan) -> str:
+    """One position's cache key.
+
+    ``model_id`` defaults to empty rather than raising, so a graph invoked
+    without it still runs -- with every key filed under the same blank model.
+    Only ``pipeline`` builds the real state, and it always sets it.
+    """
+    return position_key(position, by_id=state["evidence"], model_id=state.get("model_id", ""))
 
 
 def _bullets_of(

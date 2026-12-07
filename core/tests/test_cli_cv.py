@@ -497,3 +497,65 @@ class TestTheSpendGate:
 
         assert result.exit_code == 0, result.stdout
         assert "up to $" not in result.stdout
+
+
+class TestTheBulletCache:
+    def test_a_second_run_reuses_the_cached_bullets(self, tmp_path: Path) -> None:
+        """Catches a CLI that never builds a cache, or builds one and drops it
+        on the floor -- every run would pay full price with nothing visible to
+        say so. Asserted on the files rather than on call counts, which the
+        CLI does not expose."""
+        cache_dir = tmp_path / "cache"
+        args = [
+            "cv",
+            str(EXAMPLE / "roles/strong-match.txt"),
+            "--out",
+            str(tmp_path / "cv.pdf"),
+            "--data-dir",
+            str(EXAMPLE),
+            "--cache-dir",
+            str(cache_dir),
+            "--top-k",
+            "5",
+            "--fake",
+            "--in-memory",
+            "--no-telemetry",
+        ]
+
+        first = runner.invoke(app, args)
+
+        assert first.exit_code == 0, first.output
+        written = sorted(p.name for p in (cache_dir / "bullets").iterdir())
+        assert written, "the first run stored nothing"
+
+        second = runner.invoke(app, args)
+
+        assert second.exit_code == 0, second.output
+        assert sorted(p.name for p in (cache_dir / "bullets").iterdir()) == written
+
+    def test_the_cache_honours_the_cache_dir_override(self, tmp_path: Path) -> None:
+        """Catches bullets written to the repository's real .cache/ while
+        --cache-dir pointed somewhere disposable -- the exact bug load_settings
+        was changed to prevent for the usage log."""
+        cache_dir = tmp_path / "elsewhere"
+        result = runner.invoke(
+            app,
+            [
+                "cv",
+                str(EXAMPLE / "roles/strong-match.txt"),
+                "--out",
+                str(tmp_path / "cv.pdf"),
+                "--data-dir",
+                str(EXAMPLE),
+                "--cache-dir",
+                str(cache_dir),
+                "--top-k",
+                "5",
+                "--fake",
+                "--in-memory",
+                "--no-telemetry",
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert (cache_dir / "bullets").is_dir()

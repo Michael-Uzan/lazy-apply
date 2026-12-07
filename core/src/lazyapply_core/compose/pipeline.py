@@ -19,6 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from lazyapply_core.compose.base import Composer, CompositionError
+from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import CostEstimate, estimate_cv_cost
 from lazyapply_core.compose.graph import build_graph
 from lazyapply_core.compose.plan import build_plan
@@ -62,6 +63,7 @@ def compose_cv(
     evidence: dict[str, Evidence],
     composer: Composer,
     max_spend: float | None = None,
+    cache: BulletCache | None = None,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
 
@@ -69,6 +71,8 @@ def compose_cv(
         max_spend: refuse to start if the worst case exceeds this, in USD.
             ``None`` disables the gate, which is the default: the number is
             still computed and reported either way.
+        cache: composed bullets to reuse and to add to. ``None`` composes
+            every position from scratch and stores nothing.
 
     Raises:
         CompositionError: if the verdict is not GENERATE, if the run would
@@ -106,6 +110,8 @@ def compose_cv(
             "profile": profile,
             "evidence": evidence,
             "plan": plan,
+            "cache": cache,
+            "model_id": composer.model_id,
         }
     )
 
