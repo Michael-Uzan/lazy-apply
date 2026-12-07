@@ -12,6 +12,11 @@ pattern-constrained ``EvidenceId``, so a hallucinated citation fails in the
 content verifier with a message naming the id instead of as a schema
 violation somewhere less legible. Same choice, same reason, as
 ``evaluate.schema.JudgedRequirement``.
+
+It has no default, which was a mistake once. A defaulted field is optional in
+the JSON schema, and the model took the option: the first real run on the
+example data cited nothing for a whole position, twice. An empty list is still
+accepted here and rejected by the verifier.
 """
 
 from __future__ import annotations
@@ -27,7 +32,6 @@ class ComposedBullet(BaseModel):
     )
 
     evidence_ids: list[str] = Field(
-        default_factory=list,
         description=(
             "Ids of the evidence blocks this line was written from, copied "
             "exactly. At least one: a line with nothing behind it is rejected."

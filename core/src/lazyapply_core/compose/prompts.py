@@ -21,14 +21,24 @@ write a CV reaches for four things on its own:
   is a hard failure rather than a trimmed line. The first real call ended
   exactly there -- six lines against a budget of five -- because the prompt
   asked for "three or four sentences", which says nothing about lines. It now
-  states ``SUMMARY_MAX_WORDS``.
+  states ``SUMMARY_MAX_WORDS``. Bullets were left at "at most two sentences"
+  and failed the same way, at four and five lines against three, so they now
+  state a word cap too.
 - **First person and adjectives.** A CV bullet is a past-tense statement of
   what was done. "I am passionate about" is not a fact about anything.
 """
 
 from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
 
-POSITION_SYSTEM = """\
+BULLET_MAX_WORDS = (BUDGET["bullet"] - 1) * WORDS_PER_LINE
+PROJECT_WHAT_MAX_WORDS = (BUDGET["project_what"] - 1) * WORDS_PER_LINE
+PROJECT_HOW_MAX_WORDS = (BUDGET["project_how"] - 1) * WORDS_PER_LINE
+"""Word caps for the three kinds of bullet, one line under each budget.
+
+Same headroom, for the same reason, as ``SUMMARY_MAX_WORDS``.
+"""
+
+_POSITION_SYSTEM = """\
 You write the bullet lines of a one-page CV. One line per requirement you are \
 given. You do not decide what goes on the page -- that is already decided -- \
 and you do not state any fact that is not in front of you.
@@ -67,8 +77,13 @@ Rules:
    elsewhere. A line that needs one is a line written the wrong way round.
 
 7. Write toward the requirement. The same work can be described many ways;
-   describe the part that answers what was asked.\
+   describe the part that answers what was asked.
+
+8. At most {max_words} words per line. Keep the claim that answers the
+   requirement and drop the rest.\
 """
+
+POSITION_SYSTEM = _POSITION_SYSTEM.format(max_words=BULLET_MAX_WORDS)
 
 POSITION_USER = """\
 {brief}
@@ -127,8 +142,9 @@ Write the summary.\
 
 PROJECT_ORDER = (
     "This is a project, not a job. Write the first line about *what* the "
-    "project is, in one sentence. Write every later line about *how* it was "
-    "built."
+    f"project is, in one sentence of at most {PROJECT_WHAT_MAX_WORDS} words. "
+    "Write every later line about *how* it was built, in at most "
+    f"{PROJECT_HOW_MAX_WORDS} words each."
 )
 """Shown only for a project.
 

@@ -102,7 +102,7 @@ Measured, not computed: ``test_weasy.py``'s ``THREE_LINES`` fixture is 33
 words of "word " and renders as exactly three lines at this stylesheet's
 width. Dividing gives 11.
 
-Its only reader is ``prompts.SUMMARY_MAX_WORDS``. A prompt cannot ask for
+Its only readers are the word caps in ``prompts``. A prompt cannot ask for
 lines -- the model cannot see the page -- so the one place the page's
 geometry has to be restated in words is here, derived, rather than typed
 into the prompt where it would drift the next time the stylesheet moves.

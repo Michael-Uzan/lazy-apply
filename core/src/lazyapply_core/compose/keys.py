@@ -34,7 +34,7 @@ import re
 from lazyapply_core.domain import Evidence, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 """Bumped whenever a compose prompt changes. In the key because the same
 inputs through a different prompt are different output."""
 
