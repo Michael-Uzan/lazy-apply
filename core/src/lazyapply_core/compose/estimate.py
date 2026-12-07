@@ -1,9 +1,16 @@
 """What a CV will cost, before any of it is spent.
 
-The call count is not a model's choice. It is ``len(plan.positions) + 1``,
-fixed by code before the first request, which is why this question can be
-answered once up front and the run refused -- rather than re-checked before
-every call, the way an agent whose model picks its own next step has to.
+The call count is not a model's choice. It is one call per position the
+cache does not already hold, plus one for the summary -- fixed by code before
+the first request, which is why this question can be answered once up front
+and the run refused, rather than re-checked before every call the way an
+agent whose model picks its own next step has to.
+
+The cache is priced out rather than ignored. A bound that charged for
+positions the run will never compose is not conservative, it is wrong in the
+direction that matters: this figure gates ``--max-spend``, so an estimate
+blind to the cache refuses runs costing a fraction of what it quoted, and
+prints a cold price over a warm run.
 
 Worst case, not a range. Every call is priced as though it filled
 ``MAX_OUTPUT_TOKENS``, because a gate wants a bound: the decision it informs
@@ -30,9 +37,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from lazyapply_core.compose.brief import render_position, render_summary
+from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.claude import MAX_OUTPUT_TOKENS
+from lazyapply_core.compose.keys import position_key
 from lazyapply_core.compose.prompts import POSITION_SYSTEM, SUMMARY_SYSTEM
-from lazyapply_core.domain import Evidence, Profile, Role, SelectionPlan
+from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role, SelectionPlan
 from lazyapply_core.embed.tokens import estimate_tokens
 from lazyapply_core.telemetry.pricing import cost_usd
 
@@ -67,8 +76,14 @@ def estimate_cv_cost(
     role: Role,
     profile: Profile,
     model: str,
+    cache: BulletCache | None = None,
 ) -> CostEstimate:
     """Price the calls ``compose_cv`` is about to make.
+
+    Args:
+        cache: composed bullets already on disk. Positions it holds are
+            priced at nothing, because ``compose_node`` will serve them
+            without a request. ``None`` prices every position.
 
     The system prompt is counted with each brief because it is sent with each
     brief -- there is no prompt caching here, every system prompt being well
@@ -76,8 +91,13 @@ def estimate_cv_cost(
 
     The summary's brief is rendered from no bullets, because the bullets do
     not exist when this runs. That understates one call's input by the length
-    of the lines it will be shown. It is one call out of ``n + 1`` and its own
-    output ceiling dominates, so the bound still holds.
+    of the lines it will be shown. Its own output ceiling dominates, so the
+    bound still holds -- though note the understatement is proportionally
+    larger on a warm run, where the summary may be the only call priced.
+
+    The cache is consulted with the same ``position_key`` ``compose_node``
+    uses, so a key either module computes differently shows up as an estimate
+    that disagrees with the calls actually made, rather than as silence.
 
     Raises:
         UnknownModelError: if ``model`` has no published price. Deliberate: a
@@ -87,6 +107,7 @@ def estimate_cv_cost(
     briefs = [
         POSITION_SYSTEM + render_position(position, evidence=evidence, role=role)
         for position in plan.positions
+        if not _is_cached(position, evidence=evidence, model=model, cache=cache)
     ]
     briefs.append(SUMMARY_SYSTEM + render_summary((), role=role, profile=profile))
 
@@ -100,3 +121,19 @@ def estimate_cv_cost(
         output_tokens=output_tokens,
         worst_case_usd=cost_usd(model, input_tokens=input_tokens, output_tokens=output_tokens),
     )
+
+
+def _is_cached(
+    position: PositionPlan,
+    *,
+    evidence: Mapping[str, Evidence],
+    model: str,
+    cache: BulletCache | None,
+) -> bool:
+    """Whether ``compose_node`` will serve this position without a request."""
+    if cache is None:
+        return False
+
+    key = position_key(position, by_id=dict(evidence), model_id=model)
+
+    return cache.get(key) is not None

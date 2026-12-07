@@ -6,14 +6,18 @@ inside each node is already tested in its own file. A test that called the
 nodes directly would pass against a graph with an edge missing.
 """
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from lazyapply_core.compose.base import CompositionError
+from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.fake import FakeComposer
 from lazyapply_core.compose.pipeline import compose_cv
+from lazyapply_core.compose.store import CvStore
 from lazyapply_core.domain import Verdict
+from test_compose_cache import _Ungrounded
 
 
 def inputs(fixtures: dict[str, Any]) -> dict[str, Any]:
@@ -149,3 +153,164 @@ class TestQuotaIsApplied:
                     f"{position.position_id}/{entry.requirement_id} says nothing new"
                 )
                 claimed.update(entry.evidence_ids)
+
+
+class TestReuse:
+    """The whole-CV store, which is what makes a repeated run actually free.
+
+    The hit is decided in ``pipeline`` rather than inside the graph, before
+    the cost estimate runs. Deciding it in a graph node would mean pricing
+    and gating a run that is about to make no calls at all -- the estimate
+    is computed before ``invoke``, so a node could not get in front of it.
+    """
+
+    def test_a_repeated_run_returns_the_stored_pdf_and_calls_nothing(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """The slice's deliverable: a second run costs nothing. Catches a
+        store that is written but never consulted -- which looks identical
+        from the output and pays full price every time."""
+        args = _reusable(fit_fixtures_strong, tmp_path)
+
+        original = compose_cv(composer=FakeComposer(), **args)
+        assert not original.reused
+
+        second = FakeComposer()
+        again = compose_cv(composer=second, **args)
+
+        assert again.reused
+        assert (second.positions, second.summaries) == (0, 0)
+        assert again.rendered.pdf == original.rendered.pdf
+
+    def test_a_reused_run_is_priced_at_nothing(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches a reuse path that returns the cold estimate, which would
+        print a price for a run that made no calls -- and would let
+        --max-spend refuse a CV that costs zero."""
+        args = _reusable(fit_fixtures_strong, tmp_path)
+        compose_cv(composer=FakeComposer(), **args)
+
+        again = compose_cv(composer=FakeComposer(), **args)
+
+        assert again.estimate.calls == 0
+        assert again.estimate.worst_case_usd == 0.0
+
+    def test_a_reused_run_is_not_refused_by_a_spend_limit(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """The gate must not stand between a user and a CV that is already
+        written. Catches a reuse check placed after the estimate."""
+        args = _reusable(fit_fixtures_strong, tmp_path)
+        compose_cv(composer=FakeComposer(), **args)
+
+        again = compose_cv(composer=FakeComposer(), max_spend=0.0, **args)
+
+        assert again.reused
+
+    def test_a_changed_profile_version_does_not_reuse(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """plan_key folds in profile_version, so correcting a date in
+        profile.json must invalidate every stored CV. Catches a key built
+        from the positions alone, which would keep serving a CV carrying the
+        old date.
+
+        The bullets are still served from the bullet cache, and that is the
+        point rather than a leak: ``position_key`` folds in the cited
+        evidence and the model, not the profile, because a corrected
+        employment date changes the page's header and no bullet's prose. The
+        two keys invalidate different things on purpose -- so this run
+        re-renders and re-summarises for free rather than repaying for every
+        line on the page.
+        """
+        args = _reusable(fit_fixtures_strong, tmp_path)
+        first = compose_cv(composer=FakeComposer(), **args)
+
+        report = fit_fixtures_strong["report"]
+        moved = report.model_copy(update={"profile_version": "0" * 16})
+
+        composer = FakeComposer()
+        result = compose_cv(composer=composer, **{**args, "report": moved})
+
+        assert not result.reused
+        assert result.plan_key != first.plan_key
+        assert composer.summaries == 1
+        assert composer.positions == 0
+
+    def test_a_stored_cv_carries_a_manifest_naming_the_posting(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches a persist step that writes the PDF and skips the manifest,
+        which would make every stored CV unreusable on the next run (the
+        store treats a missing manifest as a miss) -- a cache that silently
+        never hits."""
+        args = _reusable(fit_fixtures_strong, tmp_path)
+        store = args["store"]
+
+        result = compose_cv(composer=FakeComposer(), **args)
+
+        stored = store.get(result.plan_key)
+        assert stored is not None
+        assert stored.manifest.role_title == fit_fixtures_strong["role"].title
+        assert stored.manifest.bullets
+
+    def test_the_stored_html_renders_back_to_the_stored_pdf(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """The pair is kept so a stored CV can be diffed by hand, so the two
+        files must come from the same render pass. Asserted by rendering the
+        stored markup again, which is the only check that actually proves it.
+
+        Catches a persist that re-assembles from ``content`` rather than
+        storing the markup that was measured: the trim loop drops bullets
+        between renders, so a rebuild can describe a page the PDF never had.
+        """
+        args = _reusable(fit_fixtures_strong, tmp_path)
+
+        result = compose_cv(composer=FakeComposer(), **args)
+
+        from lazyapply_core.compose.render.weasy import render_pdf
+
+        stored = args["store"].get(result.plan_key)
+
+        assert stored is not None
+        assert render_pdf(stored.html).pdf == stored.pdf
+
+    def test_a_failed_run_stores_nothing(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """persist runs after coverage, on the only path that produced a
+        verified page. Catches a persist wired to render, which would store a
+        CV whose verdict the page does not justify and then serve it free
+        forever."""
+        args = _reusable(fit_fixtures_strong, tmp_path)
+
+        with pytest.raises(CompositionError):
+            compose_cv(composer=_Ungrounded(), **args)
+
+        cvs = tmp_path / "cvs"
+        assert not cvs.exists() or not any(cvs.iterdir())
+
+    def test_no_store_composes_every_time(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """``store=None`` is the default and must behave exactly as before.
+        Catches a change that made the store mandatory, or a persist that
+        crashes without one."""
+        args = {**inputs(fit_fixtures_strong), "cache": BulletCache(tmp_path / "bullets")}
+
+        first = compose_cv(composer=FakeComposer(), **args)
+        second = FakeComposer()
+        again = compose_cv(composer=second, **args)
+
+        assert not first.reused and not again.reused
+        assert second.summaries == 1
+
+
+def _reusable(fixtures: dict[str, Any], tmp_path: Path) -> dict[str, Any]:
+    return {
+        **inputs(fixtures),
+        "cache": BulletCache(tmp_path / "bullets"),
+        "store": CvStore(tmp_path / "cvs"),
+    }

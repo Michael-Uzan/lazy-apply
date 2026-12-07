@@ -43,6 +43,16 @@ class FitResult:
     """Empty when the CV fits. Non-empty means the loop gave up, and the
     caller should fail rather than ship the PDF."""
 
+    html: str
+    """The markup this exact PDF was rendered from.
+
+    Returned rather than left for the caller to rebuild, because the CV store
+    keeps it beside the PDF so a stored CV can be diffed by hand -- and
+    re-assembling from ``content`` would only *probably* reproduce it. The
+    loop trims between renders, so the pair must come from the same pass or
+    the stored HTML can show bullets the stored PDF does not have.
+    """
+
 
 def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
     """Render ``content``, dropping the weakest bullet until it fits one page.
@@ -70,17 +80,18 @@ def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
     trims = 0
 
     while True:
-        rendered = render_pdf(assemble(profile, content))
+        html = assemble(profile, content)
+        rendered = render_pdf(html)
         urls = _expected_urls(profile, content)
         violations = verify_layout(rendered, urls, found_urls=_pdf_urls(rendered))
         if not violations or any(v.kind not in _TRIMMABLE for v in violations):
-            return FitResult(rendered, content, trims, violations)
+            return FitResult(rendered, content, trims, violations, html)
         if trims >= TRIM_LIMIT:
-            return FitResult(rendered, content, trims, violations)
+            return FitResult(rendered, content, trims, violations, html)
 
         smaller = trim_once(content)
         if smaller is None:
-            return FitResult(rendered, content, trims, violations)
+            return FitResult(rendered, content, trims, violations, html)
         content = smaller
         trims += 1
 

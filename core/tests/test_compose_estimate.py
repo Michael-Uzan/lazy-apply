@@ -9,23 +9,27 @@ spent from the provider's own token counts.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import estimate_cv_cost
+from lazyapply_core.compose.keys import position_key
 from lazyapply_core.telemetry.pricing import UnknownModelError
 
 MODEL = "claude-haiku-4-5"
 
 
-def run(fixtures: dict[str, Any], *, model: str = MODEL) -> Any:
+def run(fixtures: dict[str, Any], *, model: str = MODEL, cache: BulletCache | None = None) -> Any:
     return estimate_cv_cost(
         fixtures["plan"],
         evidence=fixtures["by_id"],
         role=fixtures["role"],
         profile=fixtures["profile"],
         model=model,
+        cache=cache,
     )
 
 
@@ -112,3 +116,73 @@ class TestUnknownModels:
 
         assert estimate.worst_case_usd == 0.0
         assert estimate.calls > 0
+
+
+class TestTheCacheIsPricedOut:
+    """Cached positions are free, so the bound must not charge for them.
+
+    The estimate gates ``--max-spend`` and is the figure the CLI prints, so
+    pricing every position on a run that will only call the model for one of
+    them is not a conservative bound -- it is a gate that refuses a run
+    costing a fraction of what it was told.
+    """
+
+    def test_a_fully_cached_plan_prices_only_the_summary(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches an estimate that ignores the cache it was handed. The
+        bullet cache cannot make a run free on its own -- the summary is
+        always written -- so the floor is one call, not zero."""
+        cache = _seeded(content_fixtures, tmp_path)
+
+        estimate = run(content_fixtures, cache=cache)
+
+        assert estimate.calls == 1
+
+    def test_a_partly_cached_plan_prices_only_the_misses(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """The case a second role sharing one employer actually produces.
+        Catches an all-or-nothing check -- "is anything cached" rather than
+        "which positions are" -- which would price a partial hit as cold."""
+        plan = content_fixtures["plan"]
+        assert len(plan.positions) > 1, "the fixture must cover more than one position"
+        cache = _seeded(content_fixtures, tmp_path, positions=plan.positions[:1])
+
+        estimate = run(content_fixtures, cache=cache)
+
+        assert estimate.calls == len(plan.positions)
+
+    def test_a_cached_position_costs_no_input_tokens_either(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches an estimate that drops the call from the count but still
+        renders its brief into the token total -- the headline count would
+        read right while the dollar figure stayed cold."""
+        cold = run(content_fixtures)
+        warm = run(content_fixtures, cache=_seeded(content_fixtures, tmp_path))
+
+        assert warm.input_tokens < cold.input_tokens
+        assert warm.worst_case_usd < cold.worst_case_usd
+
+    def test_no_cache_prices_every_position(self, content_fixtures: dict[str, Any]) -> None:
+        """``cache=None`` is the default and must behave exactly as before.
+        Catches a change that made the cache mandatory."""
+        estimate = run(content_fixtures, cache=None)
+
+        assert estimate.calls == len(content_fixtures["plan"].positions) + 1
+
+
+def _seeded(fixtures: dict[str, Any], directory: Path, positions: Any = None) -> BulletCache:
+    """A cache already holding the bullets for ``positions``.
+
+    Seeded through ``position_key`` rather than with hand-written filenames,
+    so the test cannot pass against an estimate that computes its keys some
+    other way.
+    """
+    cache = BulletCache(directory)
+    for position in positions if positions is not None else fixtures["plan"].positions:
+        key = position_key(position, by_id=fixtures["by_id"], model_id=MODEL)
+        cache.put(key, fixtures["bullets"][position.position_id])
+
+    return cache

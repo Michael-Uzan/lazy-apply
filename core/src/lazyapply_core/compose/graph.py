@@ -38,6 +38,7 @@ from lazyapply_core.compose.nodes import (
     ComposeState,
     assemble,
     compose_node,
+    persist,
     recheck_coverage,
     render,
     repair,
@@ -73,6 +74,7 @@ def build_graph(composer: Composer) -> Any:
     graph.add_node("repair", repair)
     graph.add_node("render", render)
     graph.add_node("coverage", recheck_coverage)
+    graph.add_node("persist", persist)
 
     graph.add_edge(START, "select")
     graph.add_edge("select", "compose")
@@ -86,7 +88,8 @@ def build_graph(composer: Composer) -> Any:
     )
     graph.add_edge("repair", "compose")
     graph.add_edge("render", "coverage")
-    graph.add_edge("coverage", END)
+    graph.add_edge("coverage", "persist")
+    graph.add_edge("persist", END)
 
     return graph.compile()
 

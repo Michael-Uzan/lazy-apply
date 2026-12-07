@@ -559,3 +559,72 @@ class TestTheBulletCache:
 
         assert result.exit_code == 0, result.output
         assert (cache_dir / "bullets").is_dir()
+
+
+class TestTheCvStore:
+    def test_a_second_identical_run_reports_reuse(self, tmp_path: Path) -> None:
+        """Catches a CLI that builds a store but never passes it, which would
+        make every run pay full price with no visible difference."""
+        args = _cv_args(tmp_path)
+
+        first = runner.invoke(app, args)
+        second = runner.invoke(app, args)
+
+        assert first.exit_code == 0, first.output
+        assert "reused" not in first.output
+        assert second.exit_code == 0, second.output
+        assert "reused" in second.output
+
+    def test_a_reused_run_reports_no_calls_and_no_cost(self, tmp_path: Path) -> None:
+        """The slice's headline, as the user sees it. Catches a reuse path
+        that prints the cold estimate -- which is what the pre-flight figure
+        did before the store was consulted ahead of it."""
+        args = _cv_args(tmp_path)
+        runner.invoke(app, args)
+
+        second = runner.invoke(app, args)
+
+        assert "0 calls, up to $0.0000" in second.output
+
+    def test_the_reused_pdf_is_byte_identical(self, tmp_path: Path) -> None:
+        """Reuse fixes a quality problem as well as a cost one: the model is
+        not a pure function of its input, so two near-identical roles would
+        otherwise yield two differently worded CVs. Catches a reuse that
+        re-renders from cached bullets -- cheaper, but no longer the same
+        document."""
+        cold, warm = tmp_path / "cold.pdf", tmp_path / "warm.pdf"
+        runner.invoke(app, _cv_args(tmp_path, out=cold))
+        runner.invoke(app, _cv_args(tmp_path, out=warm))
+
+        assert warm.read_bytes() == cold.read_bytes()
+
+    def test_the_store_honours_the_cache_dir_override(self, tmp_path: Path) -> None:
+        """Catches CVs written to the repository's real .cache/ while
+        --cache-dir pointed somewhere disposable."""
+        result = runner.invoke(app, _cv_args(tmp_path))
+
+        assert result.exit_code == 0, result.output
+        assert (tmp_path / "cache" / "cvs").is_dir()
+
+
+def _cv_args(tmp_path: Path, out: Path | None = None) -> list[str]:
+    """One `cv` invocation against the committed example, offline.
+
+    The cache directory is shared across calls with the same ``tmp_path`` on
+    purpose -- that is what makes the second run a warm one.
+    """
+    return [
+        "cv",
+        str(EXAMPLE / "roles/strong-match.txt"),
+        "--out",
+        str(out if out is not None else tmp_path / "cv.pdf"),
+        "--data-dir",
+        str(EXAMPLE),
+        "--cache-dir",
+        str(tmp_path / "cache"),
+        "--top-k",
+        "5",
+        "--fake",
+        "--in-memory",
+        "--no-telemetry",
+    ]

@@ -30,7 +30,9 @@ core/src/lazyapply_core/
   store/          VectorStore protocol, Qdrant, in-memory
   retrieve/       role -> Requirement[] (cached), per-requirement search -> EvidencePack
   evaluate/       judge, verify grounding, compute the verdict in pure code
-  compose/        the CV: plan -> quota -> compose -> verify -> render -> trim
+  compose/        the CV: plan -> quota -> reuse? -> compose -> verify -> render -> trim
+                  -> persist. Bullets cache per position, whole CVs per plan_key, both
+                  under .cache/ and both inspectable by hand
     verify/       content checks, split by what they read
     render/       layout, measurement, the trim loop, WeasyPrint
   evals/          golden set, recall@k, MRR
