@@ -28,6 +28,7 @@ from lazyapply_core.cli._shared import (
 )
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import CompositionError
+from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import CostEstimate
 from lazyapply_core.compose.keys import plan_key
 from lazyapply_core.compose.pipeline import compose_cv
@@ -175,6 +176,7 @@ def _compose(
         evidence={ev.evidence_id: ev for ev in evidence},
         composer=build_composer(settings, fake=fake, run=run),
         max_spend=max_spend,
+        cache=BulletCache(settings.bullets_cache),
     )
     return result.rendered, result.trims, result.estimate
 

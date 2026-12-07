@@ -122,6 +122,18 @@ class Settings(BaseSettings):
         return self.cache_dir / "roles"
 
     @property
+    def bullets_cache(self) -> Path:
+        """Composed bullets, keyed by ``position_key``. One file per position
+        per (evidence, requirements, model, prompt) combination."""
+        return self.cache_dir / "bullets"
+
+    @property
+    def cvs_cache(self) -> Path:
+        """Finished CVs, keyed by ``plan_key``. One directory each, holding
+        the PDF, the HTML it was rendered from, and a manifest saying why."""
+        return self.cache_dir / "cvs"
+
+    @property
     def usage_log(self) -> Path:
         """Append-only JSONL of every provider call. Lives beside the caches
         because it is derived data: deleting it loses history, nothing else."""
