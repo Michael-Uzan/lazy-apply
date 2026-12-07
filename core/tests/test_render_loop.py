@@ -274,3 +274,30 @@ class TestLinkFidelity:
         result = render_to_fit(profile, project())
         assert result.violations == ()
         assert result.rendered.links == frozenset({CODE_URL, APP_URL})
+
+
+class TestTheRenderedHtml:
+    def test_the_fit_result_carries_the_html_it_rendered(self, profile: Profile) -> None:
+        """The CV store keeps the HTML beside the PDF so a stored CV can be
+        diffed by hand. Catches a loop that returns the PDF alone, which would
+        force `persist` to re-assemble -- and a re-assembled document is not
+        necessarily the one that was measured."""
+        content = cv(3)
+
+        result = render_to_fit(profile, content)
+
+        assert result.html.startswith("<!DOCTYPE html>") or "<html" in result.html
+
+    def test_the_html_is_the_one_that_survived_trimming(self, profile: Profile) -> None:
+        """Catches a loop that captures the html on the first pass and keeps
+        it while trimming later rounds -- the stored file would then show
+        bullets the PDF does not have, which is the one thing a side-by-side
+        pdf/html pair must never do."""
+        content = cv(PAGEFUL + 6)
+
+        result = render_to_fit(profile, content)
+
+        assert result.trims > 0, "the fixture must be long enough to force a trim"
+        surviving = [bullet.text for bullet in result.content.all_bullets]
+        assert all(text in result.html for text in surviving)
+        assert result.html == assemble(profile, result.content)

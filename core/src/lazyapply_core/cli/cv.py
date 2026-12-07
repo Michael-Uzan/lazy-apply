@@ -36,6 +36,7 @@ from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.measured import RenderedCv
+from lazyapply_core.compose.store import CvStore
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, FitReport, Profile, Role
 from lazyapply_core.embed import build_embedder
@@ -115,7 +116,7 @@ def cv(
         assert_fonts_available()
 
         if role_file is not None:
-            rendered, trims, estimate = _compose(
+            rendered, trims, estimate, reused = _compose(
                 role_file,
                 settings,
                 top_k=top_k,
@@ -127,7 +128,7 @@ def cv(
         else:
             profile = load_profile(settings.profile_path)
             rendered, trims = render_pdf(assemble(profile, placeholder_content(profile))), 0
-            estimate = None
+            estimate, reused = None, False
     except (
         ParseError,
         FontUnavailableError,
@@ -149,7 +150,8 @@ def cv(
 
     pages = rendered.page_count
     trimmed = f", {trims} bullet{'s' if trims != 1 else ''} trimmed" if trims else ""
-    typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed})")
+    from_store = ", reused" if reused else ""
+    typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed}{from_store})")
 
 
 def _compose(
@@ -161,7 +163,7 @@ def _compose(
     in_memory: bool,
     run: Run,
     max_spend: float | None = None,
-) -> tuple[RenderedCv, int, CostEstimate]:
+) -> tuple[RenderedCv, int, CostEstimate, bool]:
     """Fit check, then compose. Shares ``_plan_inputs`` with ``plan``."""
     if not role_file.is_file():
         raise abort(f"role file not found: {role_file}")
@@ -177,8 +179,10 @@ def _compose(
         composer=build_composer(settings, fake=fake, run=run),
         max_spend=max_spend,
         cache=BulletCache(settings.bullets_cache),
+        store=CvStore(settings.cvs_cache),
     )
-    return result.rendered, result.trims, result.estimate
+
+    return result.rendered, result.trims, result.estimate, result.reused
 
 
 def plan(

@@ -6,6 +6,11 @@ Two jobs, both of them the caller's business rather than the graph's:
   the gap list, which ``fit`` already prints. Refusing here rather than inside
   the graph keeps every node's state non-optional, and means a posting the
   system has already said no to never costs a token.
+- **Reuse.** A CV whose ``plan_key`` is already in the store is returned
+  byte for byte, before the run is priced. Here rather than in a graph node
+  because the estimate is computed before ``invoke``, so no node could get in
+  front of it -- and pricing, then gating, a run that is about to make zero
+  calls is how ``--max-spend`` ends up refusing a free CV.
 - **Turning leftover violations into a failure.** Both cycles return what they
   could not fix rather than raising, so that the caller can report it. This is
   that caller, and it tells the two failures apart by *where the graph
@@ -22,12 +27,13 @@ from lazyapply_core.compose.base import Composer, CompositionError
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import CostEstimate, estimate_cv_cost
 from lazyapply_core.compose.graph import build_graph
+from lazyapply_core.compose.keys import plan_key as compute_plan_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
+from lazyapply_core.compose.store import CvStore, StoredCv
 from lazyapply_core.domain import (
-    CvContent,
     Evidence,
     FitReport,
     Profile,
@@ -42,17 +48,38 @@ class ComposeResult:
     """A finished CV, with everything needed to explain and to store it."""
 
     rendered: RenderedCv
-    content: CvContent
     plan: SelectionPlan
-    bullets: dict[str, PositionBullets]
-    summary: str
     trims: int
     repairs: int
+
+    plan_key: str
+    """Identifies this CV in the store. Printed by ``lazyapply plan`` and the
+    only thing a reuse hit is decided on."""
+
+    reused: bool
+    """True when the PDF came from the store rather than from a model.
+
+    The distinction is worth a field because it is the one thing a user
+    cannot see from the output: a reused CV is byte-identical by design.
+    """
+
+    bullets: dict[str, PositionBullets] | None
+    """``None`` on a reused CV.
+
+    Not an empty dict: the prose was never recomputed and the store
+    deliberately keeps no copy of it, so there is nothing truthful to put
+    here. Optional rather than absent so that mypy makes every caller say
+    which case it is handling.
+    """
+
+    summary: str | None
+    """``None`` on a reused CV, for the same reason as ``bullets``."""
 
     estimate: CostEstimate
     """What the run was priced at before it started. Reported so the first
     run's cost is visible, which is the only way slice 8's "the second run is
-    free" can be shown rather than asserted."""
+    free" can be shown rather than asserted -- and zero on a reused run,
+    which is the truth rather than a stale cold price."""
 
 
 def compose_cv(
@@ -64,6 +91,7 @@ def compose_cv(
     composer: Composer,
     max_spend: float | None = None,
     cache: BulletCache | None = None,
+    store: CvStore | None = None,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
 
@@ -73,6 +101,8 @@ def compose_cv(
             still computed and reported either way.
         cache: composed bullets to reuse and to add to. ``None`` composes
             every position from scratch and stores nothing.
+        store: finished CVs to reuse and to add to. ``None`` composes every
+            time and stores nothing.
 
     Raises:
         CompositionError: if the verdict is not GENERATE, if the run would
@@ -94,8 +124,19 @@ def compose_cv(
         report=report, role=role, profile=profile, evidence=tuple(evidence.values())
     )
     plan = planned.model_copy(update={"positions": apply_quota(planned.positions)})
+    key = compute_plan_key(plan, by_id=evidence, model_id=composer.model_id)
+
+    stored = store.get(key) if store is not None else None
+    if stored is not None:
+        return _reused(stored, plan=plan, plan_key=key)
+
     estimate = estimate_cv_cost(
-        plan, evidence=evidence, role=role, profile=profile, model=composer.model_id
+        plan,
+        evidence=evidence,
+        role=role,
+        profile=profile,
+        model=composer.model_id,
+        cache=cache,
     )
     if max_spend is not None and estimate.worst_case_usd > max_spend:
         raise CompositionError(
@@ -111,7 +152,9 @@ def compose_cv(
             "evidence": evidence,
             "plan": plan,
             "cache": cache,
+            "store": store,
             "model_id": composer.model_id,
+            "plan_key": key,
         }
     )
 
@@ -124,11 +167,37 @@ def compose_cv(
 
     return ComposeResult(
         rendered=final["rendered"],
-        content=final["content"],
         plan=final["plan"],
         bullets=final["bullets"],
         summary=final["summary"],
         trims=final.get("trims", 0),
         repairs=final.get("repairs", 0),
+        plan_key=key,
+        reused=False,
         estimate=estimate,
+    )
+
+
+def _reused(stored: StoredCv, *, plan: SelectionPlan, plan_key: str) -> ComposeResult:
+    """A result built from the store, with no model and no renderer.
+
+    ``page_count=1`` is an assumption and a safe one: a CV only reaches the
+    store after ``coverage``, which only runs once ``verify_layout`` found no
+    PAGE_COUNT violation. The alternative -- reopening the PDF to count its
+    pages -- would pull WeasyPrint onto the one path that needs no renderer
+    at all.
+
+    ``boxes`` and ``links`` are empty for the same reason. They exist to feed
+    the layout checks, and those have already passed for these exact bytes.
+    """
+    return ComposeResult(
+        rendered=RenderedCv(pdf=stored.pdf, page_count=1, boxes=()),
+        plan=plan,
+        bullets=None,
+        summary=None,
+        trims=0,
+        repairs=0,
+        plan_key=plan_key,
+        reused=True,
+        estimate=CostEstimate(calls=0, input_tokens=0, output_tokens=0, worst_case_usd=0.0),
     )

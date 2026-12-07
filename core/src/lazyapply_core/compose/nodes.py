@@ -19,22 +19,26 @@ there.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import TypedDict
 
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.content import build_content
-from lazyapply_core.compose.keys import position_key
+from lazyapply_core.compose.keys import TEMPLATE_VERSION, position_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
+from lazyapply_core.compose.store import CvStore
 from lazyapply_core.compose.verify.content import verify_content
 from lazyapply_core.compose.vocab import build_vocabulary
 from lazyapply_core.domain import (
     CvContent,
+    CvManifest,
     Evidence,
     FitReport,
+    ManifestBullet,
     PositionPlan,
     Profile,
     Role,
@@ -71,6 +75,19 @@ class ComposeState(TypedDict, total=False):
     """Where composed bullets are read from and written to. ``None`` disables
     reuse, which is what the offline tests of the uncached path pass."""
 
+    store: CvStore | None
+    """Where the finished CV is written. Read only by ``persist``.
+
+    The matching *read* is not here: ``pipeline`` checks the store before it
+    prices the run, because a stored CV costs nothing and a node cannot get
+    in front of an estimate computed before ``invoke``.
+    """
+
+    plan_key: str
+    """Identifies the whole CV. Computed by ``pipeline``, which needs it for
+    the store lookup, and carried here so ``persist`` stores under the very
+    key that was looked up."""
+
     model_id: str
     """The composer's own model id, folded into every cache key.
 
@@ -91,6 +108,10 @@ class ComposeState(TypedDict, total=False):
     violations: tuple[Violation, ...]
     repairs: int
     trims: int
+
+    html: str
+    """The markup ``rendered`` was produced from, kept so ``persist`` can
+    store the pair without re-assembling one half of it."""
 
 
 def select(state: ComposeState) -> ComposeState:
@@ -198,6 +219,7 @@ def render(state: ComposeState) -> ComposeState:
     return {
         "rendered": result.rendered,
         "content": result.content,
+        "html": result.html,
         "trims": result.trims,
         "violations": result.violations,
     }
@@ -277,6 +299,60 @@ def recheck_coverage(state: ComposeState) -> ComposeState:
             ),
         )
     }
+
+
+def persist(state: ComposeState) -> ComposeState:
+    """Store the finished CV and its manifest.
+
+    Reached only after ``coverage``, which is the only path that produced a
+    page whose verdict it still justifies. Wiring this to ``render`` instead
+    would store a CV that failed its last check and then serve it free
+    forever -- and nothing would ever pay the call that noticed.
+
+    The HTML stored is the markup that was measured, carried through state
+    from the render loop rather than rebuilt here. Rebuilding would only
+    probably match: the loop trims between renders.
+    """
+    store = state.get("store")
+    if store is None:
+        return {}
+
+    store.put(
+        state["plan_key"],
+        pdf=state["rendered"].pdf,
+        html=state["html"],
+        manifest=_manifest(state),
+    )
+
+    return {}
+
+
+def _manifest(state: ComposeState) -> CvManifest:
+    """Provenance for the stored CV, from the state that produced it."""
+    keys = {position.position_id: _key(state, position) for position in state["plan"].positions}
+    bullets = tuple(
+        ManifestBullet(
+            requirement_id=bullet.requirement_id,
+            evidence_id=evidence_id,
+            position_key=keys[position_id],
+        )
+        for position_id, written in state["bullets"].items()
+        for bullet in written.bullets
+        for evidence_id in bullet.evidence_ids
+    )
+    role = state["role"]
+    created = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+    return CvManifest(
+        plan_key=state["plan_key"],
+        role_id=role.role_id,
+        role_title=role.title,
+        company=role.company or "",
+        profile_version=state["report"].profile_version,
+        template_version=TEMPLATE_VERSION,
+        created_at=created,
+        bullets=bullets,
+    )
 
 
 def _key(state: ComposeState, position: PositionPlan) -> str:
