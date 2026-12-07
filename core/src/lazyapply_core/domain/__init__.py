@@ -21,6 +21,7 @@ from lazyapply_core.domain.fit import (
     Verdict,
 )
 from lazyapply_core.domain.links import Link
+from lazyapply_core.domain.manifest import CvManifest, ManifestBullet
 from lazyapply_core.domain.pack import EvidencePack, RequirementEvidence
 from lazyapply_core.domain.plan import PlanEntry, PositionPlan, SelectionPlan
 from lazyapply_core.domain.profile import Education, Position, Profile
@@ -36,6 +37,7 @@ __all__ = [
     "CvBullet",
     "CvContent",
     "CvEntry",
+    "CvManifest",
     "Education",
     "EndDate",
     "Evidence",
@@ -44,6 +46,7 @@ __all__ = [
     "EvidencePack",
     "FitReport",
     "Link",
+    "ManifestBullet",
     "MatchStatus",
     "PlanEntry",
     "Position",
