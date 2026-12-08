@@ -24,18 +24,23 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from lazyapply_core.domain import EvidencePack, Profile
+from lazyapply_core.embed.tokens import estimate_tokens, schema_text
 from lazyapply_core.evaluate.base import Evaluator
 from lazyapply_core.evaluate.prompts import MATCHING_SYSTEM, MATCHING_USER
 from lazyapply_core.evaluate.render import render_facts, render_pack
 from lazyapply_core.evaluate.schema import Judgment
 from lazyapply_core.evaluate.verifier import verify
 from lazyapply_core.hashing import content_hash
+from lazyapply_core.telemetry import Run
 
 
 class CachingEvaluator:
     """An ``Evaluator`` that asks ``inner`` only what it has not asked before."""
 
-    def __init__(self, inner: Evaluator, *, directory: Path, model_id: str) -> None:
+    def __init__(
+        self, inner: Evaluator, *, directory: Path, model_id: str, run: Run | None = None
+    ) -> None:
+        self._run = run or Run.off()
         self._inner = inner
         self._directory = directory
         self._model_id = model_id
@@ -50,6 +55,12 @@ class CachingEvaluator:
         path = self._directory / f"{self._key(pack, profile)}.json"
         stored = _read(path)
         if stored is not None:
+            sent = [MATCHING_SYSTEM, self._prompt(pack, profile), schema_text(Judgment)]
+            self._run.record_hit(
+                self._model_id,
+                input_tokens=estimate_tokens(sent),
+                output_tokens=estimate_tokens([stored.model_dump_json()]),
+            )
             return stored
 
         judgment = verify(self._inner.judge(pack, profile), pack)
@@ -59,9 +70,12 @@ class CachingEvaluator:
         return judgment
 
     def _key(self, pack: EvidencePack, profile: Profile) -> str:
-        prompt = MATCHING_USER.format(facts=render_facts(profile), pack=render_pack(pack))
+        parts = [self._model_id, MATCHING_SYSTEM, self._prompt(pack, profile)]
 
-        return content_hash("|".join([self._model_id, MATCHING_SYSTEM, prompt]))
+        return content_hash("|".join(parts))
+
+    def _prompt(self, pack: EvidencePack, profile: Profile) -> str:
+        return MATCHING_USER.format(facts=render_facts(profile), pack=render_pack(pack))
 
 
 def _read(path: Path) -> Judgment | None:

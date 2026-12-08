@@ -8,10 +8,19 @@ own count instead.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
+
+from pydantic import BaseModel
 
 CHARS_PER_TOKEN = 4
 """Rough bytes-per-token for English prose."""
+
+
+def schema_text(model: type[BaseModel]) -> str:
+    """The JSON schema a structured-output request carries beside its prompt.
+    Counted in an estimate because the provider counts it."""
+    return json.dumps(model.model_json_schema())
 
 
 def estimate_tokens(texts: Sequence[str]) -> int:

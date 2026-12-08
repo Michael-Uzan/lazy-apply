@@ -22,7 +22,7 @@ def cost(data_dir: DataDir = None, cache_dir: CacheDir = None) -> None:
     settings = settings_for(data_dir, cache_dir)
     summary = summarise(read_usage(settings.usage_log))
 
-    if summary.calls == 0:
+    if summary.calls == 0 and summary.cached_calls == 0:
         # A table of zeros reads as "this is free". Nothing has run yet is a
         # different statement, and the path is the useful part of it.
         typer.echo(f"nothing recorded yet in {settings.usage_log}")
@@ -40,7 +40,9 @@ def _print_totals(summary: Summary, log: str | object) -> None:
     )
 
     if summary.cached_calls:
-        typer.echo(f"{summary.cached_calls} served from cache — ${summary.saved_usd:.4f} saved")
+        typer.echo(
+            f"{summary.cached_calls} served from cache — about ${summary.saved_usd:.4f} saved"
+        )
 
     if summary.first and summary.last:
         typer.echo(f"{summary.first:%Y-%m-%d} to {summary.last:%Y-%m-%d}   ({log})")

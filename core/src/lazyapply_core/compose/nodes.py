@@ -29,6 +29,7 @@ from lazyapply_core.compose.keys import TEMPLATE_VERSION, position_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
 from lazyapply_core.compose.render.measured import RenderedCv
+from lazyapply_core.compose.savings import position_tokens, summary_tokens
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.store import CvStore
 from lazyapply_core.compose.verify.content import verify_content
@@ -45,6 +46,7 @@ from lazyapply_core.domain import (
     SelectionPlan,
     Violation,
 )
+from lazyapply_core.telemetry import Run
 
 REPAIR_LIMIT = 1
 """How many times a failing position may be re-composed.
@@ -98,6 +100,9 @@ class ComposeState(TypedDict, total=False):
     settings, so keying on settings would file the fake's quoted-evidence
     bullets under the real model's id and serve them to a paying run.
     """
+
+    run: Run | None
+    """Where cache hits are logged. ``None`` logs nothing."""
 
     # --- filled by nodes ----------------------------------------------------
     plan: SelectionPlan
@@ -168,6 +173,7 @@ def compose_node(composer: Composer) -> Callable[[ComposeState], ComposeState]:
             stored = cache.get(_key(state, position)) if cache is not None else None
             if stored is not None:
                 written[position.position_id] = stored
+                _record_reuse(state, position, stored)
                 continue
 
             written[position.position_id] = composer.write_position(
@@ -342,6 +348,16 @@ def _manifest(state: ComposeState) -> CvManifest:
     role = state["role"]
     created = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
+    spent = [
+        position_tokens(
+            position, state["bullets"][position.position_id], evidence=state["evidence"], role=role
+        )
+        for position in state["plan"].positions
+    ]
+    spent.append(
+        summary_tokens(state["bullets"], state["summary"], role=role, profile=state["profile"])
+    )
+
     return CvManifest(
         plan_key=state["plan_key"],
         role_id=role.role_id,
@@ -351,7 +367,18 @@ def _manifest(state: ComposeState) -> CvManifest:
         template_version=TEMPLATE_VERSION,
         created_at=created,
         bullets=bullets,
+        input_tokens=sum(tokens.input for tokens in spent),
+        output_tokens=sum(tokens.output for tokens in spent),
     )
+
+
+def _record_reuse(state: ComposeState, position: PositionPlan, stored: PositionBullets) -> None:
+    run = state.get("run")
+    if run is None:
+        return
+
+    tokens = position_tokens(position, stored, evidence=state["evidence"], role=state["role"])
+    run.record_hit(state["model_id"], input_tokens=tokens.input, output_tokens=tokens.output)
 
 
 def _key(state: ComposeState, position: PositionPlan) -> str:

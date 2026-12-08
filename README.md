@@ -685,6 +685,11 @@ what it would have been. The difference is the cache's value, and this log is
 the only place it is visible — a report of money spent otherwise says nothing
 about money *not* spent.
 
+A hit has no provider token count, so the saved figure is estimated from the
+text that would have been sent, and printed as "about". It runs low: one warm
+run reported $0.0264 against $0.0350 actually spent cold. Spend is never
+estimated.
+
 **A refusal is still recorded.**
 
 | What happened | Logged? | Why |

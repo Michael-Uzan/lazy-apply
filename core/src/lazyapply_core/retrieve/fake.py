@@ -18,6 +18,9 @@ class FakeExtractor:
         self.calls += 1
         return self._result
 
+    def reused(self, role_text: str, result: ExtractedRole) -> None:
+        return None
+
 
 def canned_extractor() -> FakeExtractor:
     """A plausible extraction for the sample full-stack role.

@@ -11,9 +11,11 @@ from time import perf_counter
 from typing import Any
 
 from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
+from lazyapply_core.embed.tokens import estimate_tokens, schema_text
 from lazyapply_core.retrieve.base import ExtractionError
 from lazyapply_core.retrieve.prompts import EXTRACTION_SYSTEM, EXTRACTION_USER
 from lazyapply_core.retrieve.schema import ExtractedRole
+from lazyapply_core.telemetry import Run
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
@@ -54,6 +56,19 @@ class ClaudeExtractor:
         self._telemetry = telemetry or NullTelemetry()
         self._command = command
         self._run = run
+        self._saved = Run(telemetry=self._telemetry, command=command, id=run)
+
+    def reused(self, role_text: str, result: ExtractedRole) -> None:
+        sent = [
+            EXTRACTION_SYSTEM,
+            EXTRACTION_USER.format(role_text=role_text),
+            schema_text(ExtractedRole),
+        ]
+        self._saved.record_hit(
+            self._model,
+            input_tokens=estimate_tokens(sent),
+            output_tokens=estimate_tokens([result.model_dump_json()]),
+        )
 
     def extract(self, role_text: str) -> ExtractedRole:
         started = perf_counter()

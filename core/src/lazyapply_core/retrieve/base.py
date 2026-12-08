@@ -19,3 +19,6 @@ class ExtractionError(Exception):
 class Extractor(Protocol):
     def extract(self, role_text: str) -> ExtractedRole:
         """Turn a job posting into structured requirements."""
+
+    def reused(self, role_text: str, result: ExtractedRole) -> None:
+        """Note that a stored result stood in for a call to ``extract``."""

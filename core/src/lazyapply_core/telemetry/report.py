@@ -58,6 +58,9 @@ class Group:
 @dataclass(frozen=True)
 class Summary:
     calls: int
+    """Requests made. A cache hit made none, so it is counted apart, and its
+    estimated tokens are left out of the totals below."""
+
     cached_calls: int
     input_tokens: int
     output_tokens: int
@@ -82,10 +85,10 @@ def summarise(events: Sequence[Usage]) -> Summary:
     cached = [e for e in events if e.cached]
 
     return Summary(
-        calls=len(events),
+        calls=len(billed),
         cached_calls=len(cached),
-        input_tokens=sum(e.input_tokens for e in events),
-        output_tokens=sum(e.output_tokens for e in events),
+        input_tokens=sum(e.input_tokens for e in billed),
+        output_tokens=sum(e.output_tokens for e in billed),
         total_usd=sum(e.cost_usd for e in events),
         saved_usd=sum(_list_price(e) for e in cached),
         by_command=_group(billed or events, lambda e: e.command),

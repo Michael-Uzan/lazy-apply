@@ -57,5 +57,5 @@ def build_evaluator(
         return judge
 
     return CachingEvaluator(
-        judge, directory=settings.judgments_cache, model_id=settings.judgment_model
+        judge, directory=settings.judgments_cache, model_id=settings.judgment_model, run=context
     )

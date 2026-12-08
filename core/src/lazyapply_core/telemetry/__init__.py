@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from lazyapply_core.config import Settings
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry, Usage
 from lazyapply_core.telemetry.jsonl import JsonlTelemetry, read_usage
+from lazyapply_core.telemetry.providers import ANTHROPIC
 from lazyapply_core.telemetry.report import Summary, summarise
 
 __all__ = [
@@ -45,6 +46,26 @@ class Run:
         """Build the context for ``command``, logging unless switched off."""
         telemetry: Telemetry = JsonlTelemetry(settings.usage_log) if enabled else NullTelemetry()
         return cls(telemetry=telemetry, command=command)
+
+    def record_hit(self, model: str, *, input_tokens: int, output_tokens: int) -> None:
+        """Log a Claude call that a cache made unnecessary.
+
+        The token counts are the caller's estimate, since no request means no
+        provider count. They price what was saved and are never added to what
+        was spent.
+        """
+        self.telemetry.record(
+            Usage(
+                command=self.command,
+                provider=ANTHROPIC,
+                model=model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                latency_ms=0,
+                run=self.id,
+                cached=True,
+            )
+        )
 
     @classmethod
     def off(cls, command: str = "unknown") -> Run:
