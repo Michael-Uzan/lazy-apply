@@ -64,6 +64,10 @@ class SelectionPlan(BaseModel):
     profile_version: str
     positions: tuple[PositionPlan, ...] = ()
 
+    summary_opening: str = ""
+    """The words code writes at the start of the summary, empty when it claims
+    no years. See ``compose.experience``."""
+
     @property
     def entries(self) -> tuple[PlanEntry, ...]:
         """Every entry, in position order."""

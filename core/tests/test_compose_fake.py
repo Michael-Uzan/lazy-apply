@@ -146,6 +146,16 @@ class TestSummary:
         )
         assert PROFILE.headline in summary.text
 
+    def test_after_an_opening_it_writes_a_continuation(self) -> None:
+        """Catches a fake that repeats the headline code has already written,
+        which would show twice on every offline page."""
+        summary = FakeComposer().write_summary(
+            (), role=role_for(), profile=PROFILE, opening="X with 8+ years of experience"
+        )
+
+        assert summary.text[0].islower()
+        assert PROFILE.headline not in summary.text
+
     def test_summaries_are_counted_separately_from_positions(self) -> None:
         """One summary call per CV, however many positions. Catches a single
         shared counter, which would make slice 8's "zero model calls" claim

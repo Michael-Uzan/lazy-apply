@@ -216,3 +216,49 @@ def _met_must_haves(fixtures: dict[str, Any]) -> tuple[str, ...]:
         for m in fixtures["report"].matches
         if m.evidence_ids and m.requirement_id in must_haves
     )
+
+
+class TestSummaryInTheEval:
+    def test_the_warm_run_does_not_pick_the_title_again(
+        self, content_fixtures: dict[str, Any], fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches an eval with no title cache: a warm run that is not free,
+        and that can pick differently and miss the stored CV."""
+        from lazyapply_core.compose.fake import FakeComposer
+        from lazyapply_core.evals.cv import CvEvalInput, run_cv_evals
+        from lazyapply_core.evals.golden import GoldenCvCase
+        from lazyapply_core.telemetry import Run
+
+        composer = FakeComposer()
+        case = GoldenCvCase(role="r.txt", expect_covered=frozenset(), expect_page_count=1)
+        item = CvEvalInput(
+            case=case, role=content_fixtures["role"], report=content_fixtures["report"]
+        )
+
+        run_cv_evals(
+            [item],
+            profile=content_fixtures["profile"],
+            evidence=content_fixtures["by_id"],
+            composer_for=lambda run: composer,
+            run_factory=lambda: Run.off("eval"),
+            usage_log=tmp_path / "usage.jsonl",
+        )
+
+        assert composer.picks == 1
+
+    def test_an_invented_span_in_the_summary_is_counted(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a fact metric that never reads the summary."""
+        from lazyapply_core.evals.cv import count_fact_violations
+
+        count = count_fact_violations(
+            content_fixtures["bullets"],
+            role=content_fixtures["role"],
+            plan=content_fixtures["plan"],
+            profile=content_fixtures["profile"],
+            evidence=content_fixtures["by_id"],
+            summary="across nine years.",
+        )
+
+        assert count == 1

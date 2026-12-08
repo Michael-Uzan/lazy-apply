@@ -23,15 +23,22 @@ from time import perf_counter
 from typing import Any, TypeVar
 
 from lazyapply_core.compose.base import CompositionError
-from lazyapply_core.compose.brief import render_position, render_summary
+from lazyapply_core.compose.brief import render_pick, render_position, render_summary
 from lazyapply_core.compose.prompts import (
+    PICK_SYSTEM,
+    PICK_USER,
     POSITION_SYSTEM,
     POSITION_USER,
     RETRY_FEEDBACK,
     SUMMARY_SYSTEM,
     SUMMARY_USER,
 )
-from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
+from lazyapply_core.compose.schema import (
+    ComposedBullet,
+    ComposedSummary,
+    PickedTitle,
+    PositionBullets,
+)
 from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
@@ -92,6 +99,13 @@ class ClaudeComposer:
     def model_id(self) -> str:
         return self._model
 
+    def pick_title(self, role: Role, titles: tuple[str, ...]) -> PickedTitle:
+        return self._call(
+            system=PICK_SYSTEM,
+            prompt=PICK_USER.format(brief=render_pick(role, titles)),
+            output_format=PickedTitle,
+        )
+
     def write_position(
         self,
         position: PositionPlan,
@@ -122,11 +136,14 @@ class ClaudeComposer:
         *,
         role: Role,
         profile: Profile,
+        opening: str = "",
     ) -> ComposedSummary:
         """The opening paragraph, written after the bullets exist."""
         return self._call(
             system=SUMMARY_SYSTEM,
-            prompt=SUMMARY_USER.format(brief=render_summary(bullets, role=role, profile=profile)),
+            prompt=SUMMARY_USER.format(
+                brief=render_summary(bullets, role=role, profile=profile, opening=opening)
+            ),
             output_format=ComposedSummary,
         )
 

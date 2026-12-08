@@ -41,6 +41,16 @@
       "url": "https://www.orchidlabs.example"
     }
   ],
+  "looking_for": [
+    {
+      "title": "Full-Stack & AI Engineer",
+      "years": 8
+    },
+    {
+      "title": "QA Engineer",
+      "years": 1
+    }
+  ],
   "stack": [
     "TypeScript",
     "React",

@@ -61,8 +61,12 @@ def build_plan(
     role: Role,
     profile: Profile,
     evidence: tuple[Evidence, ...],
+    opening: str = "",
 ) -> SelectionPlan:
-    """Decide what the composer will be asked to write."""
+    """Decide what the composer will be asked to write.
+
+    ``opening`` is what code has already written of the summary, if anything.
+    """
     by_id = {ev.evidence_id: ev for ev in evidence}
     requirements = {req.id: req for req in role.requirements}
 
@@ -92,6 +96,7 @@ def build_plan(
         role_id=report.role_id,
         profile_version=report.profile_version,
         positions=positions,
+        summary_opening=opening,
     )
 
 

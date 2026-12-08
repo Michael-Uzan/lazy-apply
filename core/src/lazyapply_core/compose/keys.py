@@ -34,7 +34,7 @@ import re
 from lazyapply_core.domain import Evidence, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 """Bumped whenever a compose prompt changes. In the key because the same
 inputs through a different prompt are different output."""
 
@@ -83,6 +83,23 @@ def position_key(
     return content_hash("|".join(parts))
 
 
+def pick_key(
+    role_id: str,
+    titles: tuple[str, ...],
+    *,
+    model_id: str,
+    prompt_version: int = PROMPT_VERSION,
+) -> str:
+    """Identify which title was picked for a posting.
+
+    Titles in order, because the cached answer is a position in the list. The
+    years are left out: they change what is printed, not which entry fits.
+    """
+    parts = [role_id, *titles, model_id, str(prompt_version)]
+
+    return content_hash("|".join(parts))
+
+
 def plan_key(
     plan: SelectionPlan,
     *,
@@ -98,10 +115,13 @@ def plan_key(
     joining them is what makes that true -- joining them in ``plan.positions``
     order would make the key depend on grouping order, which carries no
     meaning of its own.
+
+    The summary's opening is in the key because which one applies depends on
+    the posting, and two postings can share every position.
     """
     keys = sorted(
         position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version)
         for p in plan.positions
     )
-    parts = [*keys, plan.profile_version, str(template_version)]
+    parts = [*keys, plan.profile_version, plan.summary_opening, str(template_version)]
     return content_hash("|".join(parts))

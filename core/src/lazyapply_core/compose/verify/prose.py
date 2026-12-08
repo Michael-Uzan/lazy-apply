@@ -1,4 +1,4 @@
-"""The three checks that read the prose itself.
+"""The checks that read the prose itself.
 
 | Check | Rule |
 |---|---|
@@ -16,6 +16,10 @@ deciding which jobs count as React work -- judgment, in a module that has
 none. So a span is allowed only where a cited block already states it, and
 code injects any span the page needs. *Do not verify what you can make
 impossible.*
+
+The summary is held to the duration rule too, against the bullets, since it
+cites nothing of its own. Only the model's part is checked: the opening code
+writes is a declared fact. The prompt alone used to guard it.
 
 The first version of this module forbade spans outright, which read as the
 stricter rule and was in fact the weaker one: the example evidence says
@@ -63,6 +67,62 @@ Deliberately wider than ``_NUMBER`` can reach. "two years" carries no
 numeral, so the number check cannot see it, and it is exactly the shape a
 model reaches for when it wants to sum up a career.
 """
+
+
+SUMMARY_ID = "summary"
+"""Stands where a position id goes on a summary violation.
+
+It makes the violation repairable, and ``repair`` finds no bullets under it, so
+only the summary is written again.
+"""
+
+
+_AMOUNT = re.compile(r"\d+\+?|one|two|three|four|five|six|seven|eight|nine|ten|several|many")
+_UNIT = re.compile(r"(?:years?|yrs?|months?|decades?)$")
+_SPELLED = {
+    word: str(number)
+    for number, word in enumerate(
+        ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), start=1
+    )
+}
+"""How a duration phrase is taken apart, to compare spans rather than text."""
+
+
+def verify_summary(text: str, bullets: Mapping[str, PositionBullets]) -> tuple[Violation, ...]:
+    """Every span in the summary must be one a written line states.
+
+    The same span, not the same characters: a summary restates the page in its
+    own words, and "a two-year effort" is "over two years".
+    """
+    supported = {
+        _span(match.group(0))
+        for written in bullets.values()
+        for bullet in written.bullets
+        for match in _DURATION.finditer(bullet.text)
+    }
+    for match in _DURATION.finditer(text):
+        if _span(match.group(0)) in supported:
+            continue
+
+        detail = f"the summary claims a duration ({match.group(0)!r}) that no line states"
+
+        return (_violation(ViolationKind.DURATION, SUMMARY_ID, detail),)
+
+    return ()
+
+
+def _span(phrase: str) -> tuple[str, str]:
+    """A duration as (amount, unit), whichever way it was spelled.
+
+    A "+" stays on the amount: "12+ years" claims more than "12 years".
+    """
+    amount = _AMOUNT.match(phrase.lower())
+    unit = _UNIT.search(phrase.lower())
+    assert amount and unit, f"not a duration: {phrase!r}"
+
+    name = unit.group(0).rstrip("s")
+
+    return _SPELLED.get(amount.group(0), amount.group(0)), "year" if name == "yr" else name
 
 
 def verify_prose(

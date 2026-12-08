@@ -18,8 +18,18 @@ import pytest
 
 from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.compose.claude import ClaudeComposer
-from lazyapply_core.compose.prompts import POSITION_SYSTEM, RETRY_FEEDBACK, SUMMARY_SYSTEM
-from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
+from lazyapply_core.compose.prompts import (
+    PICK_SYSTEM,
+    POSITION_SYSTEM,
+    RETRY_FEEDBACK,
+    SUMMARY_SYSTEM,
+)
+from lazyapply_core.compose.schema import (
+    ComposedBullet,
+    ComposedSummary,
+    PickedTitle,
+    PositionBullets,
+)
 from lazyapply_core.telemetry.base import Usage
 from test_compose_brief import BY_ID, EMPLOYER, PROFILE, ROLE
 
@@ -126,6 +136,21 @@ class TestPositionCall:
         )
 
         assert client.messages.calls[0]["model"] == "claude-sonnet-5"
+
+
+class TestPickCall:
+    def test_the_pick_asks_for_a_number_from_the_titles(self) -> None:
+        """Catches a free-text answer, which could name a title the candidate
+        never listed."""
+        client = FakeClient(PickedTitle(entry=1))
+
+        picked = composer(client).pick_title(ROLE, ("Full-Stack Engineer",))
+
+        call = client.messages.calls[0]
+        assert picked.entry == 1
+        assert call["system"] == PICK_SYSTEM
+        assert call["output_format"] is PickedTitle
+        assert "1. Full-Stack Engineer" in call["messages"][0]["content"]
 
 
 class TestSummaryCall:

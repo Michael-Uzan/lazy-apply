@@ -24,8 +24,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from lazyapply_core.compose.base import Composer, CompositionError
-from lazyapply_core.compose.cache import BulletCache
+from lazyapply_core.compose.cache import BulletCache, TitleCache
 from lazyapply_core.compose.estimate import CostEstimate, estimate_cv_cost
+from lazyapply_core.compose.experience import opening_for
 from lazyapply_core.compose.graph import build_graph
 from lazyapply_core.compose.keys import plan_key as compute_plan_key
 from lazyapply_core.compose.plan import build_plan
@@ -89,6 +90,7 @@ def plan_for(
     role: Role,
     profile: Profile,
     evidence: dict[str, Evidence],
+    opening: str = "",
 ) -> SelectionPlan:
     """The plan a run composes against: grouped by position, then cut to the page.
 
@@ -101,7 +103,11 @@ def plan_for(
             employer that is not in ``profile.json``.
     """
     planned = build_plan(
-        report=report, role=role, profile=profile, evidence=tuple(evidence.values())
+        report=report,
+        role=role,
+        profile=profile,
+        evidence=tuple(evidence.values()),
+        opening=opening,
     )
     return planned.model_copy(update={"positions": apply_quota(planned.positions)})
 
@@ -116,6 +122,7 @@ def compose_cv(
     max_spend: float | None = None,
     cache: BulletCache | None = None,
     store: CvStore | None = None,
+    titles: TitleCache | None = None,
     run: Run | None = None,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
@@ -128,6 +135,7 @@ def compose_cv(
             every position from scratch and stores nothing.
         store: finished CVs to reuse and to add to. ``None`` composes every
             time and stores nothing.
+        titles: earlier title picks to reuse and to add to.
         run: where to log the calls the two caches avoid. ``None`` logs none.
 
     Raises:
@@ -146,7 +154,8 @@ def compose_cv(
     # pricing the run needs the plan and refusing it has to happen before the
     # first call. ``select`` skips a plan already in state, so this is built
     # once and the graph composes against the very object that was gated.
-    plan = plan_for(report=report, role=role, profile=profile, evidence=evidence)
+    opening = opening_for(role, profile, composer=composer, cache=titles)
+    plan = plan_for(report=report, role=role, profile=profile, evidence=evidence, opening=opening)
     key = compute_plan_key(plan, by_id=evidence, model_id=composer.model_id)
 
     stored = store.get(key) if store is not None else None

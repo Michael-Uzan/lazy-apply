@@ -37,7 +37,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from lazyapply_core.compose.base import Composer
-from lazyapply_core.compose.cache import BulletCache
+from lazyapply_core.compose.cache import BulletCache, TitleCache
 from lazyapply_core.compose.content import build_content
 from lazyapply_core.compose.keys import position_key
 from lazyapply_core.compose.pipeline import compose_cv, plan_for
@@ -117,6 +117,7 @@ def evaluate_cv(
     composer: Composer,
     cache: BulletCache,
     store: CvStore,
+    titles: TitleCache | None = None,
 ) -> CvMetrics:
     """Compose one CV and measure it. One run: call it twice for a warm one.
 
@@ -156,6 +157,7 @@ def evaluate_cv(
         composer=composer,
         cache=cache,
         store=store,
+        titles=titles,
     )
     bullets = result.bullets if result.bullets is not None else _from_cache(keys, cache)
     answered = _represented(bullets, report)
@@ -163,7 +165,12 @@ def evaluate_cv(
     return CvMetrics(
         role=role.title,
         fact_violations=count_fact_violations(
-            bullets, role=role, plan=result.plan, profile=profile, evidence=by_id
+            bullets,
+            role=role,
+            plan=result.plan,
+            profile=profile,
+            evidence=by_id,
+            summary=result.summary,
         ),
         covered=len(expected & answered),
         expected_covered=len(expected),
@@ -213,6 +220,7 @@ def run_cv_evals(
     for item in inputs:
         with tempfile.TemporaryDirectory() as scratch:
             cache, store = BulletCache(Path(scratch) / "bullets"), CvStore(Path(scratch) / "cvs")
+            titles = TitleCache(Path(scratch) / "titles")
             runs = (run_factory(), run_factory())
             cold, warm = [
                 evaluate_cv(
@@ -224,6 +232,7 @@ def run_cv_evals(
                     composer=composer_for(run),
                     cache=cache,
                     store=store,
+                    titles=titles,
                 )
                 for run in runs
             ]
@@ -249,12 +258,13 @@ def count_fact_violations(
     plan: SelectionPlan,
     profile: Profile,
     evidence: Mapping[str, Evidence],
+    summary: str | None = None,
 ) -> int:
     """How many fact-kind violations the verifiers find in ``bullets``.
 
     Runs the same ``verify_content`` the graph runs, with the assembled page
-    so the hard-fact links are checked too. The summary is left empty: no
-    check reads it, and a reused CV has none to give.
+    so the hard-fact links are checked too. ``summary`` is ``None`` for a reused
+    CV, which has none to give.
     """
     content = build_content(plan, bullets=bullets, summary="")
     violations = verify_content(
@@ -265,6 +275,7 @@ def count_fact_violations(
         evidence=evidence,
         vocabulary=build_vocabulary(evidence=evidence.values(), profile=profile, role=role),
         content=content,
+        summary=summary,
     )
     return sum(1 for violation in violations if violation.kind in _FACT_KINDS)
 

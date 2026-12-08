@@ -109,7 +109,8 @@ def estimate_cv_cost(
         for position in plan.positions
         if not _is_cached(position, evidence=evidence, model=model, cache=cache)
     ]
-    briefs.append(SUMMARY_SYSTEM + render_summary((), role=role, profile=profile))
+    summary_brief = render_summary((), role=role, profile=profile, opening=plan.summary_opening)
+    briefs.append(SUMMARY_SYSTEM + summary_brief)
 
     calls = len(briefs)
     input_tokens = estimate_tokens(briefs)

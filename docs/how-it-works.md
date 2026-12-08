@@ -94,6 +94,13 @@ a fit report can be checked by eye.
 titles, links. It is injected verbatim into every prompt and never passes
 through retrieval, so it cannot be hallucinated. Validated strictly on load.
 
+One field is not shown to the fit check: `looking_for`, a list of
+`{ "title", "years" }`. The composer picks the entry that fits a posting, or
+none, and code opens the summary with it when the entry has 3 or more years.
+The years are declared because computing them from employment dates was tried
+and was wrong: it counted a job from an unrelated field that partly matched one
+must-have, and left out relevant jobs that nothing cited.
+
 ```json
 {
   "name": "Dana Levi",
@@ -194,8 +201,9 @@ not the same kind of work.
 Extraction reads prose and makes two calls nothing downstream can repair: the
 must-have split (coverage counts must-haves only — reading "fintech a plus" as
 required rejects a good candidate) and restating each requirement as a search
-query ("5+ years with React" → "Built production web applications with React";
-duration is checked against employment dates, not similarity).
+query ("5+ years with React" → "Built production web applications with React").
+The years are dropped, and nothing compares them with yours: they never block a
+verdict.
 
 Matching is bounded — evidence already found, schema fixed, three possible
 labels — and repeats forever, so it gets the cheap model. Whether Haiku agrees
@@ -728,7 +736,7 @@ model itself (it forgets the failed positions so `compose` writes them again).
 | citations | every bullet cites at least one block, and every cited block exists |
 | numbers | every numeral appears in the cited evidence |
 | terms | every technology named is one somebody has claimed |
-| durations | a span of time appears only if the cited block states it |
+| durations | a span of time appears only if the cited block states it; in the summary, only if a bullet does |
 | hard facts | headings match the plan, and the plan matches `profile.json` |
 | coverage | every must-have in the plan has a line citing its evidence |
 
