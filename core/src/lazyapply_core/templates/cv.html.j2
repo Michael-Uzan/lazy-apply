@@ -47,7 +47,7 @@
 <h2>Projects</h2>
 {% for entry in content.projects %}
 <p class="entry-head">
-  <span class="who">{% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span><span class="meta"> | {{ entry.period }}</span>
+  <span class="who">{% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span>{% if entry.period %}<span class="meta"> | {{ entry.period }}</span>{% endif %}
   {%- for link in entry.links %}<span class="meta"> | </span><a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
 </p>
 <ul>

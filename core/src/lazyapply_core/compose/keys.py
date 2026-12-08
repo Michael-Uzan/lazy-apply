@@ -38,7 +38,7 @@ PROMPT_VERSION = 2
 """Bumped whenever a compose prompt changes. In the key because the same
 inputs through a different prompt are different output."""
 
-TEMPLATE_VERSION = 2
+TEMPLATE_VERSION = 3
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 
