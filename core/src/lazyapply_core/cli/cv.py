@@ -177,6 +177,8 @@ def _compose(
         profile=profile,
         evidence={ev.evidence_id: ev for ev in evidence},
         composer=build_composer(settings, fake=fake, run=run),
+        # The fake makes no request, so there is none for a cache to save.
+        run=None if fake else run,
         max_spend=max_spend,
         cache=BulletCache(settings.bullets_cache),
         store=CvStore(settings.cvs_cache),

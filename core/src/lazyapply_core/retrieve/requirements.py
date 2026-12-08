@@ -31,7 +31,11 @@ def extract_role(role_text: str, *, extractor: Extractor, cache_dir: Path) -> Ro
     role_id = content_hash(role_text)
     path = cache_dir / f"{role_id}.json"
 
-    extracted = _read_cache(path) or _extract_and_cache(role_text, extractor, path)
+    extracted = _read_cache(path)
+    if extracted is None:
+        extracted = _extract_and_cache(role_text, extractor, path)
+    else:
+        extractor.reused(role_text, extracted)
     _validate(extracted)
 
     return Role(

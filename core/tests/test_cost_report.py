@@ -109,7 +109,7 @@ class TestCaching:
     def test_counts_cache_hits_separately(self) -> None:
         summary = summarise((usage(), usage(cached=True), usage(cached=True)))
         assert summary.cached_calls == 2
-        assert summary.calls == 3
+        assert summary.calls == 1
 
     def test_a_cache_hit_adds_no_cost(self) -> None:
         assert summarise((usage(cached=True),)).total_usd == 0.0

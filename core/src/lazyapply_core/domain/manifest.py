@@ -61,3 +61,8 @@ class CvManifest(BaseModel):
     template_version: int
     created_at: str
     bullets: tuple[ManifestBullet, ...] = ()
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    """Roughly what composing this CV took, so a reuse can say what it saved.
+    Zero on a CV stored before these were recorded."""

@@ -41,6 +41,7 @@ from lazyapply_core.domain import (
     SelectionPlan,
     Verdict,
 )
+from lazyapply_core.telemetry import Run
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ def compose_cv(
     max_spend: float | None = None,
     cache: BulletCache | None = None,
     store: CvStore | None = None,
+    run: Run | None = None,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
 
@@ -126,6 +128,7 @@ def compose_cv(
             every position from scratch and stores nothing.
         store: finished CVs to reuse and to add to. ``None`` composes every
             time and stores nothing.
+        run: where to log the calls the two caches avoid. ``None`` logs none.
 
     Raises:
         CompositionError: if the verdict is not GENERATE, if the run would
@@ -148,6 +151,12 @@ def compose_cv(
 
     stored = store.get(key) if store is not None else None
     if stored is not None:
+        if run is not None and stored.manifest.input_tokens:
+            run.record_hit(
+                composer.model_id,
+                input_tokens=stored.manifest.input_tokens,
+                output_tokens=stored.manifest.output_tokens,
+            )
         return _reused(stored, plan=plan, plan_key=key)
 
     estimate = estimate_cv_cost(
@@ -175,6 +184,7 @@ def compose_cv(
             "store": store,
             "model_id": composer.model_id,
             "plan_key": key,
+            "run": run,
         }
     )
 
