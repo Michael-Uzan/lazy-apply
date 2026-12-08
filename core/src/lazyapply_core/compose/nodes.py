@@ -304,10 +304,9 @@ def recheck_coverage(state: ComposeState) -> ComposeState:
 def persist(state: ComposeState) -> ComposeState:
     """Store the finished CV and its manifest.
 
-    Reached only after ``coverage``, which is the only path that produced a
-    page whose verdict it still justifies. Wiring this to ``render`` instead
-    would store a CV that failed its last check and then serve it free
-    forever -- and nothing would ever pay the call that noticed.
+    Reached only when ``graph.after_coverage`` finds no violation left. A
+    stored CV is served with no further check, so storing a failed one serves
+    it free forever -- and nothing would ever pay the call that noticed.
 
     The HTML stored is the markup that was measured, carried through state
     from the render loop rather than rebuilt here. Rebuilding would only
