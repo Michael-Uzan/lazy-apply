@@ -1,0 +1,74 @@
+"""Judgments on disk, so one question gets one answer.
+
+The judge is not a pure function of its input: asked four times about one
+posting, it cited four different sets of evidence. The verdict survived that,
+but the plan is built from the citations, so every run had a new ``plan_key``
+and composed, and paid for, a CV that already existed. The offline fake is
+deterministic, which is why no test saw it.
+
+The key is a hash of the model and the exact text sent to it. Anything that
+changes the question -- the posting, a block of evidence, a hard fact, the
+prompt wording -- misses by construction, with no version number to remember
+to bump.
+
+To have a posting judged again, delete the directory.
+
+Only a grounded judgment is stored. Verification runs here as well as in the
+engine, because a stored invented citation would fail every later run.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from lazyapply_core.domain import EvidencePack, Profile
+from lazyapply_core.evaluate.base import Evaluator
+from lazyapply_core.evaluate.prompts import MATCHING_SYSTEM, MATCHING_USER
+from lazyapply_core.evaluate.render import render_facts, render_pack
+from lazyapply_core.evaluate.schema import Judgment
+from lazyapply_core.evaluate.verifier import verify
+from lazyapply_core.hashing import content_hash
+
+
+class CachingEvaluator:
+    """An ``Evaluator`` that asks ``inner`` only what it has not asked before."""
+
+    def __init__(self, inner: Evaluator, *, directory: Path, model_id: str) -> None:
+        self._inner = inner
+        self._directory = directory
+        self._model_id = model_id
+
+    def judge(self, pack: EvidencePack, profile: Profile) -> Judgment:
+        """The stored judgment for this exact question, or a new one.
+
+        Raises:
+            EvaluationError: from ``inner``.
+            CitationError: a new judgment is not grounded. Nothing is stored.
+        """
+        path = self._directory / f"{self._key(pack, profile)}.json"
+        stored = _read(path)
+        if stored is not None:
+            return stored
+
+        judgment = verify(self._inner.judge(pack, profile), pack)
+        self._directory.mkdir(parents=True, exist_ok=True)
+        path.write_text(judgment.model_dump_json(indent=2))
+
+        return judgment
+
+    def _key(self, pack: EvidencePack, profile: Profile) -> str:
+        prompt = MATCHING_USER.format(facts=render_facts(profile), pack=render_pack(pack))
+
+        return content_hash("|".join([self._model_id, MATCHING_SYSTEM, prompt]))
+
+
+def _read(path: Path) -> Judgment | None:
+    """A bad file is a miss, for the reasons in ``compose.cache``."""
+    if not path.is_file():
+        return None
+    try:
+        return Judgment.model_validate_json(path.read_text())
+    except (OSError, ValidationError, UnicodeDecodeError):
+        return None

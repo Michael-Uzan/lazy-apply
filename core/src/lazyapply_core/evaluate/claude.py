@@ -1,10 +1,10 @@
 """Matching via the Claude API.
 
 The only module that talks to Anthropic for matching. Unlike extraction --
-once per posting, cached forever -- this call runs on every fit check, so it
-runs on the cheap model. The work is also easier: the hard reading was done at
-extraction, and this step reasons over a small, pre-retrieved pack rather than
-a raw posting.
+once per posting, cached forever -- this call runs again whenever the evidence
+or the facts change (see ``cache.py``), so it runs on the cheap
+model. The work is also easier: the hard reading was done at extraction, and
+this step reasons over a small, pre-retrieved pack rather than a raw posting.
 """
 
 from __future__ import annotations

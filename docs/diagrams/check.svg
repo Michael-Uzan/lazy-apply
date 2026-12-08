@@ -40,7 +40,7 @@
         <rect class="n-box" x="710" y="76" width="250" height="62" rx="3"></rect>
         <rect x="710" y="76" width="3" height="62" fill="var(--llm)"></rect>
         <text class="n-title" x="728" y="102">Claude Haiku 4.5</text>
-        <text class="n-sub"   x="728" y="122">judge · $0.0067 · every check</text>
+        <text class="n-sub"   x="728" y="122">judge · $0.0067 · cached</text>
       </g>
 
       <!-- OUR PIPELINE ROW -->

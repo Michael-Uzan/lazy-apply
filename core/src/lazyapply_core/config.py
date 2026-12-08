@@ -122,6 +122,11 @@ class Settings(BaseSettings):
         return self.cache_dir / "roles"
 
     @property
+    def judgments_cache(self) -> Path:
+        """Fit judgments, keyed by the model and the exact prompt sent."""
+        return self.cache_dir / "judgments"
+
+    @property
     def bullets_cache(self) -> Path:
         """Composed bullets, keyed by ``position_key``. One file per position
         per (evidence, requirements, model, prompt) combination."""

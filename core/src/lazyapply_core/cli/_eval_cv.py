@@ -74,7 +74,7 @@ def measure_cv(
             role,
             pack,
             profile,
-            evaluator=build_evaluator(settings, fake=fake, run=fit_run),
+            evaluator=build_evaluator(settings, fake=fake, run=fit_run, cached=False),
             thresholds=settings.thresholds,
             profile_version=profile_version(profile),
         )
