@@ -5,6 +5,8 @@ The number check is the highest-value check in the design: evidence reads
 also the cheapest -- a regex and a set membership test.
 """
 
+import pytest
+
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
 from lazyapply_core.compose.verify.prose import verify_prose
 from lazyapply_core.domain import Evidence, ViolationKind
@@ -92,6 +94,42 @@ class TestTerms:
         flags every capital letter, which would make the term check fire on
         almost every correct bullet and so get switched off."""
         assert ViolationKind.TERM not in check("Cut manual triage 60% across 4 teams.")
+
+    @pytest.mark.parametrize("plural", ["PDFs", "CVs", "PRs"])
+    def test_an_acronym_plural_of_a_claimed_name_passes(self, plural: str) -> None:
+        """Catches exact-token matching, which rejected a real CV for writing
+        "PDFs" where the evidence says "PDF"."""
+        block = evidence("docs", "Rendered each PDF, parsed each CV and opened a PR.")
+
+        assert ViolationKind.TERM not in check(
+            f"Automated the {plural}.", ids=[block.evidence_id], pack=(block,)
+        )
+
+    def test_an_acronym_plural_nobody_claimed_is_a_violation(self) -> None:
+        """Catches a plural rule that forgives the word instead of checking
+        its singular."""
+        assert ViolationKind.TERM in check("Cut manual triage 60% with SDKs.")
+
+    def test_an_ordinary_word_ending_in_s_is_not_read_as_a_plural(self) -> None:
+        """Catches stripping any trailing "s", which would let "Reacts" -- or
+        "Rails" on the strength of "rail" -- pass as somebody else's name."""
+        assert ViolationKind.TERM in check("Cut manual triage 60% on Reacts.")
+
+    @pytest.mark.parametrize("compound", ["Kafka-based", "React-powered", "Python-driven"])
+    def test_a_claimed_name_with_a_modifier_passes(self, compound: str) -> None:
+        """Catches treating the compound as one unknown name, which rejected a
+        real CV for "LLM-powered" beside evidence that says "LLM"."""
+        assert ViolationKind.TERM not in check(f"Built a {compound} triage flow.")
+
+    def test_an_unclaimed_name_with_a_modifier_is_a_violation(self) -> None:
+        """Catches skipping hyphenated words altogether, which would let any
+        invented technology through by adding "-based"."""
+        assert ViolationKind.TERM in check("Built a RabbitMQ-based triage flow.")
+
+    def test_a_hyphen_that_is_part_of_a_name_is_not_split_off(self) -> None:
+        """Catches checking only the text before any hyphen, which would pass
+        "React-Native" for someone who has only claimed React."""
+        assert ViolationKind.TERM in check("Built a React-Native triage app.")
 
     def test_an_empty_vocabulary_disables_the_check(self) -> None:
         """The citation and coverage tests pass one, and a caller that forgot

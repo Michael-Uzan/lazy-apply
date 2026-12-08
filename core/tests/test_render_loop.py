@@ -20,7 +20,15 @@ from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.loop import _expected_urls, render_to_fit
 from lazyapply_core.compose.render.trim import TRIM_LIMIT
 from lazyapply_core.compose.render.weasy import render_pdf
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link, Profile, ViolationKind
+from lazyapply_core.domain import (
+    CvBullet,
+    CvContent,
+    CvEntry,
+    Link,
+    Position,
+    Profile,
+    ViolationKind,
+)
 
 LONG = (
     "A deliberately long placeholder bullet written to consume several lines "
@@ -263,6 +271,21 @@ class TestExpectedUrls:
             }
         )
         assert _expected_urls(profile, content) == frozenset({"https://northwind.example.com"})
+
+    def test_a_job_the_page_leaves_out_is_not_expected(self, profile) -> None:
+        """Catches expecting every profile position's URL. A job with no
+        evidence for this posting is not on the page, so the check failed a
+        correct CV the first time a real profile carried employer links."""
+        absent = Position(
+            company="Orchid Labs",
+            title="Software Engineer",
+            start="2018-09",
+            end="2022-02",
+            url="https://orchid.example.com",
+        )
+        with_job = profile.model_copy(update={"positions": (absent,)})
+
+        assert _expected_urls(with_job, cv(1)) == frozenset()
 
 
 class TestLinkFidelity:

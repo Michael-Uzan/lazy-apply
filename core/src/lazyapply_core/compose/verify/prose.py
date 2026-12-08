@@ -31,6 +31,7 @@ import re
 from collections.abc import Mapping
 
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
+from lazyapply_core.compose.verify.terms import unclaimed_terms
 from lazyapply_core.compose.vocab import tokenize
 from lazyapply_core.domain import Evidence, Violation, ViolationKind
 
@@ -62,22 +63,6 @@ Deliberately wider than ``_NUMBER`` can reach. "two years" carries no
 numeral, so the number check cannot see it, and it is exactly the shape a
 model reaches for when it wants to sum up a career.
 """
-
-_TECH_SHAPED = re.compile(r"[A-Z0-9].*[A-Za-z]|.*[0-9+#.].*")
-"""Which tokens are even candidates for the term check.
-
-The check needs to know which words in a bullet are technology claims, and
-no closed set can answer that -- the vocabulary says what is *allowed*, not
-what is a technology. This is the shape filter instead: a token qualifies if
-it starts with a capital or a digit, or contains a digit, ``+``, ``#`` or
-``.``, which is "GraphQL", "S3", "Node.js", "C++". Plain lowercase English
-never qualifies, and sentence-initial capitals are excluded in
-``_candidates``, so the check does not fire on every correct bullet and get
-switched off.
-"""
-
-_EDGES = ".,;:()\"'"
-"""Punctuation a word carries in a sentence but not in its name."""
 
 
 def verify_prose(
@@ -155,27 +140,8 @@ def _terms(
             f"{bullet.requirement_id}: the line names {token!r}, which appears in no "
             f"evidence, no tag, the stack or the posting",
         )
-        for token in sorted(_candidates(bullet.text))
-        if token not in allowed
+        for token in unclaimed_terms(bullet.text, allowed)
     ]
-
-
-def _candidates(text: str) -> frozenset[str]:
-    """Tokens in ``text`` shaped like a technology name.
-
-    The first word of each sentence is skipped: "Built" and "Cut" are
-    capitalised by grammar, not by being names, and flagging them would make
-    the check fire on nearly every bullet. The cost is a real technology that
-    opens a sentence, which is a miss rather than a false alarm -- the right
-    way round for a check whose value depends on being believed.
-    """
-    candidates: set[str] = set()
-    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
-        for word in sentence.split()[1:]:
-            token = word.strip(_EDGES)
-            if token and _TECH_SHAPED.fullmatch(token):
-                candidates.update(tokenize(token))
-    return frozenset(candidates)
 
 
 def _durations(
