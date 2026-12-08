@@ -30,8 +30,7 @@ Two things matter more than anything else.
      text:     "Built and operated distributed systems in production"
      posting:  "5+ years with React and TypeScript"
      text:     "Built production web applications with React and TypeScript"
-   Do not include the years. Duration is checked against employment dates,
-   not against retrieved evidence.
+   Do not include the years. They are not checked.
 
 Other rules:
 - One idea per requirement. Split "React and Node.js" into two if the
