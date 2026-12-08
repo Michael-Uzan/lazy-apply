@@ -116,7 +116,6 @@ def _expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
     return frozenset(
         {
             *(str(link.url) for link in profile.links),
-            *(str(p.url) for p in profile.positions if p.url),
             *(str(e.url) for e in profile.education if e.url),
             *(str(entry.url) for entry in entries if entry.url),
             *(str(link.url) for entry in entries for link in entry.links),
