@@ -645,11 +645,15 @@ voyage-3-lite        1   $0.0000   $0.0000        459ms
 | | Cost | How often |
 |---|---|---|
 | Extract requirements (Opus 5) | **$0.0241** | once per posting, cached forever |
-| Check fit (Haiku 4.5 + Voyage) | **$0.0067** | every check |
+| Check fit (Haiku 4.5 + Voyage) | **$0.0067** | once per posting and evidence, then cached |
 
 That ratio is the whole model-choice argument, measured: the expensive model
-runs **3.6× dearer** and runs **once**. Check the same posting ten times and
-extraction is amortised to a fifth of a cent while matching costs $0.067.
+runs **3.6× dearer** and runs **once**. Matching runs again only when the
+evidence, the facts or its own prompt change.
+
+The judgment cache was added for correctness more than cost. Asked four times
+about one posting, the model cited four different sets of evidence, and each
+produced a different CV plan. Delete `.cache/judgments/` to ask again.
 
 Phase 1 cost **about $0.13 to build**, across ten slices.
 

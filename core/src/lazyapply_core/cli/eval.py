@@ -254,7 +254,7 @@ def _judge(
         role,
         pack,
         profile,
-        evaluator=build_evaluator(settings, fake=fake, run=run),
+        evaluator=build_evaluator(settings, fake=fake, run=run, cached=False),
         thresholds=settings.thresholds,
         profile_version=profile_version(profile),
     )
