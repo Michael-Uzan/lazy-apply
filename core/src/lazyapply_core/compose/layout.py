@@ -102,7 +102,7 @@ Measured, not computed: ``test_weasy.py``'s ``THREE_LINES`` fixture is 33
 words of "word " and renders as exactly three lines at this stylesheet's
 width. Dividing gives 11.
 
-Its only reader is ``prompts.SUMMARY_MAX_WORDS``. A prompt cannot ask for
+Its only readers are the word caps in ``prompts``. A prompt cannot ask for
 lines -- the model cannot see the page -- so the one place the page's
 geometry has to be restated in words is here, derived, rather than typed
 into the prompt where it would drift the next time the stylesheet moves.
@@ -112,7 +112,7 @@ LINE_PT = BODY_PT * LINE_HEIGHT
 """Height of one body line: 12.65pt."""
 
 BUDGET: dict[str, int] = {
-    "summary": 5,
+    "summary": 7,
     "bullet": 3,
     "project_what": 2,
     "project_how": 3,
@@ -124,6 +124,11 @@ Each name is matched to a rendered element by its ``data-budget`` attribute:
 the summary and the hobbies line carry theirs in the template, and every
 bullet carries the one ``compose.content`` assigned it -- ``bullet`` under
 Experience, ``project_what`` then ``project_how`` under Projects.
+
+``summary`` is what the page accepts, not what the model is asked for: the
+prompt asks for four lines (``prompts.SUMMARY_TARGET_LINES``). It was 5, and a
+real summary of 6 failed a CV that had a third of its page empty. On a full
+page the extra lines cost a trimmed bullet instead.
 
 ``bullet`` is 3 rather than the docx's "no more than 2" note, matching the
 system-design diagram. An A4 page less its 1in margins is 697.7pt, which is

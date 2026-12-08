@@ -231,20 +231,52 @@ class TestSummaryLength:
 
         assert str(SUMMARY_MAX_WORDS) in SUMMARY_SYSTEM
 
-    def test_the_cap_is_derived_from_the_summary_line_budget(self) -> None:
-        """Catches a number typed into the prompt by hand. If the budget
-        changes, or the stylesheet's wrap width is re-measured, a hand-typed
-        cap keeps asking for the old length and the gate keeps failing."""
+    def test_the_cap_is_derived_from_the_target_length(self) -> None:
+        """Catches a number typed into the prompt by hand. If the stylesheet's
+        wrap width is re-measured, a hand-typed cap keeps asking for the old
+        length."""
+        from lazyapply_core.compose.layout import WORDS_PER_LINE
+        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS, SUMMARY_TARGET_LINES
+
+        assert SUMMARY_TARGET_LINES * WORDS_PER_LINE == SUMMARY_MAX_WORDS
+
+    def test_raising_the_limit_does_not_lengthen_the_request(self) -> None:
+        """Catches the cap derived from the budget again. The budget is what
+        the page accepts; deriving the ask from it would ask for 66 words and
+        put the model back at the edge it overshoots."""
+        from lazyapply_core.compose.layout import BUDGET
+        from lazyapply_core.compose.prompts import SUMMARY_TARGET_LINES
+
+        assert SUMMARY_TARGET_LINES == 4
+        assert BUDGET["summary"] == 7
+
+
+class TestBulletLength:
+    """Bullets have line budgets too, and the model cannot see the page.
+
+    Only the summary was given a word cap. The first real runs then produced
+    four- and five-line bullets against a budget of three, which the trim loop
+    cannot fix: it drops bullets for page count and never rewrites one.
+    """
+
+    def test_the_position_prompt_states_the_bullet_cap(self) -> None:
+        """Catches a prompt that limits sentences only. Two long sentences
+        fill five lines."""
         from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
-        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+        from lazyapply_core.compose.prompts import POSITION_SYSTEM
 
-        assert (BUDGET["summary"] - 1) * WORDS_PER_LINE == SUMMARY_MAX_WORDS
+        cap = (BUDGET["bullet"] - 1) * WORDS_PER_LINE
 
-    def test_the_cap_leaves_a_line_of_headroom(self) -> None:
-        """A model that overshoots the request by a few words still has to
-        fit. Catches a cap set to the full budget, which makes any overshoot
-        a failed CV."""
+        assert f"At most {cap} words" in POSITION_SYSTEM
+
+    def test_a_projects_two_budgets_are_each_stated(self) -> None:
+        """Catches one cap for every line. A project's first line has a
+        shorter budget than the rest, so the general cap would overflow it."""
         from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
-        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+        from lazyapply_core.compose.prompts import PROJECT_ORDER
 
-        assert BUDGET["summary"] * WORDS_PER_LINE > SUMMARY_MAX_WORDS
+        what = (BUDGET["project_what"] - 1) * WORDS_PER_LINE
+        how = (BUDGET["project_how"] - 1) * WORDS_PER_LINE
+
+        assert f"at most {what} words" in PROJECT_ORDER
+        assert f"at most {how} words" in PROJECT_ORDER

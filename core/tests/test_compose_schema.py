@@ -49,6 +49,13 @@ class TestComposedBullet:
         choice evaluate.schema makes, for the same reason."""
         assert bullet(evidence_ids=["nonsense"]).evidence_ids == ["nonsense"]
 
+    def test_citations_are_required_by_the_schema_the_model_sees(self) -> None:
+        """Catches a defaulted ``evidence_ids``, which drops it from the JSON
+        schema's ``required`` list. The first real run on the example data
+        failed that way: the model left the field out for a whole position,
+        did so again on repair, and every grounding check then failed."""
+        assert "evidence_ids" in ComposedBullet.model_json_schema()["required"]
+
     def test_a_bullet_with_no_text_is_rejected(self) -> None:
         with pytest.raises(ValidationError):
             bullet(text=None)

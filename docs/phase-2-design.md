@@ -166,7 +166,7 @@ not the primary mechanism — which is the point.
 | Section | Verbatim from `profile.json` | Written by the model |
 |---|---|---|
 | name, contact line | all | — |
-| Summary | — | all (≤ 5 lines) |
+| Summary | — | all (≤ 7 lines, asked for 4) |
 | Experience | company, title, dates, URL | bullets (≤ 3 lines each) |
 | Education | all | — |
 | Projects | name, dates, Code/App URLs | *what* (≤ 2), *how* (≤ 3) |
@@ -206,7 +206,7 @@ LINE_PT     = BODY_PT * LINE_HEIGHT            # 12.65
 #   (11.69 - 2 * MARGIN_IN) in * 72 = 697.7pt usable
 #   697.7 // 12.65                  = 55 body lines
 
-BUDGET = {"summary": 5, "bullet": 3, "project_what": 2,
+BUDGET = {"summary": 7, "bullet": 3, "project_what": 2,
           "project_how": 3, "hobbies": 1}
 ```
 
