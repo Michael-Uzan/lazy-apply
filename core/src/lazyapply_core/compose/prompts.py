@@ -96,13 +96,12 @@ Two places deciding prompt layout is one too many, and the brief is the half
 with tests.
 """
 
-SUMMARY_MAX_WORDS = (BUDGET["summary"] - 1) * WORDS_PER_LINE
-"""The summary's length ceiling, in words the model can count.
+SUMMARY_TARGET_LINES = 4
+"""How long a summary we ask for. ``BUDGET["summary"]`` is how long a one we
+accept, and the gap between them is room for a model that overshoots."""
 
-One line of headroom below the budget: a model that overshoots a word
-request by a few words still has to fit, and the alternative to headroom
-is a failed CV over a rounding error.
-"""
+SUMMARY_MAX_WORDS = SUMMARY_TARGET_LINES * WORDS_PER_LINE
+"""The summary's length ceiling, in words the model can count."""
 
 _SUMMARY_SYSTEM = """\
 You write the opening paragraph of a one-page CV: three or four sentences \

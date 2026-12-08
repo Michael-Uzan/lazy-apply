@@ -231,23 +231,24 @@ class TestSummaryLength:
 
         assert str(SUMMARY_MAX_WORDS) in SUMMARY_SYSTEM
 
-    def test_the_cap_is_derived_from_the_summary_line_budget(self) -> None:
-        """Catches a number typed into the prompt by hand. If the budget
-        changes, or the stylesheet's wrap width is re-measured, a hand-typed
-        cap keeps asking for the old length and the gate keeps failing."""
-        from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
-        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+    def test_the_cap_is_derived_from_the_target_length(self) -> None:
+        """Catches a number typed into the prompt by hand. If the stylesheet's
+        wrap width is re-measured, a hand-typed cap keeps asking for the old
+        length."""
+        from lazyapply_core.compose.layout import WORDS_PER_LINE
+        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS, SUMMARY_TARGET_LINES
 
-        assert (BUDGET["summary"] - 1) * WORDS_PER_LINE == SUMMARY_MAX_WORDS
+        assert SUMMARY_TARGET_LINES * WORDS_PER_LINE == SUMMARY_MAX_WORDS
 
-    def test_the_cap_leaves_a_line_of_headroom(self) -> None:
-        """A model that overshoots the request by a few words still has to
-        fit. Catches a cap set to the full budget, which makes any overshoot
-        a failed CV."""
-        from lazyapply_core.compose.layout import BUDGET, WORDS_PER_LINE
-        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+    def test_raising_the_limit_does_not_lengthen_the_request(self) -> None:
+        """Catches the cap derived from the budget again. The budget is what
+        the page accepts; deriving the ask from it would ask for 66 words and
+        put the model back at the edge it overshoots."""
+        from lazyapply_core.compose.layout import BUDGET
+        from lazyapply_core.compose.prompts import SUMMARY_TARGET_LINES
 
-        assert BUDGET["summary"] * WORDS_PER_LINE > SUMMARY_MAX_WORDS
+        assert SUMMARY_TARGET_LINES == 4
+        assert BUDGET["summary"] == 7
 
 
 class TestBulletLength:
