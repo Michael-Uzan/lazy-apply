@@ -90,24 +90,84 @@ uv run pytest             # the suite: offline, about thirty seconds
 
 ## Example
 
-Recorded with real models:
+Everything here is the committed, fictional sample in `data/example/`, run with real models.
+
+### The candidate
+
+`profile.json` holds the hard facts, which are copied as written and never generated:
+
+```json
+{
+  "name": "Dana Levi",
+  "headline": "Full-Stack & AI Engineer",
+  "positions": [
+    { "company": "Northwind Trading", "title": "Senior Full-Stack Engineer", "start": "2022-03", "end": "present" },
+    { "company": "Orchid Labs", "title": "Software Engineer", "start": "2018-09", "end": "2022-02" }
+  ],
+  "education": [{ "degree": "B.Sc. Computer Science", "institution": "Technion" }]
+}
+```
+
+`evidence/*.md` holds the stories. Each `##` block is one searchable, citable unit:
+
+```markdown
+## Real-time trading dashboard
+tags: [react, typescript, websockets, performance]
+
+Rebuilt the firm's trading dashboard as a React + TypeScript application fed by
+a WebSocket gateway. Introduced virtualized rendering and a normalized client
+store, which brought time-to-interactive down from 4.2s to 900ms …
+```
+
+### ✅ A fit: Senior Full-Stack Engineer, fintech
 
 ```
-$ lazyapply fit data/example/roles/strong-match.txt
+Requirements
+- 5+ years building production web applications with React and TypeScript
+- Strong experience designing and evolving APIs (GraphQL or REST)
+- Hands-on with Node.js services in production
+- Experience with real-time data in the browser (WebSockets or similar)
+```
+
+```
+$ uv run lazyapply fit ../data/example/roles/strong-match.txt
 verdict   GENERATE          coverage 100%    score 100/100
 strong    api_design  [must-have]
           Designed and shipped a federated GraphQL layer unifying multiple services.
           → ev_northwind__graphql-federation-across-four-services
+```
 
-$ lazyapply fit data/example/roles/bad-match.txt
+`lazyapply cv` writes the page. The top of it:
+
+<img src="docs/images/cv-example-top.png" alt="Top of the generated one-page CV for Dana Levi: contact line, a summary, and Experience bullets for Northwind Trading and Orchid Labs, such as reducing time-to-interactive from 4.2s to 900ms." width="640">
+
+Every number on it (4.2s → 900ms, 3,000 lines, nine requests → two) comes from the cited
+evidence. Employer, title and dates come from `profile.json`.
+
+### ❌ Not a fit: Embedded Firmware Engineer, medical devices
+
+```
+Requirements
+- 5+ years of embedded C/C++ firmware development
+- Deep experience with ARM Cortex-M microcontrollers and RTOS
+- IEC 62304 / FDA Class III regulatory experience
+- B.Sc. in Electrical Engineering or Computer Engineering
+```
+
+```
+$ uv run lazyapply fit ../data/example/roles/bad-match.txt
 verdict   SKIP              coverage 0%      score 0/100
 none      ee_ce_degree  [must-have]
           The candidate holds a B.Sc. in Computer Science, not a degree in
           electrical engineering or computer engineering.
+
+$ uv run lazyapply cv ../data/example/roles/bad-match.txt
+error: the verdict is skip, so there is no CV to write -- run `lazyapply fit`
+to see which must-haves are unmet
 ```
 
-Every `strong` and `partial` points to the evidence it rests on (`→ ev_…`), so any claim can be
-looked up.
+No CV, and no model was asked to write one. Instead of a weak application, you get the gap
+list.
 
 ## The verdict
 
