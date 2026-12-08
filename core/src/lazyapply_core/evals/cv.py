@@ -12,7 +12,7 @@ read off ``compose_cv``. The pipeline raises when a violation survives repair,
 so a count taken from its result could only ever be zero -- a metric that
 cannot fail measures nothing. Re-running them also keeps the warm run honest:
 a reused CV carries no bullets, so the check reads them back from the bullet
-cache, which only ever holds bullets that passed.
+cache, which only ever holds bullets from a page that passed.
 
 "Covered" counts requirements, not bullets: a page that answers one
 requirement eight times would otherwise read as full coverage. A requirement is

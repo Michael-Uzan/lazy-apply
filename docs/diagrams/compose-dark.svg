@@ -125,7 +125,7 @@
         <rect class="n-box" x="810" y="500" width="180" height="80" rx="3"></rect>
         <rect x="810" y="500" width="3" height="80" fill="#2DD4BF"></rect>
         <text class="n-title" x="826" y="528">persist</text>
-        <text class="n-sub"   x="826" y="548">.cache/cvs/&lt;plan_key&gt;</text>
+        <text class="n-sub"   x="826" y="548">bullets + CV to .cache</text>
       </g>
       <path d="M920,308 L920,344 L825,344 L825,470 L365,470 L365,498" stroke="#4ADE80" stroke-width="1.5" fill="none" marker-end="url(#c-go)"></path>
       <text class="n-edge" x="630" y="462" fill="#4ADE80">clean</text>

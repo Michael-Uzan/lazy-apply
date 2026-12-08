@@ -179,7 +179,7 @@ class TestInTheGraph:
     def test_bullets_that_failed_verification_are_not_cached(
         self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
     ) -> None:
-        """The reason the write lives in ``verify`` and not in ``compose``. A
+        """The reason the write does not live in ``compose``. A
         cache of prose that failed fact-checking serves a known-bad CV for
         free, forever, and nothing ever pays the call that would notice.
         Catches a cache.put in compose_node."""
@@ -192,6 +192,42 @@ class TestInTheGraph:
             )
 
         assert not directory.exists() or not any(directory.iterdir())
+
+    def test_bullets_that_broke_the_page_are_written_again(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches a cache written once the facts pass but before the page
+        does. The over-long lines were stored, so every later run read them
+        back, never asked the model, and failed the same way until someone
+        deleted the directory."""
+        args = {**_inputs(fit_fixtures_strong), "cache": BulletCache(tmp_path / "bullets")}
+        with pytest.raises(CompositionError, match="could not be laid out"):
+            compose_cv(composer=_Overlong(), **args)
+
+        second = FakeComposer()
+        compose_cv(composer=second, **args)
+
+        assert second.positions > 0
+
+
+class _Overlong(FakeComposer):
+    """Grounded lines, each far past its line budget."""
+
+    def write_position(
+        self,
+        position: PositionPlan,
+        *,
+        evidence: dict[str, Evidence],
+        profile: Profile,
+        role: Role,
+    ) -> PositionBullets:
+        written = super().write_position(position, evidence=evidence, profile=profile, role=role)
+        return PositionBullets(
+            bullets=[
+                bullet.model_copy(update={"text": bullet.text + " engineering" * 60})
+                for bullet in written.bullets
+            ]
+        )
 
 
 class _Ungrounded(FakeComposer):

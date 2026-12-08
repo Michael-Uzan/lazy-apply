@@ -830,7 +830,7 @@ Only 4 of those 8 own a bullet. One line about the dashboard answers React,
 TypeScript and real-time work at once, so "represented" means the page cites
 the evidence the verdict rests on.
 
-The suite behind this is 843 tests, offline, with no API key.
+The suite behind this is over 800 tests, offline, with no API key.
 
 ### Not built, on purpose
 
