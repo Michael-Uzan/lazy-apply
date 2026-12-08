@@ -1,11 +1,11 @@
 # Lazy Apply
 
 A grounded RAG engine that decides whether a candidate genuinely fits a job
-role, explains why with citations to real evidence, and refuses to generate a
-CV when they don't.
+role, explains why with citations to real evidence, writes a tailored one-page
+CV when they do, and refuses to when they don't.
 
-> **Status: Phase 1 in progress.** Ingestion, retrieval and the fit engine.
-> No backend, no frontend, no CV generation yet.
+> **Status: Phases 1 and 2 built.** The fit engine and the
+> [CV composer](#phase-2-the-cv). No backend or frontend yet.
 
 ## Why this exists
 
@@ -52,8 +52,8 @@ Note where `profile.json` enters the second diagram: on the far right, past
 the whole retrieval pipeline, straight into the judgement. Hard facts are
 never embedded and never searched.
 
-<sub>Diagrams are generated — edit `docs/diagrams/{setup,check}.svg` and run
-`python docs/diagrams/build.py` to rebuild both themes.</sub>
+<sub>Diagrams are generated — edit `docs/diagrams/{setup,check,compose}.svg` and
+run `python docs/diagrams/build.py` to rebuild both themes.</sub>
 
 ## Stack
 
@@ -64,6 +64,9 @@ never embedded and never searched.
 | Extraction | `claude-opus-5` | Highest-leverage call; runs once per role and is cached |
 | Judgment | `claude-haiku-4-5` | Repeated, well-structured task over pre-retrieved evidence |
 | Core | Hand-written, no RAG framework | The mechanics are the point |
+| Composition | `claude-haiku-4-5` | Short prose from chosen evidence, checked by code |
+| Composer graph | LangGraph | The repair step is a cycle |
+| PDF | WeasyPrint | Gives back real boxes, so layout is measured |
 
 ## Quickstart
 
@@ -103,6 +106,7 @@ Run against the committed sample data (fictional profile, two job postings):
 uv run lazyapply ingest --data-dir ../data/example
 uv run lazyapply fit    --data-dir ../data/example ../data/example/roles/strong-match.txt
 uv run lazyapply fit    --data-dir ../data/example ../data/example/roles/bad-match.txt
+uv run lazyapply cv     --data-dir ../data/example ../data/example/roles/strong-match.txt
 uv run lazyapply eval   --data-dir ../data/example --sweep
 uv run lazyapply cost
 ```
@@ -577,8 +581,12 @@ but adjacent enough that most firmware teams would accept it. Haiku said
 Direction matters more than the count. The model was **harsh**, not generous:
 it claimed less than a person would. A harsh model costs opportunities; a
 generous one costs credibility, and an inflated match is undetectable by
-reading the report. Zero generous disagreements across 21 requirements is the
-result worth having.
+reading the report.
+
+**It does not hold every run.** The same eval on 2026-12-08 agreed on 18 of 21:
+two harsh, and one generous (a firmware requirement labelled `none`, judged
+`partial`). Both verdicts were unchanged. One run of 21 is a sample, not a
+guarantee.
 
 ### The thresholds are still guesses
 
@@ -748,6 +756,88 @@ rather than regenerated.
 
 A nice-to-have became a requirement here: an LLM is not a pure function of its
 input, so anything downstream that keys on its output has to pin it.
+
+## Phase 2: the CV
+
+```bash
+lazyapply cv role.txt    # a tailored one-page PDF, on a GENERATE verdict only
+```
+
+BORDERLINE and SKIP write nothing and cost no composition call.
+
+**The model writes prose; code owns the facts and the layout.** The model
+returns bullets and a summary, each bullet citing evidence ids. Employer,
+title, dates, degree and links are read from `profile.json`, and the schema has
+no field the model could put them in.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/compose-dark.svg">
+  <img alt="compose_cv refuses any verdict but GENERATE, builds the plan, returns a stored PDF on a plan_key hit and checks the spend cap. The graph then runs select, compose, summarize, assemble and verify, repairs failed positions at most once, renders with a trim loop, rechecks coverage and persists only a clean page. Only compose and summarize call a model." src="docs/diagrams/compose-light.svg">
+</picture>
+
+Drawn from the code, which differs from the
+[design](docs/phase-2-design.md): the gate and the reuse lookup sit outside the
+graph, the trim cycle lives inside the `render` node, and `repair` calls no
+model itself (it forgets the failed positions so `compose` writes them again).
+
+### What is checked
+
+| Before rendering | Rule |
+|---|---|
+| citations | every bullet cites at least one block, and every cited block exists |
+| numbers | every numeral appears in the cited evidence |
+| terms | every technology named is one somebody has claimed |
+| durations | a span of time appears only if the cited block states it |
+| hard facts | headings match the plan, and the plan matches `profile.json` |
+| coverage | every must-have in the plan has a line citing its evidence |
+
+| After rendering | Rule | If it fails |
+|---|---|---|
+| page count | exactly one page | drop the weakest bullet, up to 5 times |
+| line budgets | measured box heights, per element | the run fails |
+| links | the PDF's link annotations equal the expected URLs | the run fails |
+
+### Measured
+
+One cold run and one warm run of the example posting, on 2026-12-08, starting
+from an empty cache:
+
+| | Cold | Warm |
+|---|---|---|
+| wall time | 28.5s | 3.2s |
+| total cost | $0.0351 | $0.000002 |
+| Claude calls | 5 | 0 |
+| of which composition | 3 calls, $0.0051 | none |
+
+The cold cost is mostly reading the posting: $0.0230 for extraction, $0.0070
+for the fit judgment, $0.0051 to write the CV. The warm run embeds the queries
+again and nothing else, and its PDF is byte-identical to the cold one.
+
+**Reuse is an exact hash match, never a similarity score.** Retrieval above
+separates a right match from a wrong one by 0.020, and sending a CV aimed at a
+different job costs far more than the half a cent it saves.
+
+`lazyapply eval --cv --real` on the same posting:
+
+| Assertion | Result |
+|---|---|
+| fact violations | 0 |
+| met must-haves represented | 8 / 8 |
+| pages | 1 |
+| bullet cache hits, second run | 2 / 2 positions |
+
+Only 4 of those 8 own a bullet. One line about the dashboard answers React,
+TypeScript and real-time work at once, so "represented" means the page cites
+the evidence the verdict rests on.
+
+The suite behind this is 843 tests, offline, with no API key.
+
+### Not built, on purpose
+
+| Design item | Why not |
+|---|---|
+| "94% similar to a past role. Reuse?" prompt, and the stored requirement vector it reads | It needs a threshold tuned on labelled role pairs, which the golden set does not have. Exact reuse is the gate either way |
+| LLM-judge score for prose quality | The one non-deterministic metric. It needs a rubric the design does not give, and would cost money on every eval |
 
 ## License
 

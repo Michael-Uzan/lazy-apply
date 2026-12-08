@@ -1,6 +1,6 @@
 # Lazy Apply — Phase 2: CV Composer
 
-**Status:** approved design, not yet implemented
+**Status:** implemented, with two items deferred (marked below)
 **Date:** 2026-11-21
 **Depends on:** Phase 1 (`docs/phase-1-design.md`), complete
 
@@ -420,6 +420,11 @@ built.
 `profile_version` and `template_version` correctly invalidate every stored CV
 when the profile or the template changes.
 
+> **Deferred.** `requirement_vector` is not stored, and the similarity prompt
+> described under *Reuse is exact* is not built. The prompt is the vector's only
+> reader, and its threshold needs labelled role pairs the golden set does not
+> carry. See [the plan](superpowers/plans/2026-11-23-cv-composer-model-and-cache.md).
+
 ### Reuse is exact, never a threshold
 
 A similarity cutoff was considered and rejected as the reuse gate.
@@ -517,6 +522,10 @@ assertions rather than judgments.
 | cache hit rate on a second run | 100% |
 | cost per CV, cold and warm | reported, not targeted |
 | prose quality | LLM judge over a small sample — the only non-deterministic metric |
+
+> **Deferred.** The prose-quality judge is not built. It needs a rubric and a
+> sample design this document does not give, and would spend money on every eval
+> run. See [the plan](superpowers/plans/2026-11-23-cv-composer-model-and-cache.md).
 
 ## Decisions carried from Phase 1
 

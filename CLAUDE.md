@@ -50,7 +50,7 @@ docs/             phase designs, superpowers/specs, superpowers/plans
 All from `core/`. There is no installed `lazyapply` binary — it runs through uv.
 
 ```
-uv run pytest                     the suite — offline, no key, about ten seconds
+uv run pytest                     the suite — offline, no key, about thirty seconds
 uv run ruff check .               lint
 uv run ruff format --check .      formatting
 uv run mypy                       strict, src only
