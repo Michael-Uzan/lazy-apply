@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cmd=$(jq -r '.tool_input.command // empty'); branch=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --abbrev-ref HEAD 2>/dev/null); case \"$cmd\" in *'git add -A'*|*'git add .'*) echo 'refused: stage explicit paths, never -A or . -- the owner edits config in parallel (.claude/rules/workflow.md)' >&2; exit 2;; esac; case \"$cmd\" in *'git commit'*|*'git push'*|*'git merge'*) if [ \"$branch\" = main ]; then echo \"refused: HEAD is $branch. Cut a branch; the owner merges (.claude/rules/workflow.md)\" >&2; exit 2; fi;; esac; exit 0"
+            "command": "cmd=$(jq -r '.tool_input.command // empty'); branch=$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --abbrev-ref HEAD 2>/dev/null); if printf '%s\\n' \"$cmd\" | tr -d \"\\\"'\" | grep -Eq 'git add([[:space:]]+[^[:space:];&|()]+)*[[:space:]]+(\\./?|--all|-[a-zA-Z]*A[a-zA-Z]*)([[:space:];&|)]|$)'; then echo 'refused: stage explicit paths, never -A or . -- the owner edits config in parallel (.claude/rules/workflow.md)' >&2; exit 2; fi;case \"$cmd\" in *'git commit'*|*'git push'*|*'git merge'*) if [ \"$branch\" = main ]; then echo \"refused: HEAD is $branch. Cut a branch; the owner merges (.claude/rules/workflow.md)\" >&2; exit 2; fi;; esac; exit 0"
           }
         ]
       }
