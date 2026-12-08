@@ -22,9 +22,9 @@
    seen it. Iterate locally so there are no "add X, revert X" pairs in the history.
 6. **Stage explicitly, file by file. Never `git add -A` or `git add .`** — the owner edits
    configuration in parallel, and staging everything commits his work by accident.
-7. Before committing: check the diff against `CLAUDE.md` and `.claude/rules/`. Update what the
-   change made wrong, delete what is stale, and add a rule only if it would have prevented a
-   real mistake in this PR.
+7. Before committing: check the diff against `README.md`, `CLAUDE.md` and `.claude/rules/`.
+   Update what the change made wrong, delete what is stale, and add a rule only if it would have
+   prevented a real mistake in this PR. Most changes need no README edit; check every time.
 8. After approval: commit (Conventional Commits), push, open the PR.
 9. **Never merge.** The owner merges.
 
@@ -43,8 +43,8 @@ gh pr create --base main --title "<type>: <summary>" --body "<body>"
 ```
 
 - Title: Conventional Commit style.
-- Body: one to three short bullets on what changed, a `.claude:` line (what changed there, or
-  "no changes needed"), then one `Verified:` line naming the checks that ran. No essays, no
+- Body: one to three short bullets on what changed, a `README:` line and a `.claude:` line (what
+  changed there, or "no changes needed"), then one `Verified:` line naming the checks that ran. No essays, no
   template headings.
 
 ## Do

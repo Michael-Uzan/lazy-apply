@@ -80,6 +80,7 @@ before every commit.
 - [Code style](.claude/rules/code-style.md)
 - [Naming & structure](.claude/rules/naming-structure.md)
 - [Testing](.claude/rules/testing.md)
+- [README](.claude/rules/readme.md)
 
 ## api/ — Phase 3
 
