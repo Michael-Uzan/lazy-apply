@@ -15,8 +15,9 @@ from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.fake import FakeComposer
 from lazyapply_core.compose.pipeline import compose_cv
+from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary
 from lazyapply_core.compose.store import CvStore
-from lazyapply_core.domain import Verdict
+from lazyapply_core.domain import Profile, Role, Verdict
 from test_compose_cache import _Ungrounded
 
 
@@ -280,10 +281,9 @@ class TestReuse:
     def test_a_failed_run_stores_nothing(
         self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
     ) -> None:
-        """persist runs after coverage, on the only path that produced a
-        verified page. Catches a persist wired to render, which would store a
-        CV whose verdict the page does not justify and then serve it free
-        forever."""
+        """Catches a persist reached from a failed content check, which would
+        store a CV whose verdict the page does not justify and then serve it
+        free forever."""
         args = _reusable(fit_fixtures_strong, tmp_path)
 
         with pytest.raises(CompositionError):
@@ -291,6 +291,19 @@ class TestReuse:
 
         cvs = tmp_path / "cvs"
         assert not cvs.exists() or not any(cvs.iterdir())
+
+    def test_a_cv_that_fails_a_layout_check_stores_nothing(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches an unconditional edge into persist. This failure happens
+        after render, so the run above never reaches it: the first run raised
+        and the second returned the same over-long page as a successful
+        reuse."""
+        args = _reusable(fit_fixtures_strong, tmp_path)
+
+        for _ in range(2):
+            with pytest.raises(CompositionError, match="could not be laid out"):
+                compose_cv(composer=_OverlongSummary(), **args)
 
     def test_no_store_composes_every_time(
         self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
@@ -306,6 +319,15 @@ class TestReuse:
 
         assert not first.reused and not again.reused
         assert second.summaries == 1
+
+
+class _OverlongSummary(FakeComposer):
+    """Grounded bullets, and a summary far past its line budget."""
+
+    def write_summary(
+        self, bullets: tuple[ComposedBullet, ...], *, role: Role, profile: Profile
+    ) -> ComposedSummary:
+        return ComposedSummary(text="engineering " * 120)
 
 
 def _reusable(fixtures: dict[str, Any], tmp_path: Path) -> dict[str, Any]:

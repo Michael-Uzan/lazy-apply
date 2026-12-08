@@ -88,10 +88,16 @@ def build_graph(composer: Composer) -> Any:
     )
     graph.add_edge("repair", "compose")
     graph.add_edge("render", "coverage")
-    graph.add_edge("coverage", "persist")
+    graph.add_conditional_edges("coverage", after_coverage, {"persist": "persist", "give_up": END})
     graph.add_edge("persist", END)
 
     return graph.compile()
+
+
+def after_coverage(state: ComposeState) -> str:
+    """Only a clean page is stored. This edge was unconditional once, and a
+    failed CV came back on the next run as a successful reuse."""
+    return "give_up" if state.get("violations") else "persist"
 
 
 def after_verify(state: ComposeState) -> str:
