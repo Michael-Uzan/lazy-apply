@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="660" viewBox="0 0 1040 660" role="img" aria-label="Compose diagram. Outside the graph, compose_cv refuses any verdict but GENERATE, builds the plan, returns the stored PDF on a plan_key hit and checks the spend cap. Inside the graph: select, compose, summarize, assemble, verify. A failed verify repairs once or gives up. Then render, which trims until one page, a coverage recheck and persist. Only compose and summarize call a model.">
+      <defs>
+        <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--rule)"></path>
+        </marker>
+        <marker id="c-go" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--go)"></path>
+        </marker>
+        <marker id="c-stop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--stop)"></path>
+        </marker>
+        <marker id="c-hold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--hold)"></path>
+        </marker>
+        <marker id="c-store" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="var(--store)"></path>
+        </marker>
+      </defs>
+
+      <text class="n-band" x="40" y="36">OUTSIDE THE GRAPH  ·  pipeline.compose_cv  ·  NO MODEL</text>
+      <g>
+        <rect class="n-box" x="40" y="52" width="190" height="68" rx="3"></rect>
+        <rect x="40" y="52" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="56" y="80">gate</text>
+        <text class="n-sub"   x="56" y="100">GENERATE only</text>
+      </g>
+      <g>
+        <rect class="n-box" x="285" y="52" width="190" height="68" rx="3"></rect>
+        <rect x="285" y="52" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="301" y="80">plan_for</text>
+        <text class="n-sub"   x="301" y="100">group · rank · quota</text>
+      </g>
+      <g>
+        <rect class="n-box" x="530" y="52" width="190" height="68" rx="3"></rect>
+        <rect x="530" y="52" width="3" height="68" fill="var(--store)"></rect>
+        <text class="n-title" x="546" y="80">reuse?</text>
+        <text class="n-sub"   x="546" y="100">plan_key in .cache/cvs</text>
+      </g>
+      <g>
+        <rect class="n-box" x="810" y="52" width="190" height="68" rx="3"></rect>
+        <rect x="810" y="52" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="826" y="80">price</text>
+        <text class="n-sub"   x="826" y="100">--max-spend</text>
+      </g>
+      <path class="n-flow" d="M230,86 L283,86" marker-end="url(#c)"></path>
+      <path class="n-flow" d="M475,86 L528,86" marker-end="url(#c)"></path>
+      <path class="n-flow" d="M720,86 L808,86" marker-end="url(#c)"></path>
+      <text class="n-edge" x="745" y="78" fill="var(--muted)">miss</text>
+      <path d="M135,120 L135,152" stroke="var(--stop)" stroke-width="1.5" fill="none" marker-end="url(#c-stop)"></path>
+      <text class="n-edge" x="147" y="148" fill="var(--stop)">else: refuse</text>
+      <path d="M625,120 L625,152" stroke="var(--go)" stroke-width="1.5" fill="none" marker-end="url(#c-go)"></path>
+      <text class="n-edge" x="637" y="148" fill="var(--go)">hit: stored PDF, no Claude composition call</text>
+      <path class="n-flow" d="M905,120 L905,176 L70,176 L70,238" marker-end="url(#c)"></path>
+
+      <rect x="20" y="196" width="1000" height="430" rx="4" fill="none" stroke="var(--rule)" stroke-width="1.2" stroke-dasharray="5 4"></rect>
+      <text class="n-band" x="100" y="222">THE GRAPH  ·  compose/graph.py  ·  9 NODES</text>
+      <g>
+        <rect class="n-box" x="40" y="240" width="160" height="68" rx="3"></rect>
+        <rect x="40" y="240" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="56" y="268">select</text>
+        <text class="n-sub"   x="56" y="288">skips: plan is set</text>
+      </g>
+      <g>
+        <rect class="n-box" x="240" y="240" width="160" height="68" rx="3"></rect>
+        <rect x="240" y="240" width="3" height="68" fill="var(--llm)"></rect>
+        <text class="n-title" x="256" y="268">compose</text>
+        <text class="n-sub"   x="256" y="288">MODEL · per position</text>
+      </g>
+      <g>
+        <rect class="n-box" x="440" y="240" width="160" height="68" rx="3"></rect>
+        <rect x="440" y="240" width="3" height="68" fill="var(--llm)"></rect>
+        <text class="n-title" x="456" y="268">summarize</text>
+        <text class="n-sub"   x="456" y="288">MODEL · one call</text>
+      </g>
+      <g>
+        <rect class="n-box" x="640" y="240" width="160" height="68" rx="3"></rect>
+        <rect x="640" y="240" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="656" y="268">assemble</text>
+        <text class="n-sub"   x="656" y="288">facts + prose</text>
+      </g>
+      <g>
+        <rect class="n-box" x="840" y="240" width="160" height="68" rx="3"></rect>
+        <rect x="840" y="240" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="856" y="268">verify</text>
+        <text class="n-sub"   x="856" y="288">six content checks</text>
+      </g>
+      <path class="n-flow" d="M200,274 L238,274" marker-end="url(#c)"></path>
+      <path class="n-flow" d="M400,274 L438,274" marker-end="url(#c)"></path>
+      <path class="n-flow" d="M600,274 L638,274" marker-end="url(#c)"></path>
+      <path class="n-flow" d="M800,274 L838,274" marker-end="url(#c)"></path>
+      <g>
+        <rect class="n-box" x="440" y="370" width="160" height="68" rx="3"></rect>
+        <rect x="440" y="370" width="3" height="68" fill="var(--code)"></rect>
+        <text class="n-title" x="456" y="398">repair</text>
+        <text class="n-sub"   x="456" y="418">forget failed ones</text>
+      </g>
+      <path d="M880,308 L880,404 L602,404" stroke="var(--hold)" stroke-width="1.5" fill="none" marker-end="url(#c-hold)"></path>
+      <text class="n-edge" x="660" y="396" fill="var(--hold)">violations · at most once</text>
+      <path d="M440,404 L320,404 L320,310" stroke="var(--hold)" stroke-width="1.5" fill="none" marker-end="url(#c-hold)"></path>
+      <path d="M970,308 L970,370" stroke="var(--stop)" stroke-width="1.5" fill="none" marker-end="url(#c-stop)"></path>
+      <text class="n-edge" x="900" y="390" fill="var(--stop)">give up: END</text>
+      <text class="n-edge" x="900" y="406" fill="var(--stop)">nothing stored</text>
+      <g>
+        <rect class="n-box" x="240" y="500" width="250" height="80" rx="3"></rect>
+        <rect x="240" y="500" width="3" height="80" fill="var(--code)"></rect>
+        <text class="n-title" x="256" y="528">render</text>
+        <text class="n-sub"   x="256" y="548">measure → trim → render</text>
+        <text class="n-sub"   x="256" y="564">loop inside the node, max 5</text>
+      </g>
+      <g>
+        <rect class="n-box" x="560" y="500" width="180" height="80" rx="3"></rect>
+        <rect x="560" y="500" width="3" height="80" fill="var(--code)"></rect>
+        <text class="n-title" x="576" y="528">coverage</text>
+        <text class="n-sub"   x="576" y="548">recheck after trims</text>
+      </g>
+      <g>
+        <rect class="n-box" x="810" y="500" width="180" height="80" rx="3"></rect>
+        <rect x="810" y="500" width="3" height="80" fill="var(--store)"></rect>
+        <text class="n-title" x="826" y="528">persist</text>
+        <text class="n-sub"   x="826" y="548">.cache/cvs/&lt;plan_key&gt;</text>
+      </g>
+      <path d="M920,308 L920,344 L825,344 L825,470 L365,470 L365,498" stroke="var(--go)" stroke-width="1.5" fill="none" marker-end="url(#c-go)"></path>
+      <text class="n-edge" x="630" y="462" fill="var(--go)">clean</text>
+      <path class="n-flow" d="M490,540 L558,540" marker-end="url(#c)"></path>
+      <path class="n-flow" d="M740,540 L808,540" marker-end="url(#c)"></path>
+
+      <path d="M650,580 L650,606" stroke="var(--stop)" stroke-width="1.5" fill="none" marker-end="url(#c-stop)"></path>
+      <text class="n-edge" x="662" y="602" fill="var(--stop)">still wrong: END, nothing stored</text>
+      <text class="n-band" x="40" y="610">ONLY compose AND summarize CALL A MODEL</text>
+    </svg>

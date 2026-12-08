@@ -5,9 +5,9 @@ GitHub renders markdown on either a light or a dark ground and gives a diagram
 no way to adapt, so each diagram ships as two files and the README picks
 between them with a ``<picture>`` element.
 
-Both files come from one source: ``setup.svg`` and ``check.svg`` are authored
+Both files come from one source: each diagram in ``SOURCES`` is authored
 once using ``var(--token)`` colours, and this script resolves those tokens
-against each palette. Editing a diagram means editing one file, not four.
+against each palette. Editing a diagram means editing one file, not two.
 
     python docs/diagrams/build.py
 
@@ -22,7 +22,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 
-SOURCES = ("setup", "check")
+SOURCES = ("setup", "check", "compose")
 
 PALETTES: dict[str, dict[str, str]] = {
     "light": {

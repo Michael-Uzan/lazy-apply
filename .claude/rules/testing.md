@@ -14,7 +14,7 @@
   ```
 
   A docstring that restates the assertion is a test nobody can tell is still earning its place.
-- The suite is offline, needs no API key, and runs in about ten seconds. A test that would make a
+- The suite is offline, needs no API key, and runs in about thirty seconds. A test that would make a
   network call is a test using the wrong seam: every client takes an injected `client=` for
   exactly this.
 - Fakes, not mocks: `FakeEmbedder`, `InMemoryStore`, `FakeExtractor`, `FakeEvaluator`,
