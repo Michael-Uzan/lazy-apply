@@ -36,6 +36,7 @@ class PlanEntry(BaseModel):
         must-have + PARTIAL     1
         nice-to-have + STRONG   2
         nice-to-have + PARTIAL  3
+        job nothing matched     4  (``compose.history``)
     """
 
 

@@ -200,7 +200,8 @@ Every line is checked before the PDF is kept:
 | Terms | every technology named appears in your evidence, profile or the posting |
 | Hard facts | employer, title and dates match `profile.json` |
 | Coverage | every must-have the verdict counted is on the page |
-| Pages | exactly one. The weakest bullet is dropped, up to 5 times |
+| Jobs | every job with evidence appears, with at least one line |
+| Pages | exactly one. Hobbies go first, then up to 5 weakest bullets |
 | Links | the PDF's links equal your profile's URLs |
 
 A second run of the same posting reuses the cache:

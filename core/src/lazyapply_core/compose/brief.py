@@ -30,7 +30,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from lazyapply_core.compose.prompts import NO_LINES, PROJECT_ORDER
+from lazyapply_core.compose.history import HISTORY_ID
+from lazyapply_core.compose.prompts import HISTORY_LINE, NO_LINES, PROJECT_ORDER
 from lazyapply_core.compose.schema import ComposedBullet
 from lazyapply_core.domain import Evidence, EvidenceKind, PositionPlan, Profile, Requirement, Role
 from lazyapply_core.evaluate.render import render_facts
@@ -120,6 +121,8 @@ def _requirements(position: PositionPlan, requirements: Mapping[str, Requirement
     for entry in position.entries:
         requirement = requirements.get(entry.requirement_id)
         text = requirement.text if requirement is not None else entry.requirement_id
+        if entry.requirement_id == HISTORY_ID:
+            text = HISTORY_LINE
         lines.append(f"{entry.requirement_id}: {text}")
         lines.append(f"  write from: {', '.join(entry.evidence_ids)}")
     lines.append("</requirements>")

@@ -111,6 +111,26 @@ class TestFits:
         assert result.violations == ()
 
 
+class TestHobbies:
+    def test_hobbies_go_before_any_bullet(self, profile) -> None:
+        """Catches trimming evidence while a hobbies line is still taking up
+        the room it needed."""
+        crowded = profile.model_copy(update={"hobbies": "Bouldering."})
+
+        result = render_to_fit(crowded, cv(PAGEFUL))
+
+        assert (result.trims, result.violations) == (0, ())
+        assert "Hobbies" not in result.html
+
+    def test_hobbies_stay_when_there_is_room(self, profile) -> None:
+        """Catches dropping the section on every CV."""
+        roomy = profile.model_copy(update={"hobbies": "Bouldering."})
+
+        result = render_to_fit(roomy, cv(3))
+
+        assert "Hobbies" in result.html
+
+
 class TestTrims:
     def test_an_overstuffed_cv_is_trimmed_down_to_one_page(self, profile) -> None:
         """The headline capability: over one page in, one clean page out.

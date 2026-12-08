@@ -4,7 +4,8 @@ The CV's entire shape is decided here, by pure code, before the composer runs.
 Three rules:
 
 - A requirement the model scored NONE is excluded. There is no evidence behind
-  it, so there is nothing honest to write.
+  it, so there is nothing honest to write. A job left with nothing still
+  appears, with one line -- see ``compose.history``.
 - Entries are grouped by the position their evidence belongs to, because a CV
   is organised by employer, not by requirement.
 - Every entry carries a rank, so the trim loop can drop the weakest content
@@ -20,6 +21,7 @@ silently deciding otherwise.
 
 from __future__ import annotations
 
+from lazyapply_core.compose.history import history_entries
 from lazyapply_core.domain import (
     Evidence,
     EvidenceKind,
@@ -78,6 +80,8 @@ def build_plan(
                     rank=rank_for(requirement.kind, match.status),
                 )
             )
+
+    grouped.update(history_entries(grouped, profile=profile, evidence=evidence))
 
     positions = tuple(
         _position_plan(position_id, entries, by_id=by_id, profile=profile)

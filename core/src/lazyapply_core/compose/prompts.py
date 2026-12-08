@@ -139,6 +139,16 @@ SUMMARY_USER = """\
 Write the summary.\
 """
 
+HISTORY_MAX_WORDS = 14
+"""One rendered line. These jobs are on the page to keep the history whole, and
+every extra line is taken from a job the posting did ask about."""
+
+HISTORY_LINE = (
+    "Not a requirement of the posting. Write one line on the main work of this "
+    f"job, in at most {HISTORY_MAX_WORDS} words."
+)
+"""Shown in place of a requirement, for ``compose.history``'s entry."""
+
 PROJECT_ORDER = (
     "This is a project, not a job. Write the first line about *what* the "
     f"project is, in one sentence of at most {PROJECT_WHAT_MAX_WORDS} words. "

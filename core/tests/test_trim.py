@@ -23,6 +23,10 @@ def content(*entries: CvEntry) -> CvContent:
     return CvContent(summary="A summary.", experience=entries, projects=())
 
 
+def projects(*entries: CvEntry) -> CvContent:
+    return CvContent(summary="A summary.", projects=entries)
+
+
 class TestDropOrder:
     def test_drops_the_highest_rank_first(self) -> None:
         trimmed = trim_once(content(entry("Northwind", 0, 2, 1)))
@@ -30,15 +34,16 @@ class TestDropOrder:
 
     def test_drops_across_entries_not_only_the_last(self) -> None:
         """Rank is global. The weakest bullet goes, wherever it lives."""
-        trimmed = trim_once(content(entry("Northwind", 0, 3), entry("Orchid", 1)))
+        trimmed = trim_once(content(entry("Northwind", 0, 3), entry("Orchid", 1, 2)))
         assert [b.text for b in trimmed.all_bullets] == [
             "Northwind bullet 0",
             "Orchid bullet 1",
+            "Orchid bullet 2",
         ]
 
     def test_a_tie_drops_the_later_bullet(self) -> None:
         """Ties are broken by document order so trimming is deterministic."""
-        trimmed = trim_once(content(entry("Northwind", 1), entry("Orchid", 1)))
+        trimmed = trim_once(projects(entry("Northwind", 1), entry("Orchid", 1)))
         assert [b.text for b in trimmed.all_bullets] == ["Northwind bullet 1"]
 
     def test_a_value_equal_bullet_elsewhere_is_not_also_dropped(self) -> None:
@@ -48,37 +53,68 @@ class TestDropOrder:
         bullet that compares equal to the victim, silently deleting content
         from an entry the trim loop never chose.
         """
-        duplicate_text = "Shared duplicate bullet"
-        first = CvBullet(text=duplicate_text, rank=9)
-        second = CvBullet(text=duplicate_text, rank=9)
-        cv = content(
-            entry("Acme", 0),
-            CvEntry(
-                label="Northwind", period="2022 - present", detail="Engineer", bullets=(first,)
-            ),
-            CvEntry(label="Orchid", period="2022 - present", detail="Engineer", bullets=(second,)),
+        first = CvBullet(text="Shared duplicate bullet", rank=9)
+        second = CvBullet(text="Shared duplicate bullet", rank=9)
+        cv = projects(
+            CvEntry(label="Northwind", period="2022", detail="", bullets=(first,)),
+            CvEntry(label="Orchid", period="2021", detail="", bullets=(second,)),
         )
 
         trimmed = trim_once(cv)
 
-        assert [e.label for e in trimmed.experience] == ["Acme", "Northwind"]
-        assert len(trimmed.all_bullets) == 2
+        assert [e.label for e in trimmed.projects] == ["Northwind"]
 
 
 class TestEmptying:
-    def test_an_entry_with_no_bullets_left_is_removed(self) -> None:
-        """An employer with no bullets is a dangling heading, not a CV entry."""
-        trimmed = trim_once(content(entry("Northwind", 0), entry("Orchid", 1)))
-        assert [e.label for e in trimmed.experience] == ["Northwind"]
+    def test_a_jobs_only_line_is_never_dropped(self) -> None:
+        """Catches trimming by rank alone, which removes a whole job from the
+        page -- the gap the plan went out of its way to close."""
+        trimmed = trim_once(content(entry("Northwind", 0, 1), entry("Orchid", 4)))
+        assert [e.label for e in trimmed.experience] == ["Northwind", "Orchid"]
+        assert [b.rank for b in trimmed.all_bullets] == [0, 4]
+
+    def test_nothing_is_dropped_when_every_job_is_down_to_one_line(self) -> None:
+        """Catches a loop that, with no spare line left, takes a job anyway."""
+        assert trim_once(content(entry("Northwind", 0), entry("Orchid", 4))) is None
+
+    def test_a_project_with_no_bullets_left_is_removed(self) -> None:
+        """A project heading with nothing under it is a formatting bug."""
+        trimmed = trim_once(projects(entry("Northwind", 0), entry("Orchid", 1)))
+        assert [e.label for e in trimmed.projects] == ["Northwind"]
 
     def test_returns_none_when_nothing_is_left_to_drop(self) -> None:
         assert trim_once(content()) is None
 
     def test_summary_is_never_trimmed(self) -> None:
         """The summary is the role-specific part. Losing it defeats the point."""
-        trimmed = trim_once(content(entry("Northwind", 0)))
+        trimmed = trim_once(content(entry("Northwind", 0, 1)))
         assert trimmed is not None
         assert trimmed.summary == "A summary."
+
+
+class TestMustHaves:
+    def test_the_only_line_for_a_must_have_is_not_dropped(self) -> None:
+        """Catches trimming by rank alone, which can remove the one line a
+        verdict rests on and fail the whole CV afterwards."""
+        cv = projects(entry("Northwind", 1), entry("Orchid", 2))
+        covers = {"Orchid bullet 2": frozenset({"python"})}
+
+        trimmed = trim_once(cv, covers)
+
+        assert [b.text for b in trimmed.all_bullets] == ["Orchid bullet 2"]
+
+    def test_a_must_have_shown_twice_can_lose_one(self) -> None:
+        """Catches protecting every line that mentions a must-have, which
+        leaves nothing to drop when the page repeats itself."""
+        cv = projects(entry("Northwind", 0), entry("Orchid", 0))
+        covers = {
+            "Northwind bullet 0": frozenset({"python"}),
+            "Orchid bullet 0": frozenset({"python"}),
+        }
+
+        trimmed = trim_once(cv, covers)
+
+        assert [b.text for b in trimmed.all_bullets] == ["Northwind bullet 0"]
 
 
 class TestLimit:
