@@ -321,11 +321,30 @@ class TestReuse:
         assert second.summaries == 1
 
 
+class TestSummaryOpening:
+    def test_the_page_summary_starts_with_the_declared_years_once(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """Catches a pipeline that never picks, or a node that never joins."""
+        result = compose_cv(composer=FakeComposer(), **inputs(fit_fixtures_strong))
+
+        opening = "Full-Stack & AI Engineer with 8+ years of experience"
+        assert result.plan.summary_opening == opening
+        assert result.summary is not None
+        assert result.summary.startswith(opening)
+        assert result.summary.count(opening) == 1
+
+
 class _OverlongSummary(FakeComposer):
     """Grounded bullets, and a summary far past its line budget."""
 
     def write_summary(
-        self, bullets: tuple[ComposedBullet, ...], *, role: Role, profile: Profile
+        self,
+        bullets: tuple[ComposedBullet, ...],
+        *,
+        role: Role,
+        profile: Profile,
+        opening: str = "",
     ) -> ComposedSummary:
         return ComposedSummary(text="engineering " * 120)
 

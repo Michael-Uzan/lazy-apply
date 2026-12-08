@@ -60,6 +60,18 @@ class PositionBullets(BaseModel):
     )
 
 
+class PickedTitle(BaseModel):
+    """Which of the candidate's titles a posting is for.
+
+    A number from a list rather than a title, so there is no way to answer
+    with one the candidate never wrote.
+    """
+
+    entry: int | None = Field(
+        description="The number of the matching title, or null if none matches."
+    )
+
+
 class ComposedSummary(BaseModel):
     """The CV's opening paragraph."""
 

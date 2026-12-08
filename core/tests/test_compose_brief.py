@@ -4,7 +4,7 @@ The brief is the only thing the composing model sees. Every test here names a
 way the layout could mislead it.
 """
 
-from lazyapply_core.compose.brief import render_position, render_summary
+from lazyapply_core.compose.brief import render_pick, render_position, render_summary
 from lazyapply_core.compose.schema import ComposedBullet
 from lazyapply_core.domain import (
     Evidence,
@@ -213,6 +213,38 @@ class TestSummaryBrief:
 
         assert "<lines>" in brief
         assert brief.strip().endswith("</lines>")
+
+
+class TestSummaryOpeningBrief:
+    OPENING = "Backend Engineer with 8+ years of experience"
+
+    def test_the_brief_shows_the_opening_and_what_is_left_to_write(self) -> None:
+        """Catches a model asked for a full-length summary on top of words
+        code has already spent."""
+        from lazyapply_core.compose.prompts import SUMMARY_MAX_WORDS
+
+        brief = render_summary((), role=ROLE, profile=PROFILE, opening=self.OPENING)
+
+        assert self.OPENING in brief
+        assert f"At most {SUMMARY_MAX_WORDS - len(self.OPENING.split())} words" in brief
+
+    def test_without_an_opening_nothing_is_added(self) -> None:
+        """Catches an empty block the model would try to fill."""
+        brief = render_summary((), role=ROLE, profile=PROFILE)
+
+        assert "<opening>" not in brief
+
+
+class TestPickBrief:
+    def test_the_pick_brief_numbers_the_titles_beside_the_posting(self) -> None:
+        """Catches numbering from zero, and a model choosing a title without
+        knowing what the posting asks for."""
+        brief = render_pick(ROLE, ("Full-Stack & AI Engineer", "QA Engineer"))
+
+        assert "1. Full-Stack & AI Engineer" in brief
+        assert "2. QA Engineer" in brief
+        assert ROLE.title in brief
+        assert all(requirement.text in brief for requirement in ROLE.requirements)
 
 
 class TestSummaryLength:

@@ -1,4 +1,4 @@
-"""Composed bullets on disk, keyed by ``position_key``.
+"""Composed bullets and title picks on disk, one JSON file per key.
 
 Filesystem, not SQLite, for the reason the design gives: Phase 1's character
 is artefacts you can ``cat``. A hash-keyed directory of JSON is inspectable,
@@ -26,7 +26,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from lazyapply_core.compose.schema import PositionBullets
+from lazyapply_core.compose.schema import PickedTitle, PositionBullets
 
 
 class BulletCache:
@@ -52,3 +52,23 @@ class BulletCache:
 
     def _path(self, key: str) -> Path:
         return self._directory / f"{key}.json"
+
+
+class TitleCache:
+    """One JSON file per ``pick_key``. A bad file is a miss, as above."""
+
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    def get(self, key: str) -> PickedTitle | None:
+        path = self._directory / f"{key}.json"
+        if not path.is_file():
+            return None
+        try:
+            return PickedTitle.model_validate_json(path.read_text())
+        except (OSError, ValidationError, UnicodeDecodeError):
+            return None
+
+    def put(self, key: str, picked: PickedTitle) -> None:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        (self._directory / f"{key}.json").write_text(picked.model_dump_json(indent=2))

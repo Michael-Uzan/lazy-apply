@@ -20,7 +20,12 @@ from __future__ import annotations
 
 import re
 
-from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
+from lazyapply_core.compose.schema import (
+    ComposedBullet,
+    ComposedSummary,
+    PickedTitle,
+    PositionBullets,
+)
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
 
 _MAX_WORDS = 18
@@ -41,12 +46,23 @@ class FakeComposer:
     def __init__(self) -> None:
         self.positions = 0
         self.summaries = 0
+        self.picks = 0
 
     @property
     def model_id(self) -> str:
         """``"fake"`` is in ``telemetry.pricing.FREE_MODELS``, so an offline
         run estimates $0.0000 rather than raising UnknownModelError."""
         return "fake"
+
+    def pick_title(self, role: Role, titles: tuple[str, ...]) -> PickedTitle:
+        """The title sharing the most words with the posting's, or none."""
+        self.picks += 1
+        wanted = _words(role.title)
+        shared = [len(wanted & _words(title)) for title in titles]
+        best = max(shared, default=0)
+        entry = shared.index(best) + 1 if best else None
+
+        return PickedTitle(entry=entry)
 
     def write_position(
         self,
@@ -74,14 +90,27 @@ class FakeComposer:
         *,
         role: Role,
         profile: Profile,
+        opening: str = "",
     ) -> ComposedSummary:
         self.summaries += 1
+        if opening:
+            return ComposedSummary(
+                text=(
+                    f"across {len(bullets)} selected lines. Placeholder summary "
+                    f"standing in for tailored prose, written offline."
+                )
+            )
+
         return ComposedSummary(
             text=(
                 f"{profile.headline}. Placeholder summary standing in for "
                 f"tailored prose, written offline from {len(bullets)} selected lines."
             )
         )
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def _line(evidence: Evidence) -> str:

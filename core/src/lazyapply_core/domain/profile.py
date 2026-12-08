@@ -8,7 +8,16 @@ part of the system that can invent.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, EmailStr, HttpUrl
+from typing import Annotated
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    HttpUrl,
+    StringConstraints,
+)
 
 from lazyapply_core.domain.evidence import EndDate, YearMonth
 from lazyapply_core.domain.links import Link
@@ -33,6 +42,18 @@ class Position(BaseModel):
     url: HttpUrl | None = None
 
 
+class TargetRole(BaseModel):
+    """One kind of job the candidate wants, and their years in that field.
+
+    Declared rather than computed -- see ``compose.experience``.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    years: int = Field(ge=0)
+
+
 class Profile(BaseModel):
     """Verbatim facts about the candidate. Hand-maintained in profile.json."""
 
@@ -47,6 +68,9 @@ class Profile(BaseModel):
     education: tuple[Education, ...] = ()
     positions: tuple[Position, ...] = ()
     stack: tuple[str, ...] = ()
+
+    looking_for: tuple[TargetRole, ...] = ()
+    """Read only to open the CV summary. The fit check never sees it."""
 
     hobbies: str = ""
     """The Hobbies line, verbatim. Empty means the section is omitted.

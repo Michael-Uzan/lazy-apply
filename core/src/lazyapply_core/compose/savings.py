@@ -38,11 +38,16 @@ def position_tokens(
 
 
 def summary_tokens(
-    bullets: Mapping[str, PositionBullets], summary: str, *, role: Role, profile: Profile
+    bullets: Mapping[str, PositionBullets],
+    summary: str,
+    *,
+    role: Role,
+    profile: Profile,
+    opening: str = "",
 ) -> Tokens:
     """The summary's call, shown every bullet."""
     lines = tuple(bullet for written in bullets.values() for bullet in written.bullets)
-    brief = render_summary(lines, role=role, profile=profile)
+    brief = render_summary(lines, role=role, profile=profile, opening=opening)
     sent = [SUMMARY_SYSTEM, brief, schema_text(ComposedSummary)]
 
     return Tokens(estimate_tokens(sent), estimate_tokens([summary]))

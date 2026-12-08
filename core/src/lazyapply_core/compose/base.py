@@ -11,7 +11,12 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
+from lazyapply_core.compose.schema import (
+    ComposedBullet,
+    ComposedSummary,
+    PickedTitle,
+    PositionBullets,
+)
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
 
 
@@ -31,7 +36,7 @@ class CompositionError(Exception):
 
 
 class Composer(Protocol):
-    """Writes the prose, and nothing else."""
+    """Writes the prose, and picks which declared title opens it."""
 
     @property
     def model_id(self) -> str:
@@ -45,6 +50,9 @@ class Composer(Protocol):
         offline fake answers ``"fake"``, which ``telemetry.pricing`` treats as
         free because it makes no request.
         """
+
+    def pick_title(self, role: Role, titles: tuple[str, ...]) -> PickedTitle:
+        """Choose which of ``titles``, numbered from 1, the posting is for."""
 
     def write_position(
         self,
@@ -72,9 +80,12 @@ class Composer(Protocol):
         *,
         role: Role,
         profile: Profile,
+        opening: str = "",
     ) -> ComposedSummary:
         """Write the opening paragraph from the bullets that were kept.
 
         Runs last on purpose: a summary written before the bullets would
         promise things the page does not go on to show.
+
+        Given an ``opening``, the text returned is only what follows it.
         """

@@ -13,7 +13,7 @@ import pytest
 from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.compose.fake import FakeComposer
 from lazyapply_core.compose.pipeline import compose_cv
-from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
+from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
 
 
 class BadThenGood(FakeComposer):
@@ -60,6 +60,21 @@ class AlwaysBad(FakeComposer):
                 for bullet in written.bullets
             ]
         )
+
+
+class InventsASpan(FakeComposer):
+    """Claims its own duration in the first ``bad_rounds`` summaries."""
+
+    def __init__(self, *, bad_rounds: int) -> None:
+        super().__init__()
+        self._bad_rounds = bad_rounds
+
+    def write_summary(self, bullets: Any, **kwargs: Any) -> ComposedSummary:
+        written = super().write_summary(bullets, **kwargs)
+        if self.summaries > self._bad_rounds:
+            return written
+
+        return ComposedSummary(text="across nine years.")
 
 
 def inputs(fixtures: dict[str, Any]) -> dict[str, Any]:
@@ -281,3 +296,27 @@ class TestTheSpendGate:
 
         assert composer.positions == len(result.plan.positions)
         assert result.estimate.calls == composer.positions + 1
+
+
+class TestSummaryRepair:
+    def test_only_the_summary_is_written_again(self, fit_fixtures_strong: dict[str, Any]) -> None:
+        """Catches a summary nothing checks, and a repair that pays for every
+        position again. It also proves code's own opening is not flagged:
+        the clean retry still carries it."""
+        composer = InventsASpan(bad_rounds=1)
+
+        result = compose_cv(composer=composer, **inputs(fit_fixtures_strong))
+
+        assert result.repairs == 1
+        assert composer.summaries == 2
+        assert composer.positions == len(result.plan.positions)
+        assert result.summary is not None
+        assert "nine years" not in result.summary
+        assert result.plan.summary_opening in result.summary
+
+    def test_a_summary_that_keeps_inventing_fails(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """Catches an unbounded retry, or shipping the invented span."""
+        with pytest.raises(CompositionError, match="duration"):
+            compose_cv(composer=InventsASpan(bad_rounds=99), **inputs(fit_fixtures_strong))

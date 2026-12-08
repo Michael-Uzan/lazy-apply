@@ -96,3 +96,28 @@ class TestProfileVersion:
 
     def test_is_short_enough_to_read(self) -> None:
         assert len(profile_version(load_profile(EXAMPLE))) == 16
+
+
+class TestLookingFor:
+    def test_a_profile_without_the_list_still_loads(self, tmp_path: Path) -> None:
+        """Catches a required field, which breaks every existing profile."""
+        data = json.loads(EXAMPLE.read_text())
+        data.pop("looking_for", None)
+        target = tmp_path / "profile.json"
+        target.write_text(json.dumps(data))
+
+        assert load_profile(target).looking_for == ()
+
+    def test_negative_years_are_rejected(self, tmp_path: Path) -> None:
+        """Catches a typo that would silently switch the opening off."""
+        target = write(tmp_path, looking_for=[{"title": "Engineer", "years": -1}])
+
+        with pytest.raises(ParseError, match="years"):
+            load_profile(target)
+
+    def test_an_empty_title_is_rejected(self, tmp_path: Path) -> None:
+        """Catches a summary that opens " with 8+ years of experience"."""
+        target = write(tmp_path, looking_for=[{"title": " ", "years": 8}])
+
+        with pytest.raises(ParseError, match="title"):
+            load_profile(target)

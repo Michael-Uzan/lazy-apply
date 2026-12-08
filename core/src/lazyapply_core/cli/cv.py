@@ -28,8 +28,9 @@ from lazyapply_core.cli._shared import (
 )
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import CompositionError
-from lazyapply_core.compose.cache import BulletCache
+from lazyapply_core.compose.cache import BulletCache, TitleCache
 from lazyapply_core.compose.estimate import CostEstimate
+from lazyapply_core.compose.experience import opening_for
 from lazyapply_core.compose.keys import plan_key
 from lazyapply_core.compose.pipeline import compose_cv
 from lazyapply_core.compose.plan import build_plan
@@ -38,7 +39,7 @@ from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.store import CvStore
 from lazyapply_core.config import Settings
-from lazyapply_core.domain import Evidence, FitReport, Profile, Role
+from lazyapply_core.domain import Evidence, FitReport, Profile, Role, Verdict
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.evaluate import CitationError, EvaluationError, build_evaluator, evaluate_fit
@@ -182,6 +183,7 @@ def _compose(
         max_spend=max_spend,
         cache=BulletCache(settings.bullets_cache),
         store=CvStore(settings.cvs_cache),
+        titles=TitleCache(settings.titles_cache),
     )
 
     return result.rendered, result.trims, result.estimate, result.reused
@@ -198,7 +200,8 @@ def plan(
 ) -> None:
     """Show what the composer would be asked to write, and the cache key.
 
-    Costs nothing beyond the fit check it runs. Useful on its own: two
+    Costs nothing beyond the fit check it runs, and one small call to pick the
+    summary's title when ``looking_for`` is set. Useful on its own: two
     postings that print the same plan_key will produce the same CV, which is
     visible here before any composing happens.
     """
@@ -215,13 +218,21 @@ def plan(
         # Inside the try, not after it: build_plan refuses employment evidence
         # whose employer is not in profile.json, which is a data mistake for
         # the user to fix and must read as one rather than as a traceback.
-        selection = build_plan(report=report, role=role, profile=profile, evidence=evidence)
+        opening = ""
+        if report.verdict is Verdict.GENERATE:
+            composer = build_composer(settings, fake=fake, run=run)
+            cache = TitleCache(settings.titles_cache)
+            opening = opening_for(role, profile, composer=composer, cache=cache)
+        selection = build_plan(
+            report=report, role=role, profile=profile, evidence=evidence, opening=opening
+        )
     except (
         ParseError,
         ExtractionError,
         EmbeddingError,
         EvaluationError,
         CitationError,
+        CompositionError,
         ValueError,
     ) as exc:
         raise abort(str(exc)) from exc
@@ -239,6 +250,8 @@ def plan(
     # composition_model, not judgment_model: the key identifies the bullets a
     # composer will write, not the verdict an evaluator reached about them.
     key = plan_key(selection, by_id=by_id, model_id=settings.composition_model)
+    if selection.summary_opening:
+        typer.echo(f"\nsummary opens: {selection.summary_opening}")
     typer.echo(f"\nplan_key  {key}")
 
 

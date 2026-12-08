@@ -133,6 +133,11 @@ class Settings(BaseSettings):
         return self.cache_dir / "bullets"
 
     @property
+    def titles_cache(self) -> Path:
+        """Which declared title was picked for each posting."""
+        return self.cache_dir / "titles"
+
+    @property
     def cvs_cache(self) -> Path:
         """Finished CVs, keyed by ``plan_key``. One directory each, holding
         the PDF, the HTML it was rendered from, and a manifest saying why."""

@@ -26,7 +26,7 @@ from collections.abc import Mapping
 
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.verify.facts import verify_facts
-from lazyapply_core.compose.verify.prose import verify_prose
+from lazyapply_core.compose.verify.prose import verify_prose, verify_summary
 from lazyapply_core.domain import (
     CvContent,
     Evidence,
@@ -48,6 +48,7 @@ def verify_content(
     evidence: Mapping[str, Evidence],
     vocabulary: frozenset[str],
     content: CvContent | None = None,
+    summary: str | None = None,
     trimmed: bool = False,
 ) -> tuple[Violation, ...]:
     """Every content check, in one pass.
@@ -67,6 +68,8 @@ def verify_content(
             has anything to assemble, and once after. Passing an empty
             ``CvContent`` instead of ``None`` would report every planned
             heading as missing from a page that does not exist yet.
+        summary: the opening paragraph as it will be printed. ``None`` skips
+            its check, for the recheck after trimming, which rewrites nothing.
         trimmed: the bullets are what survived the trim loop, so a must-have
             is needed once on the page rather than under every position.
 
@@ -79,8 +82,14 @@ def verify_content(
     "there is one place that answers what is checked" false the first time
     someone added a check to only one of them.
     """
+    summary_violations: tuple[Violation, ...] = ()
+    if summary is not None:
+        model_part = summary.removeprefix(plan.summary_opening)
+        summary_violations = verify_summary(model_part, bullets)
+
     return (
         *_citations(bullets, evidence=evidence),
+        *summary_violations,
         *verify_prose(bullets, evidence=evidence, vocabulary=vocabulary),
         *_coverage(bullets, plan=plan, role=role, trimmed=trimmed),
         *(verify_facts(content, plan=plan, profile=profile) if content is not None else ()),

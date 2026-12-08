@@ -104,9 +104,14 @@ Everything here is the committed, fictional sample in `data/example/`, run with 
     { "company": "Northwind Trading", "title": "Senior Full-Stack Engineer", "start": "2022-03", "end": "present" },
     { "company": "Orchid Labs", "title": "Software Engineer", "start": "2018-09", "end": "2022-02" }
   ],
-  "education": [{ "degree": "B.Sc. Computer Science", "institution": "Technion" }]
+  "education": [{ "degree": "B.Sc. Computer Science", "institution": "Technion" }],
+  "looking_for": [{ "title": "Full-Stack & AI Engineer", "years": 8 }]
 }
 ```
+
+`looking_for` is optional: the kinds of job you want, with your years in each. When one fits the
+posting and has 3 or more years, the CV summary opens "Full-Stack & AI Engineer with 8+ years of
+experience". The model only picks which entry; the title and number are yours.
 
 `evidence/*.md` holds the stories. Each `##` block is one searchable, citable unit:
 
@@ -198,6 +203,7 @@ Every line is checked before the PDF is kept:
 | Citations | every bullet cites real, retrieved evidence |
 | Numbers | every number appears in the cited evidence |
 | Terms | every technology named appears in your evidence, profile or the posting |
+| Durations | no span of time is invented, in a bullet or in the summary |
 | Hard facts | employer, title and dates match `profile.json` |
 | Coverage | every must-have the verdict counted is on the page |
 | Jobs | every job with evidence appears, with at least one line |

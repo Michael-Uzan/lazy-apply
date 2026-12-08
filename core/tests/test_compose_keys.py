@@ -132,3 +132,14 @@ class TestPlanKey:
             }
         )
         assert plan_key(relabelled, **plan_fixtures["plan_key_args"]) == before
+
+
+class TestSummaryOpeningInPlanKey:
+    def test_a_new_year_of_experience_is_a_new_cv(self, plan_fixtures) -> None:
+        """Catches a stored CV served with last year's number."""
+        plan = plan_fixtures["plan"]
+        older = plan.model_copy(update={"summary_opening": "X with 7+ years of experience"})
+        newer = plan.model_copy(update={"summary_opening": "X with 8+ years of experience"})
+        args = plan_fixtures["plan_key_args"]
+
+        assert plan_key(older, **args) != plan_key(newer, **args)

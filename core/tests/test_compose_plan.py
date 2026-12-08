@@ -24,6 +24,16 @@ class TestRanking:
         assert len(set(ranks)) == 4
 
 
+class TestSummaryOpening:
+    def test_the_plan_carries_the_opening_it_is_given(self, fit_fixtures_strong) -> None:
+        """Catches a plan that drops the opening, which leaves it out of the
+        cache key and off the page."""
+        plan = build_plan(**fit_fixtures_strong, opening="X with 8+ years of experience")
+
+        assert plan.summary_opening == "X with 8+ years of experience"
+        assert build_plan(**fit_fixtures_strong).summary_opening == ""
+
+
 class TestBuildPlan:
     def test_unmatched_requirements_are_excluded(self, fit_fixtures_weak) -> None:
         """A requirement the model scored NONE has no evidence to cite, so

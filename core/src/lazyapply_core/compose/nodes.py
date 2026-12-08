@@ -25,6 +25,7 @@ from typing import TypedDict
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.content import build_content
+from lazyapply_core.compose.experience import join_summary
 from lazyapply_core.compose.keys import TEMPLATE_VERSION, position_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
@@ -195,8 +196,11 @@ def summarize_node(composer: Composer) -> Callable[[ComposeState], ComposeState]
         bullets = tuple(
             bullet for written in state["bullets"].values() for bullet in written.bullets
         )
-        written = composer.write_summary(bullets, role=state["role"], profile=state["profile"])
-        return {"summary": written.text}
+        opening = state["plan"].summary_opening
+        written = composer.write_summary(
+            bullets, role=state["role"], profile=state["profile"], opening=opening
+        )
+        return {"summary": join_summary(opening, written.text)}
 
     return summarize
 
@@ -251,6 +255,7 @@ def verify(state: ComposeState) -> ComposeState:
         evidence=state["evidence"],
         vocabulary=vocabulary,
         content=state["content"],
+        summary=state["summary"],
     )
 
     return {"violations": violations}
@@ -357,7 +362,13 @@ def _manifest(state: ComposeState) -> CvManifest:
         for position in state["plan"].positions
     ]
     spent.append(
-        summary_tokens(state["bullets"], state["summary"], role=role, profile=state["profile"])
+        summary_tokens(
+            state["bullets"],
+            state["summary"],
+            role=role,
+            profile=state["profile"],
+            opening=state["plan"].summary_opening,
+        )
     )
 
     return CvManifest(

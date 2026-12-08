@@ -8,7 +8,7 @@ also the cheapest -- a regex and a set membership test.
 import pytest
 
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
-from lazyapply_core.compose.verify.prose import verify_prose
+from lazyapply_core.compose.verify.prose import SUMMARY_ID, verify_prose, verify_summary
 from lazyapply_core.domain import Evidence, ViolationKind
 from test_compose_brief import evidence
 
@@ -219,3 +219,49 @@ class TestProvenance:
 
         assert violations
         assert {v.position_id for v in violations} == {"northwind"}
+
+
+def written_line(text: str) -> dict[str, PositionBullets]:
+    bullet = ComposedBullet(requirement_id="r1", evidence_ids=[BLOCK.evidence_id], text=text)
+
+    return {"northwind": PositionBullets(bullets=[bullet])}
+
+
+class TestSummaryDurations:
+    def test_a_span_no_bullet_states_is_a_violation(self) -> None:
+        """Catches a summary that works out its own years from the employment
+        dates it was shown. The id is what makes the graph rewrite it."""
+        violations = verify_summary("building APIs for four years.", written_line("Built APIs."))
+
+        assert [(v.kind, v.position_id) for v in violations] == [
+            (ViolationKind.DURATION, SUMMARY_ID)
+        ]
+
+    def test_a_span_a_bullet_states_passes(self) -> None:
+        """Catches a blanket ban, which fails a summary quoting its own page."""
+        bullets = written_line("Mentored engineers over two years.")
+
+        assert verify_summary("mentoring over two years.", bullets) == ()
+
+    @pytest.mark.parametrize(
+        "restated",
+        ["a two-year effort.", "2 years of mentoring.", "two yrs of mentoring."],
+    )
+    def test_the_same_span_written_another_way_passes(self, restated: str) -> None:
+        """Catches a literal string match, which fails a correct CV for
+        restating its own page."""
+        bullets = written_line("Mentored engineers over two years.")
+
+        assert verify_summary(restated, bullets) == ()
+
+    @pytest.mark.parametrize("inflated", ["2 years.", "12+ years.", "12 months."])
+    def test_a_different_span_is_still_caught(self, inflated: str) -> None:
+        """Catches matching inside a bigger number, dropping the plus, or
+        ignoring the unit."""
+        bullets = written_line("Ran the platform for 12 years.")
+
+        assert verify_summary(inflated, bullets)
+
+    def test_a_summary_without_a_span_passes(self) -> None:
+        """Catches a check that fires on every summary."""
+        assert verify_summary("building APIs.", written_line("Built APIs.")) == ()

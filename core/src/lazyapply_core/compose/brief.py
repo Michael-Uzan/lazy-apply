@@ -31,7 +31,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from lazyapply_core.compose.history import HISTORY_ID
-from lazyapply_core.compose.prompts import HISTORY_LINE, NO_LINES, PROJECT_ORDER
+from lazyapply_core.compose.prompts import (
+    HISTORY_LINE,
+    NO_LINES,
+    PROJECT_ORDER,
+    SUMMARY_CONTINUE,
+    SUMMARY_MAX_WORDS,
+)
 from lazyapply_core.compose.schema import ComposedBullet
 from lazyapply_core.domain import Evidence, EvidenceKind, PositionPlan, Profile, Requirement, Role
 from lazyapply_core.evaluate.render import render_facts
@@ -56,21 +62,43 @@ def render_position(
     )
 
 
+def render_pick(role: Role, titles: tuple[str, ...]) -> str:
+    """The brief for choosing a title: the posting, then the numbered list.
+
+    Titles only. The years beside them are no part of the question.
+    """
+    requirements = [f"- {requirement.text}" for requirement in role.requirements]
+    numbered = [f"{number}. {title}" for number, title in enumerate(titles, start=1)]
+
+    return "\n\n".join(
+        [
+            f"<role>\n{role.title} at {role.company}\n</role>",
+            "<requirements>\n" + "\n".join(requirements) + "\n</requirements>",
+            "<titles>\n" + "\n".join(numbered) + "\n</titles>",
+        ]
+    )
+
+
 def render_summary(
     bullets: tuple[ComposedBullet, ...],
     *,
     role: Role,
     profile: Profile,
+    opening: str = "",
 ) -> str:
     """The brief for the summary, written after the bullets exist."""
     lines = [f"- {bullet.text}" for bullet in bullets] or [NO_LINES]
-    return "\n\n".join(
-        [
-            f"<facts>\n{render_facts(profile)}\n</facts>",
-            f"<role>\n{role.title} at {role.company}\n</role>",
-            "<lines>\n" + "\n".join(lines) + "\n</lines>",
-        ]
-    )
+    sections = [
+        f"<facts>\n{render_facts(profile)}\n</facts>",
+        f"<role>\n{role.title} at {role.company}\n</role>",
+    ]
+    if opening:
+        max_words = SUMMARY_MAX_WORDS - len(opening.split())
+        order = SUMMARY_CONTINUE.format(opening=opening, max_words=max_words)
+        sections.append(f"<opening>\n{order}\n</opening>")
+    sections.append("<lines>\n" + "\n".join(lines) + "\n</lines>")
+
+    return "\n\n".join(sections)
 
 
 def _cited(position: PositionPlan, evidence: Mapping[str, Evidence]) -> tuple[Evidence, ...]:

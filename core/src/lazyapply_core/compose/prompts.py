@@ -15,7 +15,8 @@ write a CV reaches for four things on its own:
 - **Durations.** "5+ years of React" is the single hardest claim to verify --
   it needs a span derived from employment dates and a judgment about which
   jobs count. So it is forbidden outright rather than checked. Do not verify
-  what you can make impossible.
+  what you can make impossible. The one span on the page is written by code
+  (``compose.experience``), and the model only continues the sentence.
 - **Length.** The summary is the one element the trim loop cannot shrink:
   there is one of it and the page needs it, so a summary over its line budget
   is a hard failure rather than a trimmed line. The first real call ended
@@ -133,6 +134,18 @@ SUMMARY_SYSTEM = _SUMMARY_SYSTEM.format(max_words=SUMMARY_MAX_WORDS)
 """Formatted at import, so the cap in the text and the page's budget
 cannot disagree."""
 
+SUMMARY_CONTINUE = """\
+The summary already starts with these words:
+{opening}
+Write only what comes after them, so the two read as one sentence: begin in \
+lowercase, for example with "building" or "across". Do not repeat the title and \
+do not state any duration. At most {max_words} words.\
+"""
+"""Shown when code has written the start of the summary.
+
+The cap is what ``SUMMARY_MAX_WORDS`` leaves after the opening's own words.
+"""
+
 SUMMARY_USER = """\
 {brief}
 
@@ -162,6 +175,21 @@ at three, by list position. The order therefore has to be asked for here, or
 those budgets land on the wrong paragraphs -- and asking the model to label
 its own budget instead would let it relabel a five-line paragraph as a
 two-line one.
+"""
+
+PICK_SYSTEM = """\
+You are given a job posting and a numbered list of titles a candidate works \
+under. Answer with the number of the one title that is the same line of work as \
+the posting, or no number if none is. Different names for the same work count \
+as the same: a software developer, a software engineer and a backend developer \
+can describe one job. A different discipline does not count, however senior. \
+When two fit, answer the closer one.\
+"""
+
+PICK_USER = """\
+{brief}
+
+Which title is it?\
 """
 
 NO_LINES = "(no lines were written)"
