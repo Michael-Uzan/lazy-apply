@@ -184,6 +184,24 @@ class TestTailoredContent:
         assert "hobbies" not in CvContent.model_fields
 
 
+class TestProjectHeading:
+    def test_a_project_with_no_dates_has_no_doubled_separator(self, profile, content) -> None:
+        """Catches a template that prints the period's separator whether or not
+        there is a period. An undated sample then reads "Lazy Apply | | Code"."""
+        undated = CvEntry(
+            label="Lazy Apply",
+            url=None,
+            period="",
+            detail="",
+            links=(Link(label="Code", url="https://example.com/repo"),),
+            bullets=(CvBullet(text="A grounded RAG CV builder.", rank=0),),
+        )
+        html = assemble(profile, content.model_copy(update={"projects": (undated,)}))
+        projects = html.split("<h2>Projects</h2>")[1]
+
+        assert line(projects, "entry-head") == "Lazy Apply | Code"
+
+
 class TestHobbies:
     def test_the_section_is_rendered_from_the_profile(self, profile, content) -> None:
         html = assemble(profile, content)
