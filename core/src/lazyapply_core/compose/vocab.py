@@ -9,7 +9,7 @@ that would fail a correctly grounded bullet.
 Closed is what makes the downstream check free of judgment: a term outside
 this union means the model introduced a technology nobody has claimed, which
 is exactly the failure worth catching. Nothing here decides whether a word
-*is* a technology -- that question lives in ``verify.prose``, where it is a
+*is* a technology -- that question lives in ``verify.terms``, where it is a
 shape test rather than a lookup.
 """
 
@@ -62,7 +62,7 @@ def build_vocabulary(
 def tokenize(text: str) -> frozenset[str]:
     """Lowercased tokens, with surrounding punctuation trimmed.
 
-    Shared with ``verify.prose`` so the two sides of the membership test are
+    Shared with ``verify.terms`` so the two sides of the membership test are
     tokenised identically. Two tokenisers would mean a bullet saying "React,"
     failing against a vocabulary holding "react" -- a false violation that
     reads exactly like a real one.
