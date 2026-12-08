@@ -153,8 +153,8 @@ def compose_node(composer: Composer) -> Callable[[ComposeState], ComposeState]:
     without touching this node: ``repair`` clears only the failing positions
     and routes back here.
 
-    Reads the cache but never writes it. ``verify`` does the writing, so that
-    only bullets that passed fact-checking are ever stored.
+    Reads the cache but never writes it. ``persist`` does the writing, so that
+    only bullets from a finished page are ever stored.
     """
 
     def compose(state: ComposeState) -> ComposeState:
@@ -226,16 +226,10 @@ def render(state: ComposeState) -> ComposeState:
 
 
 def verify(state: ComposeState) -> ComposeState:
-    """Every content check, before anything is rendered -- then cache what passed.
+    """Every content check, before anything is rendered.
 
     Before, because a CV that fails fact-checking should not cost a render,
     and because an early repair is cheaper than a late one.
-
-    The cache write lives here rather than in ``compose`` because only
-    verified bullets may be stored. A cache of prose that failed
-    fact-checking is a cache that serves a known-bad CV for free, forever and
-    at no cost to notice -- and ``compose`` cannot know yet, since it runs
-    two nodes before the checks.
     """
     vocabulary = build_vocabulary(
         evidence=state["evidence"].values(),
@@ -251,12 +245,6 @@ def verify(state: ComposeState) -> ComposeState:
         vocabulary=vocabulary,
         content=state["content"],
     )
-    cache = state.get("cache")
-    if not violations and cache is not None:
-        for position in state["plan"].positions:
-            written = state["bullets"].get(position.position_id)
-            if written is not None:
-                cache.put(_key(state, position), written)
 
     return {"violations": violations}
 
@@ -302,16 +290,28 @@ def recheck_coverage(state: ComposeState) -> ComposeState:
 
 
 def persist(state: ComposeState) -> ComposeState:
-    """Store the finished CV and its manifest.
+    """Cache the bullets, then store the finished CV and its manifest.
 
-    Reached only when ``graph.after_coverage`` finds no violation left. A
-    stored CV is served with no further check, so storing a failed one serves
-    it free forever -- and nothing would ever pay the call that noticed.
+    Reached only when ``graph.after_coverage`` finds no violation left. Both
+    caches are read back without asking the model again, so a failure written
+    to either repeats forever -- and nothing would ever pay the call that
+    noticed.
+
+    The bullets were once cached as soon as their facts passed. A line too
+    long for the page was then reread on every run, and the posting could not
+    produce a CV until the cache was deleted by hand.
 
     The HTML stored is the markup that was measured, carried through state
     from the render loop rather than rebuilt here. Rebuilding would only
     probably match: the loop trims between renders.
     """
+    cache = state.get("cache")
+    if cache is not None:
+        for position in state["plan"].positions:
+            written = state["bullets"].get(position.position_id)
+            if written is not None:
+                cache.put(_key(state, position), written)
+
     store = state.get("store")
     if store is None:
         return {}
