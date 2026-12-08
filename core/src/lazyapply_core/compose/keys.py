@@ -38,9 +38,9 @@ PROMPT_VERSION = 2
 """Bumped whenever a compose prompt changes. In the key because the same
 inputs through a different prompt are different output."""
 
-TEMPLATE_VERSION = 1
-"""Bumped whenever the CV template changes. In the plan key so editing the
-template correctly invalidates every stored CV."""
+TEMPLATE_VERSION = 2
+"""Bumped whenever the CV template, or what the render loop removes to fit it,
+changes. In the plan key so either one invalidates every stored CV."""
 
 _STOPWORDS = frozenset(
     {"a", "an", "and", "at", "experience", "for", "in", "of", "or", "the", "to", "with", "years"}

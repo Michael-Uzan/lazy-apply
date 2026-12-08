@@ -32,7 +32,7 @@ from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.savings import position_tokens, summary_tokens
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.store import CvStore
-from lazyapply_core.compose.verify.content import verify_content
+from lazyapply_core.compose.verify.content import must_haves_by_line, verify_content
 from lazyapply_core.compose.vocab import build_vocabulary
 from lazyapply_core.domain import (
     CvContent,
@@ -221,7 +221,8 @@ def render(state: ComposeState) -> ComposeState:
     """
     from lazyapply_core.compose.render.loop import render_to_fit
 
-    result = render_to_fit(state["profile"], state["content"])
+    covers = must_haves_by_line(state["bullets"], plan=state["plan"], role=state["role"])
+    result = render_to_fit(state["profile"], state["content"], covers=covers)
     return {
         "rendered": result.rendered,
         "content": result.content,
@@ -290,6 +291,7 @@ def recheck_coverage(state: ComposeState) -> ComposeState:
                 profile=state["profile"],
                 evidence=state["evidence"],
                 vocabulary=frozenset(),
+                trimmed=True,
             ),
         )
     }

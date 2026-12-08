@@ -48,6 +48,7 @@ def verify_content(
     evidence: Mapping[str, Evidence],
     vocabulary: frozenset[str],
     content: CvContent | None = None,
+    trimmed: bool = False,
 ) -> tuple[Violation, ...]:
     """Every content check, in one pass.
 
@@ -66,6 +67,8 @@ def verify_content(
             has anything to assemble, and once after. Passing an empty
             ``CvContent`` instead of ``None`` would report every planned
             heading as missing from a page that does not exist yet.
+        trimmed: the bullets are what survived the trim loop, so a must-have
+            is needed once on the page rather than under every position.
 
     The order is deliberate. Citations run first: an uncited line has no
     blocks for the number or term checks to read, so its prose violations
@@ -79,7 +82,7 @@ def verify_content(
     return (
         *_citations(bullets, evidence=evidence),
         *verify_prose(bullets, evidence=evidence, vocabulary=vocabulary),
-        *_coverage(bullets, plan=plan, role=role),
+        *_coverage(bullets, plan=plan, role=role, trimmed=trimmed),
         *(verify_facts(content, plan=plan, profile=profile) if content is not None else ()),
     )
 
@@ -120,7 +123,7 @@ def _citations(
 
 
 def _coverage(
-    bullets: Mapping[str, PositionBullets], *, plan: SelectionPlan, role: Role
+    bullets: Mapping[str, PositionBullets], *, plan: SelectionPlan, role: Role, trimmed: bool
 ) -> tuple[Violation, ...]:
     """Every must-have the plan asked for needs a line citing its evidence.
 
@@ -141,23 +144,66 @@ def _coverage(
     failing on a trimmed one would make every tight CV unverifiable. A
     requirement scored NONE never reaches the plan at all, so its absence
     from the page costs nothing here.
+
+    Before trimming, each position's entry is checked: the composer was asked
+    for that line. After it, each requirement is checked once. Dropping a
+    second showing of a must-have is the trim loop doing its job, and failing
+    on it threw away a CV that still justified its verdict.
     """
-    kinds = {requirement.id: requirement.kind for requirement in role.requirements}
     written = _written_pairs(bullets)
+    wanted = _must_haves(plan, role)
+    if trimmed:
+        merged: dict[str, set[str]] = {}
+        for requirement_id, evidence_ids in wanted:
+            merged.setdefault(requirement_id, set()).update(evidence_ids)
+        wanted = [(requirement_id, tuple(sorted(ids))) for requirement_id, ids in merged.items()]
 
     return tuple(
         _violation(
             ViolationKind.COVERAGE,
             "",
-            f"{entry.requirement_id} is in the plan but no line on the page cites "
+            f"{requirement_id} is in the plan but no line on the page cites "
             f"the evidence chosen for it",
         )
+        for requirement_id, evidence_ids in wanted
+        if not any((requirement_id, evidence_id) in written for evidence_id in evidence_ids)
+    )
+
+
+def must_haves_by_line(
+    bullets: Mapping[str, PositionBullets], *, plan: SelectionPlan, role: Role
+) -> dict[str, frozenset[str]]:
+    """Which must-haves each written line shows, keyed by its text.
+
+    The trim loop's view of ``_coverage``, from the same definition, so it
+    cannot drop a line the recheck is about to ask for.
+    """
+    wanted = {
+        (requirement_id, evidence_id)
+        for requirement_id, evidence_ids in _must_haves(plan, role)
+        for evidence_id in evidence_ids
+    }
+
+    return {
+        bullet.text: frozenset(
+            bullet.requirement_id
+            for evidence_id in bullet.evidence_ids
+            if (bullet.requirement_id, evidence_id) in wanted
+        )
+        for written in bullets.values()
+        for bullet in written.bullets
+    }
+
+
+def _must_haves(plan: SelectionPlan, role: Role) -> list[tuple[str, tuple[str, ...]]]:
+    """Every planned must-have, with the evidence chosen for it."""
+    kinds = {requirement.id: requirement.kind for requirement in role.requirements}
+
+    return [
+        (entry.requirement_id, entry.evidence_ids)
         for entry in plan.entries
         if kinds.get(entry.requirement_id) is RequirementKind.MUST_HAVE
-        and not any(
-            (entry.requirement_id, evidence_id) in written for evidence_id in entry.evidence_ids
-        )
-    )
+    ]
 
 
 def _written_pairs(bullets: Mapping[str, PositionBullets]) -> frozenset[tuple[str, str]]:

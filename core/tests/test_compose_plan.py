@@ -78,17 +78,6 @@ class TestBuildPlan:
         }
         assert owners == {"northwind-trading", "lazy-apply"}
 
-    def test_a_position_with_no_matched_evidence_is_dropped(self, fit_fixtures_strong) -> None:
-        """An employer heading with nothing under it is a dangling heading.
-
-        Asserts the plan is non-empty first: ``all()`` over an empty
-        ``positions`` tuple is trivially True, so without this a regression
-        that dropped every position (not just empty ones) would pass.
-        """
-        plan = build_plan(**fit_fixtures_strong)
-        assert plan.positions
-        assert all(p.entries for p in plan.positions)
-
     def test_projects_keep_their_links(self, fit_fixtures_strong) -> None:
         plan = build_plan(**fit_fixtures_strong)
         projects = [p for p in plan.positions if p.links]

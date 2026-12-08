@@ -134,6 +134,47 @@ class TestCoverage:
 
         assert any(v.kind is ViolationKind.COVERAGE for v in violations)
 
+    def test_after_trimming_a_must_have_is_needed_only_once(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches rechecking a trimmed page job by job, which failed a CV
+        that showed Python under one heading because a second copy went."""
+        plan = content_fixtures["plan"]
+        first = plan.positions[0]
+        again = first.model_copy(update={"position_id": "elsewhere"})
+        doubled = plan.model_copy(update={"positions": (first, again)})
+        written = bullets(
+            first.position_id,
+            *((e.requirement_id, list(e.evidence_ids), "Did it.") for e in first.entries),
+        )
+        after = verify_content(
+            written,
+            role=content_fixtures["role"],
+            plan=doubled,
+            profile=content_fixtures["profile"],
+            evidence=content_fixtures["by_id"],
+            vocabulary=frozenset(),
+            trimmed=True,
+        )
+
+        assert not [v for v in after if v.kind is ViolationKind.COVERAGE]
+
+    def test_after_trimming_a_must_have_shown_nowhere_still_fails(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a relaxed recheck that stopped checking altogether."""
+        violations = verify_content(
+            {},
+            role=content_fixtures["role"],
+            plan=content_fixtures["plan"],
+            profile=content_fixtures["profile"],
+            evidence=content_fixtures["by_id"],
+            vocabulary=frozenset(),
+            trimmed=True,
+        )
+
+        assert any(v.kind is ViolationKind.COVERAGE for v in violations)
+
     def test_an_unmet_must_have_needs_no_bullet(self, content_fixtures: dict[str, Any]) -> None:
         """A requirement scored NONE has nothing honest to write, so its
         absence from the page is correct rather than a gap.

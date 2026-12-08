@@ -7,6 +7,7 @@ LangGraph; a later slice wires the same steps as nodes.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from lazyapply_core.compose.render.assemble import assemble
@@ -54,8 +55,13 @@ class FitResult:
     """
 
 
-def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
+def render_to_fit(
+    profile: Profile, content: CvContent, *, covers: Mapping[str, frozenset[str]] | None = None
+) -> FitResult:
     """Render ``content``, dropping the weakest bullet until it fits one page.
+
+    The hobbies line goes first, and costs no trim: it is the one thing on the
+    page that says nothing about the work. ``covers`` is ``trim_once``'s.
 
     A ``while True`` rather than the obvious ``for trims in range(...)``: the
     loop body always renders and verifies *before* it can return, so
@@ -86,10 +92,13 @@ def render_to_fit(profile: Profile, content: CvContent) -> FitResult:
         violations = verify_layout(rendered, urls, found_urls=_pdf_urls(rendered))
         if not violations or any(v.kind not in _TRIMMABLE for v in violations):
             return FitResult(rendered, content, trims, violations, html)
+        if profile.hobbies:
+            profile = profile.model_copy(update={"hobbies": ""})
+            continue
         if trims >= TRIM_LIMIT:
             return FitResult(rendered, content, trims, violations, html)
 
-        smaller = trim_once(content)
+        smaller = trim_once(content, covers)
         if smaller is None:
             return FitResult(rendered, content, trims, violations, html)
         content = smaller
