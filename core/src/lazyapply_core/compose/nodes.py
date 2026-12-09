@@ -25,6 +25,7 @@ from typing import TypedDict
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.content import build_content
+from lazyapply_core.compose.cutoff import apply_cutoff
 from lazyapply_core.compose.experience import join_summary
 from lazyapply_core.compose.keys import TEMPLATE_VERSION, position_key
 from lazyapply_core.compose.plan import build_plan
@@ -73,6 +74,11 @@ class ComposeState(TypedDict, total=False):
     role: Role
     profile: Profile
     evidence: dict[str, Evidence]
+
+    now: str
+    """The current month, ``YYYY-MM``. Read only by ``select``, and only when it
+    has to build the plan: the cutoff takes it as a parameter rather than
+    reading the clock, so the graph and ``pipeline`` agree on one plan."""
 
     cache: BulletCache | None
     """Where composed bullets are read from and written to. ``None`` disables
@@ -129,10 +135,11 @@ def select(state: ComposeState) -> ComposeState:
     that was priced -- the same skip-what-is-already-written rule
     ``compose_node`` has had since slice 5.
 
-    Two stages otherwise, deliberately separate. ``build_plan`` groups the matched
-    requirements by employer and sources each heading's hard facts;
-    ``apply_quota`` then cuts each position to what the page holds. The cut
-    belongs here rather than inside ``build_plan`` so that grouping can be
+    Three stages otherwise, deliberately separate. ``build_plan`` groups the
+    matched requirements by employer and sources each heading's hard facts;
+    ``apply_cutoff`` removes jobs that are too many or too old; ``apply_quota``
+    then cuts each remaining position to what the page holds. The cuts
+    belong here rather than inside ``build_plan`` so that grouping can be
     tested without a page budget quietly deciding the answer -- and it
     belongs *before* ``compose_node`` so the model is never paid to write a
     bullet the trim loop would discard.
@@ -146,7 +153,9 @@ def select(state: ComposeState) -> ComposeState:
         profile=state["profile"],
         evidence=tuple(state["evidence"].values()),
     )
-    return {"plan": plan.model_copy(update={"positions": apply_quota(plan.positions)})}
+    recent = apply_cutoff(plan, profile=state["profile"], role=state["role"], now=state["now"])
+
+    return {"plan": recent.model_copy(update={"positions": apply_quota(recent.positions)})}
 
 
 def compose_node(composer: Composer) -> Callable[[ComposeState], ComposeState]:

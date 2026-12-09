@@ -9,6 +9,9 @@ happened, rather than that the pipeline still works.
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from conftest import NOW
 from lazyapply_core.compose import graph as graph_module
 from lazyapply_core.compose import nodes
 
@@ -76,6 +79,7 @@ class TestSelectSkipsASeededPlan:
                 "role": content_fixtures["role"],
                 "profile": content_fixtures["profile"],
                 "evidence": content_fixtures["by_id"],
+                "now": NOW,
             }
         )
 
@@ -94,7 +98,26 @@ class TestSelectSkipsASeededPlan:
                 "role": content_fixtures["role"],
                 "profile": content_fixtures["profile"],
                 "evidence": content_fixtures["by_id"],
+                "now": NOW,
             }
         )
 
         assert result["plan"].positions
+
+    def test_select_reads_now_from_state(self, content_fixtures: dict[str, Any]) -> None:
+        """Catches a fallback to the clock, which would make the graph plan a
+        different CV from the one pipeline priced and gated."""
+        from lazyapply_core.compose.nodes import select
+
+        state: dict[str, Any] = {
+            "report": content_fixtures["report"],
+            "role": content_fixtures["role"],
+            "profile": content_fixtures["profile"],
+            "evidence": content_fixtures["by_id"],
+        }
+
+        with pytest.raises(KeyError):
+            select(state)  # type: ignore[arg-type]
+
+        result = select({**state, "now": "2099-01"})  # type: ignore[typeddict-item]
+        assert [c.label for c in result["plan"].cut] == ["Orchid Labs"]

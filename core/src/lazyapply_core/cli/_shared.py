@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -45,6 +46,13 @@ NoTelemetry = Annotated[
     bool,
     typer.Option("--no-telemetry", help="Do not record this run in the usage log."),
 ]
+
+
+def current_month() -> str:
+    """This month as ``YYYY-MM``. The only clock read behind the position
+    cutoff, kept at the command line so everything under ``compose`` stays
+    reproducible."""
+    return datetime.now(UTC).strftime("%Y-%m")
 
 
 def run_for(command: str, settings: Settings, *, no_telemetry: bool = False) -> Run:

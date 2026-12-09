@@ -23,6 +23,7 @@ from lazyapply_core.cli._shared import (
     InMemory,
     NoTelemetry,
     abort,
+    current_month,
     run_for,
     settings_for,
 )
@@ -173,6 +174,7 @@ def _compose(
         role_file, settings, top_k=top_k, fake=fake, in_memory=in_memory, run=run
     )
     result = compose_cv(
+        now=current_month(),
         report=report,
         role=role,
         profile=profile,

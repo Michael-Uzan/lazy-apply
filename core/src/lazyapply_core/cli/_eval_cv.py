@@ -13,7 +13,7 @@ caller would make ``cv`` harder to read for an eval's sake.
 
 from __future__ import annotations
 
-from lazyapply_core.cli._shared import run_for
+from lazyapply_core.cli._shared import current_month, run_for
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.config import Settings
@@ -90,4 +90,5 @@ def measure_cv(
         composer_for=composer_for,
         run_factory=lambda: run_for("eval", settings, no_telemetry=no_telemetry),
         usage_log=settings.usage_log,
+        now=current_month(),
     )

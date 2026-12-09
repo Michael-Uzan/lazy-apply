@@ -178,3 +178,22 @@ class TestNoExceptions:
         )
         assert expected
         assert result.cut[0].lost_must_haves == expected
+
+
+class TestInThePipeline:
+    def test_plan_for_cuts_the_career_it_is_given(self, career: Any) -> None:
+        """Catches a plan_for that never calls the cutoff, so the stage exists,
+        passes its own tests, and the thirteen-job CV still runs to two pages."""
+        from lazyapply_core.compose.pipeline import plan_for
+
+        fixtures = career(_recent(7))
+        plan = plan_for(
+            report=fixtures["report"],
+            role=fixtures["role"],
+            profile=fixtures["profile"],
+            evidence={e.evidence_id: e for e in fixtures["evidence"]},
+            now=NOW,
+        )
+
+        assert len(_employers(plan)) == 7
+        assert {c.label for c in plan.cut} == {"Firm 5", "Firm 6"}
