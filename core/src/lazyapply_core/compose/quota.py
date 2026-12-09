@@ -95,8 +95,9 @@ ceilings that sums to an illegal page once a project adds its two.
 
 Flat rather than a function of position count, because it only ever binds at
 six or seven positions: a four-job CV's taper sums to 10 and a two-job CV's
-to 7. Above seven positions it is a floor the trim loop may still have to
-improve on, which is what the trim loop is for.
+to 7. ``compose.cutoff`` keeps a CV to ``MAX_POSITIONS`` jobs before this runs,
+so seven is the most employment positions it ever sees. It is still a floor
+the trim loop may have to improve on, which is what the trim loop is for.
 """
 
 

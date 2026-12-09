@@ -5,8 +5,10 @@ left the page. On a real career that removed three jobs and showed a reader
 five unexplained years: a worse CV than any weak bullet.
 
 Each such job gets one line, written from its own evidence and checked like any
-other. A project gets none -- leaving one out opens no gap. A job with no
-evidence at all still cannot appear, because there is nothing to write from.
+other. "Each job" means each one ``compose.cutoff`` keeps: history runs first and
+the cutoff then removes the oldest, so a long career is not printed in full. A
+project gets none -- leaving one out opens no gap. A job with no evidence at all
+still cannot appear, because there is nothing to write from.
 """
 
 from __future__ import annotations
