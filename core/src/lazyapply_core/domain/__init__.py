@@ -23,7 +23,13 @@ from lazyapply_core.domain.fit import (
 from lazyapply_core.domain.links import Link
 from lazyapply_core.domain.manifest import CvManifest, ManifestBullet
 from lazyapply_core.domain.pack import EvidencePack, RequirementEvidence
-from lazyapply_core.domain.plan import PlanEntry, PositionPlan, SelectionPlan
+from lazyapply_core.domain.plan import (
+    CutReason,
+    PlanEntry,
+    PositionCut,
+    PositionPlan,
+    SelectionPlan,
+)
 from lazyapply_core.domain.profile import Education, Position, Profile, TargetRole
 from lazyapply_core.domain.role import (
     Requirement,
@@ -34,6 +40,7 @@ from lazyapply_core.domain.role import (
 from lazyapply_core.domain.violation import Violation, ViolationKind
 
 __all__ = [
+    "CutReason",
     "CvBullet",
     "CvContent",
     "CvEntry",
@@ -50,6 +57,7 @@ __all__ = [
     "MatchStatus",
     "PlanEntry",
     "Position",
+    "PositionCut",
     "PositionPlan",
     "Profile",
     "Requirement",

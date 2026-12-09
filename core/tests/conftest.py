@@ -15,6 +15,7 @@ from lazyapply_core.domain import (
     Evidence,
     EvidencePack,
     MatchStatus,
+    Position,
     Profile,
     Requirement,
     RequirementCategory,
@@ -32,6 +33,9 @@ from lazyapply_core.ingest.profile import profile_version as _profile_version
 
 EXAMPLE_DIR = REPO_ROOT / "data/example"
 EXAMPLE_CACHE = EXAMPLE_DIR / "cache/roles"
+
+NOW = "2026-12"
+"""The month tests treat as today, so no test depends on the clock."""
 
 
 @pytest.fixture
@@ -262,9 +266,8 @@ def content_fixtures(
     here is the same object the plan was built from, and ``plan_fixtures``
     keeps answering only the question it was written for.
     """
-    from lazyapply_core.compose.fake import FakeComposer
-
     from lazyapply_core.compose.content import build_content
+    from lazyapply_core.compose.fake import FakeComposer
 
     plan = plan_fixtures["plan"]
     by_id = plan_fixtures["by_id"]
@@ -293,3 +296,33 @@ def content_fixtures(
         "role": role,
         "report": fit_fixtures_strong["report"],
     }
+
+
+@pytest.fixture
+def career(fit_fixtures_weak: dict[str, Any]) -> Any:
+    """Builds the weak-match fixtures with extra jobs added, through real code.
+
+    Each ``(company, start, end)`` becomes a profile position and one parsed
+    evidence block, so ``build_plan`` gives every job a history entry the way
+    it would for a real candidate.
+    """
+
+    def make(jobs: list[tuple[str, str, str]]) -> dict[str, Any]:
+        profile = fit_fixtures_weak["profile"]
+        evidence = list(fit_fixtures_weak["evidence"])
+        positions = list(profile.positions)
+        for company, start, end in jobs:
+            text = (
+                f"---\ncompany: {company}\nrole: Engineer\nstart: {start}\nend: {end}\n---\n\n"
+                f"## Work at {company}\ntags: [python]\n\nBuilt things at {company}.\n"
+            )
+            slug = company.lower().replace(" ", "-")
+            evidence.extend(parse_evidence(text, source_file=f"evidence/{slug}.md"))
+            positions.append(Position(company=company, title="Engineer", start=start, end=end))
+        return {
+            **fit_fixtures_weak,
+            "profile": profile.model_copy(update={"positions": tuple(positions)}),
+            "evidence": tuple(evidence),
+        }
+
+    return make
