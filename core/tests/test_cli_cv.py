@@ -10,9 +10,10 @@ import pytest
 from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
+from lazyapply_core.cli._shared import current_month
 from lazyapply_core.cli.cv import _plan_inputs
 from lazyapply_core.compose.keys import plan_key
-from lazyapply_core.compose.plan import build_plan
+from lazyapply_core.compose.pipeline import plan_for
 from lazyapply_core.config import REPO_ROOT, load_settings
 from lazyapply_core.telemetry import Run
 
@@ -197,6 +198,10 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
     hash checkable against what it claims to mean. Only the key is recomputed
     here, from the same inputs the command used: reimplementing the pipeline
     would test the fixtures, not the key.
+
+    It is recomputed through ``plan_for``, the function ``cv`` composes
+    against. Catches ``plan`` building its own plan without the cutoff and the
+    quota, which printed a key no ``cv`` run would ever look up.
     """
     monkeypatch.setenv("COMPOSITION_MODEL", "claude-sonnet-4-5")
 
@@ -225,7 +230,13 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
         in_memory=True,
         run=Run.for_command("plan", settings, enabled=False),
     )
-    selection = build_plan(report=report, role=role, profile=profile, evidence=evidence)
+    selection = plan_for(
+        report=report,
+        role=role,
+        profile=profile,
+        evidence={ev.evidence_id: ev for ev in evidence},
+        now=current_month(),
+    )
     expected = plan_key(
         selection,
         by_id={ev.evidence_id: ev for ev in evidence},
@@ -628,3 +639,28 @@ def _cv_args(tmp_path: Path, out: Path | None = None) -> list[str]:
         "--in-memory",
         "--no-telemetry",
     ]
+
+
+def test_plan_lists_cut_positions_with_their_reason(seeded_cache, monkeypatch) -> None:
+    """Catches a cut the user cannot see, which reads as a job silently
+    missing from their CV."""
+    monkeypatch.setattr("lazyapply_core.cli.cv.current_month", lambda: "2099-01")
+
+    result = runner.invoke(
+        app,
+        [
+            "plan",
+            str(EXAMPLE / "roles/strong-match.txt"),
+            "--data-dir",
+            str(EXAMPLE),
+            "--cache-dir",
+            str(seeded_cache),
+            "--fake",
+            "--in-memory",
+        ],
+    )
+
+    assert result.exit_code == 0, result.stdout
+    (line,) = (ln for ln in result.stdout.splitlines() if ln.startswith("cut "))
+    assert "Orchid Labs" in line
+    assert "ended over 15 years ago" in line

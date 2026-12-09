@@ -33,14 +33,21 @@ from lazyapply_core.compose.cache import BulletCache, TitleCache
 from lazyapply_core.compose.estimate import CostEstimate
 from lazyapply_core.compose.experience import opening_for
 from lazyapply_core.compose.keys import plan_key
-from lazyapply_core.compose.pipeline import compose_cv
-from lazyapply_core.compose.plan import build_plan
+from lazyapply_core.compose.pipeline import compose_cv, plan_for
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.store import CvStore
-from lazyapply_core.config import Settings
-from lazyapply_core.domain import Evidence, FitReport, Profile, Role, Verdict
+from lazyapply_core.config import MAX_POSITIONS, MAX_YEARS_BACK, Settings
+from lazyapply_core.domain import (
+    CutReason,
+    Evidence,
+    FitReport,
+    Profile,
+    Role,
+    SelectionPlan,
+    Verdict,
+)
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.evaluate import CitationError, EvaluationError, build_evaluator, evaluate_fit
@@ -225,8 +232,13 @@ def plan(
             composer = build_composer(settings, fake=fake, run=run)
             cache = TitleCache(settings.titles_cache)
             opening = opening_for(role, profile, composer=composer, cache=cache)
-        selection = build_plan(
-            report=report, role=role, profile=profile, evidence=evidence, opening=opening
+        selection = plan_for(
+            report=report,
+            role=role,
+            profile=profile,
+            evidence={ev.evidence_id: ev for ev in evidence},
+            now=current_month(),
+            opening=opening,
         )
     except (
         ParseError,
@@ -249,12 +261,30 @@ def plan(
             ids = ", ".join(entry.evidence_ids)
             typer.echo(f"  rank {entry.rank}  {entry.requirement_id:<28}  {ids}")
 
+    _print_cuts(selection)
+
     # composition_model, not judgment_model: the key identifies the bullets a
     # composer will write, not the verdict an evaluator reached about them.
     key = plan_key(selection, by_id=by_id, model_id=settings.composition_model)
     if selection.summary_opening:
         typer.echo(f"\nsummary opens: {selection.summary_opening}")
     typer.echo(f"\nplan_key  {key}")
+
+
+_CUT_REASONS = {
+    CutReason.TOO_OLD: f"ended over {MAX_YEARS_BACK} years ago",
+    CutReason.TOO_MANY: f"beyond the newest {MAX_POSITIONS} jobs",
+}
+
+
+def _print_cuts(selection: SelectionPlan) -> None:
+    """One line per job left off the page and why, then any must-have that
+    job was the only evidence for. Information only: the verdict is about fit,
+    and the candidate did the work."""
+    for cut in selection.cut:
+        typer.echo(f"cut   {cut.label}  ({cut.period})  {_CUT_REASONS[cut.reason]}")
+        for requirement_id in cut.lost_must_haves:
+            typer.echo(f"      must-have {requirement_id} is now covered by no job on the page")
 
 
 def _plan_inputs(
