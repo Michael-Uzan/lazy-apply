@@ -12,6 +12,8 @@ a single token is spent.
 
 from __future__ import annotations
 
+from enum import StrEnum
+
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 from lazyapply_core.domain.evidence import EvidenceId, EvidenceKind
@@ -57,6 +59,26 @@ class PositionPlan(BaseModel):
     entries: tuple[PlanEntry, ...] = ()
 
 
+class CutReason(StrEnum):
+    """Why an employment position was left off the CV."""
+
+    TOO_MANY = "too_many"
+    TOO_OLD = "too_old"
+
+
+class PositionCut(BaseModel):
+    """A job code left off the page, kept so the user can be told."""
+
+    model_config = ConfigDict(frozen=True)
+
+    position_id: str
+    label: str
+    period: str
+    reason: CutReason
+    lost_must_haves: tuple[str, ...] = ()
+    """Must-have requirement ids whose only evidence on the plan was this job."""
+
+
 class SelectionPlan(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -67,6 +89,11 @@ class SelectionPlan(BaseModel):
     summary_opening: str = ""
     """The words code writes at the start of the summary, empty when it claims
     no years. See ``compose.experience``."""
+
+    cut: tuple[PositionCut, ...] = ()
+    """Jobs removed by ``compose.cutoff``. Shown to the user and deliberately
+    absent from ``plan_key``: the key already changes with the positions that
+    remain, and a record of what is not on the page identifies nothing."""
 
     @property
     def entries(self) -> tuple[PlanEntry, ...]:

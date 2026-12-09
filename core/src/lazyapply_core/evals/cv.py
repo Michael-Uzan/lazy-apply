@@ -117,6 +117,7 @@ def evaluate_cv(
     composer: Composer,
     cache: BulletCache,
     store: CvStore,
+    now: str,
     titles: TitleCache | None = None,
 ) -> CvMetrics:
     """Compose one CV and measure it. One run: call it twice for a warm one.
@@ -142,7 +143,7 @@ def evaluate_cv(
         )
 
     by_id = dict(evidence)
-    plan = plan_for(report=report, role=role, profile=profile, evidence=by_id)
+    plan = plan_for(report=report, role=role, profile=profile, evidence=by_id, now=now)
     keys = {
         position.position_id: position_key(position, by_id=by_id, model_id=composer.model_id)
         for position in plan.positions
@@ -150,6 +151,7 @@ def evaluate_cv(
     cache_hits = sum(1 for key in keys.values() if cache.get(key) is not None)
 
     result = compose_cv(
+        now=now,
         report=report,
         role=role,
         profile=profile,
@@ -203,6 +205,7 @@ def run_cv_evals(
     composer_for: Callable[[Run], Composer],
     run_factory: Callable[[], Run],
     usage_log: Path,
+    now: str,
 ) -> tuple[CvMetrics, ...]:
     """Compose each case twice -- cold, then warm -- and report the warm run's
     metrics with both costs.
@@ -232,6 +235,7 @@ def run_cv_evals(
                     composer=composer_for(run),
                     cache=cache,
                     store=store,
+                    now=now,
                     titles=titles,
                 )
                 for run in runs

@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from conftest import NOW
 from lazyapply_core.evals.cv import CvMetrics, evaluate_cv
 from lazyapply_core.evals.golden import GoldenError, load_golden
 
@@ -198,6 +199,7 @@ def _run(
         composer=FakeComposer(),
         cache=BulletCache(cache_root / "bullets"),
         store=CvStore(cache_root / "cvs"),
+        now=NOW,
     )
 
 
@@ -242,6 +244,7 @@ class TestSummaryInTheEval:
             composer_for=lambda run: composer,
             run_factory=lambda: Run.off("eval"),
             usage_log=tmp_path / "usage.jsonl",
+            now=NOW,
         )
 
         assert composer.picks == 1

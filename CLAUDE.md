@@ -31,7 +31,7 @@ core/src/lazyapply_core/
   retrieve/       role -> Requirement[] (cached), per-requirement search -> EvidencePack
   evaluate/       judge, verify grounding, compute the verdict in pure code. Judgments
                   cache per exact prompt, so one question gets one answer
-  compose/        the CV: plan -> quota -> reuse? -> compose -> verify -> render -> trim
+  compose/        the CV: plan -> cutoff -> quota -> reuse? -> compose -> verify -> render -> trim
                   -> persist. Bullets cache per position, whole CVs per plan_key, both
                   under .cache/ and both inspectable by hand
     verify/       content checks, split by what they read

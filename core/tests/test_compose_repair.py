@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from conftest import NOW
 from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.compose.fake import FakeComposer
 from lazyapply_core.compose.pipeline import compose_cv
@@ -83,6 +84,7 @@ def inputs(fixtures: dict[str, Any]) -> dict[str, Any]:
         "role": fixtures["role"],
         "profile": fixtures["profile"],
         "evidence": {ev.evidence_id: ev for ev in fixtures["evidence"]},
+        "now": NOW,
     }
 
 

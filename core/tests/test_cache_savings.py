@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from conftest import NOW
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.fake import FakeComposer
 from lazyapply_core.compose.pipeline import compose_cv
@@ -134,6 +135,7 @@ def _inputs(fixtures: dict[str, Any], log: Recording, **extra: Any) -> dict[str,
         "role": fixtures["role"],
         "profile": fixtures["profile"],
         "evidence": {ev.evidence_id: ev for ev in fixtures["evidence"]},
+        "now": NOW,
         "run": Run(telemetry=log, command="cv"),
         **extra,
     }

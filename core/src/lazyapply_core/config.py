@@ -25,6 +25,21 @@ the same fallback and a knob with four definitions is four knobs.
 DEFAULT_REQUEST_TIMEOUT_S = 60.0
 """Default for ``Settings.request_timeout_s``. See it for the reasoning."""
 
+MAX_POSITIONS = 7
+"""The most employment positions a CV carries.
+
+The largest count ``compose.quota`` measured fitting one page, at one bullet
+each. Past it nothing in the pipeline keeps the page to one.
+"""
+
+MAX_YEARS_BACK = 15
+"""A job that ended longer ago than this is left off.
+
+Fifteen years is where a job stops showing anything the newer ones do not:
+the career is continuous without it, and what it says about current ability is
+said better by recent work. The summary's declared years are unaffected.
+"""
+
 
 class Thresholds(BaseModel):
     """Verdict boundaries. See ``evaluate.verdict`` for how they combine."""

@@ -25,6 +25,7 @@ from dataclasses import dataclass
 
 from lazyapply_core.compose.base import Composer, CompositionError
 from lazyapply_core.compose.cache import BulletCache, TitleCache
+from lazyapply_core.compose.cutoff import apply_cutoff
 from lazyapply_core.compose.estimate import CostEstimate, estimate_cv_cost
 from lazyapply_core.compose.experience import opening_for
 from lazyapply_core.compose.graph import build_graph
@@ -90,9 +91,13 @@ def plan_for(
     role: Role,
     profile: Profile,
     evidence: dict[str, Evidence],
+    now: str,
     opening: str = "",
 ) -> SelectionPlan:
-    """The plan a run composes against: grouped by position, then cut to the page.
+    """The plan a run composes against: grouped by position, cut to recent
+    jobs, then cut to the page.
+
+    ``now`` is ``YYYY-MM``, passed in because the cutoff never reads the clock.
 
     Guarantees one answer to "what will this CV be asked to say": the gate, the
     cache keys and the graph all read this object, so a caller that wants the
@@ -109,7 +114,8 @@ def plan_for(
         evidence=tuple(evidence.values()),
         opening=opening,
     )
-    return planned.model_copy(update={"positions": apply_quota(planned.positions)})
+    recent = apply_cutoff(planned, profile=profile, role=role, now=now)
+    return recent.model_copy(update={"positions": apply_quota(recent.positions)})
 
 
 def compose_cv(
@@ -119,6 +125,7 @@ def compose_cv(
     profile: Profile,
     evidence: dict[str, Evidence],
     composer: Composer,
+    now: str,
     max_spend: float | None = None,
     cache: BulletCache | None = None,
     store: CvStore | None = None,
@@ -128,6 +135,7 @@ def compose_cv(
     """Run the composer graph over a GENERATE verdict.
 
     Args:
+        now: the current month, ``YYYY-MM``, for the position cutoff.
         max_spend: refuse to start if the worst case exceeds this, in USD.
             ``None`` disables the gate, which is the default: the number is
             still computed and reported either way.
@@ -155,7 +163,9 @@ def compose_cv(
     # first call. ``select`` skips a plan already in state, so this is built
     # once and the graph composes against the very object that was gated.
     opening = opening_for(role, profile, composer=composer, cache=titles)
-    plan = plan_for(report=report, role=role, profile=profile, evidence=evidence, opening=opening)
+    plan = plan_for(
+        report=report, role=role, profile=profile, evidence=evidence, now=now, opening=opening
+    )
     key = compute_plan_key(plan, by_id=evidence, model_id=composer.model_id)
 
     stored = store.get(key) if store is not None else None
@@ -189,6 +199,7 @@ def compose_cv(
             "profile": profile,
             "evidence": evidence,
             "plan": plan,
+            "now": now,
             "cache": cache,
             "store": store,
             "model_id": composer.model_id,
