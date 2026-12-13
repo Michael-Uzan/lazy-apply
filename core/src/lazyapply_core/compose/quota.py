@@ -46,12 +46,13 @@ a heading of its own:
     7 positions (6 jobs + a project):  12 bullets fits, 14 does not
     6 positions (5 jobs + a project):  13 fits
 
-Hence ``MAX_TOTAL_BULLETS``. It binds only where the taper overshoots -- a
+Hence ``ceiling.MAX_TOTAL_BULLETS``. It binds only where the taper overshoots -- a
 two-job CV with a project sums to 9 and is never touched by it.
 """
 
 from __future__ import annotations
 
+from lazyapply_core.compose.ceiling import cap_projects, fit_total
 from lazyapply_core.domain import EvidenceKind, PlanEntry, PositionPlan
 
 BULLETS_BY_RECENCY = (4, 3, 2)
@@ -85,21 +86,6 @@ one; a CV with three projects spends six bullets on them and wants a budget
 for the section rather than per project.
 """
 
-MAX_TOTAL_BULLETS = 12
-"""The most bullets the page holds, across every section.
-
-Measured with a Projects section present: 12 renders one page at seven
-positions, 14 renders two. The taper cannot enforce this on its own, because
-it reasons about one position at a time -- 4+3+2+1+1+1 is a legal set of
-ceilings that sums to an illegal page once a project adds its two.
-
-Flat rather than a function of position count, because it only ever binds at
-six or seven positions: a four-job CV's taper sums to 10 and a two-job CV's
-to 7. ``compose.cutoff`` keeps a CV to ``MAX_POSITIONS`` jobs before this runs,
-so seven is the most employment positions it ever sees. It is still a floor
-the trim loop may have to improve on, which is what the trim loop is for.
-"""
-
 
 def limit_for(index: int, kind: EvidenceKind) -> int:
     """How many bullets a position may keep.
@@ -117,7 +103,7 @@ def limit_for(index: int, kind: EvidenceKind) -> int:
 
 
 def apply_quota(positions: tuple[PositionPlan, ...]) -> tuple[PositionPlan, ...]:
-    """Deduplicate each position's evidence, then cut it to its ceiling.
+    """Cap the matched projects, deduplicate each position's evidence, then cut it to its ceiling.
 
     Dedupe first, and the order is load-bearing: five entries on one block
     plus three on their own collapse to 1 + 3, which is inside every ceiling
@@ -128,12 +114,13 @@ def apply_quota(positions: tuple[PositionPlan, ...]) -> tuple[PositionPlan, ...]
     position's *ceiling*, not where it appears -- ``compose.content`` sorts
     the page, and reordering here would give two modules an opinion about it.
     """
+    positions = cap_projects(positions)
     limits = _limits(positions)
     kept = {
         position.position_id: _kept(position.entries, limits[position.position_id])
         for position in positions
     }
-    _fit_total(kept, _oldest_first(positions))
+    fit_total(kept, positions, limits)
 
     return tuple(
         position.model_copy(update={"entries": kept[position.position_id]})
@@ -153,42 +140,6 @@ def _limits(positions: tuple[PositionPlan, ...]) -> dict[str, int]:
         for index, position in enumerate(section):
             limits[position.position_id] = limit_for(index, position.kind)
     return limits
-
-
-def _oldest_first(positions: tuple[PositionPlan, ...]) -> list[str]:
-    """Position ids, oldest first -- the order the total ceiling takes from."""
-    return [
-        position.position_id for position in sorted(positions, key=lambda position: position.period)
-    ]
-
-
-def _fit_total(kept: dict[str, tuple[PlanEntry, ...]], oldest_first: list[str]) -> None:
-    """Drop bullets until the page's own ceiling is met. Mutates ``kept``.
-
-    The weakest rank goes first, and the oldest position breaks a tie: a
-    nice-to-have under a job from 2014 leaves before a must-have under the
-    current one.
-
-    No position is ever emptied. A heading with nothing under it still
-    renders, and a thin heading is better than a dangling one -- so if every
-    position is down to its last bullet and the total is still over, this
-    returns and the trim loop deals with what is left. That is also why the
-    loop cannot spin: every pass either removes a bullet or breaks.
-    """
-    # Negated in the sort key below: ``max`` must prefer the *smallest* of
-    # these, and 0 is the oldest position.
-    rank_of = {position_id: index for index, position_id in enumerate(oldest_first)}
-
-    while sum(len(entries) for entries in kept.values()) > MAX_TOTAL_BULLETS:
-        droppable = [
-            (entries[-1].rank, -rank_of[position_id], position_id)
-            for position_id, entries in kept.items()
-            if len(entries) > 1
-        ]
-        if not droppable:
-            return
-        _, _, position_id = max(droppable)
-        kept[position_id] = kept[position_id][:-1]
 
 
 def _kept(entries: tuple[PlanEntry, ...], limit: int) -> tuple[PlanEntry, ...]:

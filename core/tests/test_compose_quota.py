@@ -14,8 +14,8 @@ holds 7 -- 40% of the composition spend bought and discarded.
 
 import pytest
 
+from lazyapply_core.compose.ceiling import MAX_TOTAL_BULLETS
 from lazyapply_core.compose.quota import (
-    MAX_TOTAL_BULLETS,
     PROJECT_BULLETS,
     apply_quota,
     limit_for,
