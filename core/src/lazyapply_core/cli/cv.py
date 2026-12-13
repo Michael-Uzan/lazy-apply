@@ -27,25 +27,16 @@ from lazyapply_core.cli._shared import (
     run_for,
     settings_for,
 )
-from lazyapply_core.compose.base import CompositionError
-from lazyapply_core.compose.estimate import CostEstimate
-from lazyapply_core.compose.pipeline import compose_cv
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.measured import RenderedCv
-from lazyapply_core.config import MAX_POSITIONS, MAX_YEARS_BACK, Settings
+from lazyapply_core.config import MAX_POSITIONS, MAX_YEARS_BACK
 from lazyapply_core.domain import (
     CutReason,
     SelectionPlan,
 )
-from lazyapply_core.embed.base import EmbeddingError
-from lazyapply_core.evaluate import CitationError, EvaluationError
 from lazyapply_core.ingest.loader import load_evidence_dir
-from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.profile import load_profile
-from lazyapply_core.retrieve import ExtractionError
-from lazyapply_core.service import USER_ERRORS, build_deps, check_fit, plan_cv
-from lazyapply_core.telemetry import Run
+from lazyapply_core.service import USER_ERRORS, build_deps, check_fit, generate_cv, plan_cv
 
 Out = Annotated[Path, typer.Option("--out", help="Where to write the PDF.")]
 Preview = Annotated[
@@ -105,6 +96,8 @@ def cv(
     settings = settings_for(data_dir, cache_dir)
     run = run_for("cv", settings, no_telemetry=no_telemetry)
 
+    user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
+
     # A missing or malformed profile.json, or a font the machine doesn't have,
     # is a mistake for the user to fix -- not a crash to debug. Same stance as
     # fit.py: name the problem and stop, no traceback.
@@ -112,29 +105,23 @@ def cv(
         assert_fonts_available()
 
         if role_file is not None:
-            rendered, trims, estimate, reused = _compose(
-                role_file,
-                settings,
-                top_k=top_k,
-                fake=fake,
-                in_memory=in_memory,
-                run=run,
-                max_spend=max_spend,
+            if not role_file.is_file():
+                raise abort(f"role file not found: {role_file}")
+
+            profile = load_profile(settings.profile_path)
+            evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
+            deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+            check = check_fit(
+                role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
             )
+            result = generate_cv(check, deps=deps, now=current_month(), max_spend=max_spend)
+            rendered, trims = result.rendered, result.trims
+            estimate, reused = result.estimate, result.reused
         else:
             profile = load_profile(settings.profile_path)
             rendered, trims = render_pdf(assemble(profile, placeholder_content(profile))), 0
             estimate, reused = None, False
-    except (
-        ParseError,
-        FontUnavailableError,
-        ExtractionError,
-        EmbeddingError,
-        EvaluationError,
-        CitationError,
-        CompositionError,
-        ValueError,
-    ) as exc:
+    except user_errors as exc:
         raise abort(str(exc)) from exc
 
     out.write_bytes(rendered.pdf)
@@ -148,45 +135,6 @@ def cv(
     trimmed = f", {trims} bullet{'s' if trims != 1 else ''} trimmed" if trims else ""
     from_store = ", reused" if reused else ""
     typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed}{from_store})")
-
-
-def _compose(
-    role_file: Path,
-    settings: Settings,
-    *,
-    top_k: int,
-    fake: bool,
-    in_memory: bool,
-    run: Run,
-    max_spend: float | None = None,
-) -> tuple[RenderedCv, int, CostEstimate, bool]:
-    """Fit check, then compose. Shares ``_plan_inputs`` with ``plan``."""
-    if not role_file.is_file():
-        raise abort(f"role file not found: {role_file}")
-
-    profile = load_profile(settings.profile_path)
-    evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-    deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
-    check = check_fit(
-        role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
-    )
-    result = compose_cv(
-        now=current_month(),
-        report=check.report,
-        role=check.role,
-        profile=profile,
-        evidence=evidence,
-        composer=deps.composer,
-        # The fake makes no request, so there is none for a cache to save.
-        run=None if fake else run,
-        max_spend=max_spend,
-        cache=deps.bullets,
-        store=deps.cvs,
-        titles=deps.titles,
-        ranks=deps.ranks,
-    )
-
-    return result.rendered, result.trims, result.estimate, result.reused
 
 
 def plan(

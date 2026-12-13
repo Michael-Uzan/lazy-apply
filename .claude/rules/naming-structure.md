@@ -6,6 +6,9 @@
 - `embed/`, `store/`, `retrieve/`, `evaluate/`, `compose/` each own one stage. A stage holds its
   own `base.py` protocol, its real client, its fake, its `prompts.py` and its `schema.py`.
 - `config.py` holds every knob: thresholds, model ids, paths, limits.
+- `service/` imports nothing from `cli/`, prints nothing, and never imports WeasyPrint at module
+  scope. It takes text and loaded objects and returns domain types, so the CLI and the API are
+  both thin callers. A command is option declarations, one service call and printing.
 - `telemetry/` is write-only from the rest of the system. Nothing reads it to make a decision,
   which is what lets it be deleted without changing any behaviour.
 

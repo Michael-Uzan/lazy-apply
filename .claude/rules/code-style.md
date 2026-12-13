@@ -16,11 +16,10 @@
 - Over the ceiling and genuinely owing a split: `ingest/parser.py` (216), `compose/quota.py`
   (213), `evals/runner.py` (205). Dense logic in all three — stateful parsing, the rank taper,
   the eval loop — so length really does track difficulty. Don't add to these without splitting.
-- Over the ceiling and fine, by the rule above: `cli/cv.py` (typer option declarations plus
-  wiring, and splitting `plan` out would force `_plan_inputs` into a third module and separate
-  two commands that share the fit-check pipeline) and `compose/nodes.py` (nine thin node
+- Over the ceiling and fine, by the rule above: `compose/nodes.py` (nine thin node
   functions, no shared state beyond `ComposeState`, each delegating to something unit-tested
   elsewhere; splitting means nine 25-line modules behind a barrel, or an arbitrary cut).
+  `cli/cv.py` used to be here; the service layer took the pipeline out of it.
 - Measure the logic, not the file, before deciding: `nodes.py` is ~380 lines and ~160 of them
   are logic, the rest docstrings. Count it the way the rule is written rather than reaching for
   `wc -l`, which here overstates the load by more than double.

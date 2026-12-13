@@ -37,6 +37,8 @@ core/src/lazyapply_core/
     verify/       content checks, split by what they read
     render/       layout, measurement, the trim loop, WeasyPrint
   evals/          golden set, recall@k, MRR
+  service/        the pipeline as plain functions: check_fit, plan_cv, generate_cv. Takes text and
+                  loaded objects, returns domain types, prints nothing. The CLI is a caller
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service
