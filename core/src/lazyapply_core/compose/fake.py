@@ -29,7 +29,7 @@ from lazyapply_core.compose.schema import (
     ProjectPick,
     RankedProjects,
 )
-from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
+from lazyapply_core.domain import Evidence, Move, PositionPlan, Profile, Role
 
 _MAX_WORDS = 18
 """Long enough to carry a number and a term, short enough to fit a bullet."""
@@ -51,6 +51,7 @@ class FakeComposer:
         self.summaries = 0
         self.picks = 0
         self.ranks = 0
+        self.revisions = 0
 
     @property
     def model_id(self) -> str:
@@ -120,6 +121,99 @@ class FakeComposer:
                 f"tailored prose, written offline from {len(bullets)} selected lines."
             )
         )
+
+    def revise_bullet(
+        self,
+        move: Move,
+        *,
+        text: str,
+        requirement_id: str,
+        budget: str,
+        cited: tuple[Evidence, ...],
+        term: str | None,
+        role: Role,
+    ) -> ComposedBullet:
+        """Quotes the cited blocks again, differently per move.
+
+        ``SHORTER`` keeps the line's first sentence, or half its words if it
+        has one. ``EMPHASIZE`` starts from the sentence that names the term.
+        The others start from the block's second sentence. Every word is a
+        cited block's, so a verifier failure here means the verifier is wrong.
+        """
+        self.revisions += 1
+        if move is Move.SHORTER:
+            return _bullet(requirement_id, cited, _shorter(text))
+
+        block, start = cited[0], 0
+        if move is Move.EMPHASIZE and term is not None:
+            block, start = _naming(term, cited)
+        elif move is Move.REGENERATE:
+            start = 1 if len(_sentences(cited[0].body)) > 1 else 0
+
+        return _bullet(requirement_id, (block,), _from_sentence(block.body, start))
+
+    def revise_summary(
+        self,
+        move: Move,
+        *,
+        text: str,
+        bullets: tuple[ComposedBullet, ...],
+        term: str | None,
+        role: Role,
+        profile: Profile,
+        opening: str = "",
+    ) -> ComposedSummary:
+        self.revisions += 1
+        if move is Move.SHORTER:
+            return ComposedSummary(text=_shorter(text))
+        if move is Move.EMPHASIZE and term is not None:
+            return ComposedSummary(text=f"{_shorter(text)} Emphasis: {term}.")
+
+        return ComposedSummary(
+            text=f"Rewritten offline from {len(bullets)} selected lines for {role.title}."
+        )
+
+
+def _bullet(requirement_id: str, cited: tuple[Evidence, ...], text: str) -> ComposedBullet:
+    return ComposedBullet(
+        requirement_id=requirement_id,
+        evidence_ids=[block.evidence_id for block in cited],
+        text=text,
+    )
+
+
+def _sentences(text: str) -> list[str]:
+    return re.split(r"(?<=[.!?])\s+", _DURATION.sub("", text).strip())
+
+
+def _from_sentence(body: str, start: int) -> str:
+    """The block's words from sentence ``start`` on, capped like ``_line``."""
+    words = " ".join(_sentences(body)[start:]).split()[:_MAX_WORDS]
+
+    return " ".join(words).rstrip(".,;:") + "."
+
+
+def _naming(term: str, cited: tuple[Evidence, ...]) -> tuple[Evidence, int]:
+    """The block and sentence that name ``term``, else the first block whose
+    tags do, else the first block."""
+    wanted = term.lower()
+    for block in cited:
+        for place, sentence in enumerate(_sentences(block.body)):
+            if wanted in _words(sentence) or wanted in sentence.lower():
+                return block, place
+
+    return next((block for block in cited if wanted in block.tags), cited[0]), 0
+
+
+def _shorter(text: str) -> str:
+    """Strictly fewer words where there are two to choose between."""
+    sentences = _sentences(text)
+    if len(sentences) > 1:
+        return sentences[0]
+
+    words = text.split()
+
+    return " ".join(words[: max(1, len(words) // 2)]).rstrip(".,;:") + "."
 
 
 def _words(text: str) -> set[str]:

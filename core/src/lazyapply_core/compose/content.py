@@ -101,7 +101,7 @@ def _entry(position: PositionPlan, written: PositionBullets) -> CvEntry:
             CvBullet(
                 text=bullet.text,
                 rank=rank,
-                budget=_budget(is_project, index),
+                budget=budget_for(is_project, index),
                 requirement_id=bullet.requirement_id,
                 evidence_ids=tuple(bullet.evidence_ids),
             )
@@ -137,7 +137,7 @@ def _project_url(position: PositionPlan) -> HttpUrl | None:
     return position.links[0].url
 
 
-def _budget(is_project: bool, index: int) -> str:
+def budget_for(is_project: bool, index: int) -> str:
     """Which ``layout.BUDGET`` entry limits this line.
 
     Employment lines are all ``bullet``. A project's first line is its *what*

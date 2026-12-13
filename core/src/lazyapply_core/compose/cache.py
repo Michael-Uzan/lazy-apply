@@ -23,10 +23,19 @@ was missing from the list.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TypeVar
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from lazyapply_core.compose.schema import PickedTitle, PositionBullets, RankedProjects
+from lazyapply_core.compose.schema import (
+    ComposedBullet,
+    ComposedSummary,
+    PickedTitle,
+    PositionBullets,
+    RankedProjects,
+)
+
+M = TypeVar("M", bound=BaseModel)
 
 
 class BulletCache:
@@ -92,3 +101,40 @@ class ProjectRankCache:
     def put(self, key: str, ranked: RankedProjects) -> None:
         self._directory.mkdir(parents=True, exist_ok=True)
         (self._directory / f"{key}.json").write_text(ranked.model_dump_json(indent=2))
+
+
+class RevisionCache:
+    """Revised bullets and summaries, one JSON file per revision key.
+
+    Both kinds in one directory: the keys are hashes over different inputs, so
+    they cannot collide, and a revision is something you want to ``ls`` in one
+    place. A bad file is a miss, as above.
+    """
+
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    def get_bullet(self, key: str) -> ComposedBullet | None:
+        return self._read(key, ComposedBullet)
+
+    def get_summary(self, key: str) -> ComposedSummary | None:
+        return self._read(key, ComposedSummary)
+
+    def put_bullet(self, key: str, bullet: ComposedBullet) -> None:
+        self._write(key, bullet)
+
+    def put_summary(self, key: str, summary: ComposedSummary) -> None:
+        self._write(key, summary)
+
+    def _read(self, key: str, model: type[M]) -> M | None:
+        path = self._directory / f"{key}.json"
+        if not path.is_file():
+            return None
+        try:
+            return model.model_validate_json(path.read_text())
+        except (OSError, ValidationError, UnicodeDecodeError):
+            return None
+
+    def _write(self, key: str, value: BaseModel) -> None:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        (self._directory / f"{key}.json").write_text(value.model_dump_json(indent=2))

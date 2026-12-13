@@ -23,13 +23,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
+from lazyapply_core.compose.revise.locate import Slot
+from lazyapply_core.compose.revise.locate import slots as page_slots
 from lazyapply_core.compose.vocab import tokenize
 from lazyapply_core.domain import (
-    CvBullet,
     CvContent,
     Evidence,
     Move,
@@ -70,14 +70,6 @@ class Suggestion(BaseModel):
     reason: str
 
 
-class _Slot(NamedTuple):
-    """One bullet on the page, with where a target would name it."""
-
-    position_id: str
-    place: int
-    bullet: CvBullet
-
-
 def emphasis_terms(
     position_id: str,
     *,
@@ -94,7 +86,7 @@ def emphasis_terms(
     Raises:
         ValueError: if no line on the page belongs to ``position_id``.
     """
-    slots = [slot for slot in _slots(content, evidence) if slot.position_id == position_id]
+    slots = [slot for slot in page_slots(content, evidence) if slot.position_id == position_id]
     if not slots:
         raise ValueError(f"no line of {position_id!r} is on this CV")
 
@@ -125,7 +117,7 @@ def suggestions(
     some position can back and the page never says, is offered ``EMPHASIZE`` on
     a line that already cites a block carrying it, in the posting's order.
     """
-    slots = _slots(content, evidence)
+    slots = page_slots(content, evidence)
     if not slots:
         return ()
 
@@ -153,11 +145,11 @@ def suggestions(
 
 def _slot_for(
     term: str,
-    slots: list[_Slot],
+    slots: list[Slot],
     evidence: Mapping[str, Evidence],
     content: CvContent,
     role: Role,
-) -> _Slot | None:
+) -> Slot | None:
     """The line to push ``term`` on: one that cites a block carrying it, in a
     position the term list allows."""
     for slot in slots:
@@ -169,23 +161,7 @@ def _slot_for(
     return None
 
 
-def _slots(content: CvContent, evidence: Mapping[str, Evidence]) -> list[_Slot]:
-    """Every bullet that knows what it was written from, in page order.
-
-    A line with no cited blocks has no position to name it by, so it is not a
-    target; ``CvStore`` never hands a revision such a CV.
-    """
-    slots: list[_Slot] = []
-    for entry in (*content.experience, *content.projects):
-        for index, bullet in enumerate(entry.bullets):
-            if bullet.evidence_ids:
-                position_id = evidence[bullet.evidence_ids[0]].position_id
-                slots.append(_Slot(position_id, index, bullet))
-
-    return slots
-
-
-def _cited_blocks(slots: list[_Slot], evidence: Mapping[str, Evidence]) -> list[Evidence]:
+def _cited_blocks(slots: list[Slot], evidence: Mapping[str, Evidence]) -> list[Evidence]:
     ids = dict.fromkeys(eid for slot in slots for eid in slot.bullet.evidence_ids)
     return [evidence[eid] for eid in ids]
 
@@ -211,7 +187,7 @@ def _carries(block: Evidence, term: str) -> bool:
     return key in {_key(tag) for tag in block.tags} or key in _keys(block.composed_text)
 
 
-def _bullet_target(slot: _Slot) -> Target:
+def _bullet_target(slot: Slot) -> Target:
     return Target(kind=TargetKind.BULLET, position_id=slot.position_id, index=slot.place)
 
 

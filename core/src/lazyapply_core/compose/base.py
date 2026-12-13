@@ -20,7 +20,7 @@ from lazyapply_core.compose.schema import (
     PositionBullets,
     RankedProjects,
 )
-from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
+from lazyapply_core.domain import Evidence, Move, PositionPlan, Profile, Role
 
 
 class CompositionError(Exception):
@@ -109,4 +109,42 @@ class Composer(Protocol):
         promise things the page does not go on to show.
 
         Given an ``opening``, the text returned is only what follows it.
+        """
+
+    def revise_bullet(
+        self,
+        move: Move,
+        *,
+        text: str,
+        requirement_id: str,
+        budget: str,
+        cited: tuple[Evidence, ...],
+        term: str | None,
+        role: Role,
+    ) -> ComposedBullet:
+        """Rewrite one finished bullet as the move asks.
+
+        ``cited`` is what the model may draw on, chosen by code: the blocks
+        the line already cites, or for ``DIFFERENT_EXAMPLE`` others from the
+        same position. ``term`` is set for ``EMPHASIZE`` and only then, and
+        comes from ``compose.revise.terms``. ``budget`` is the line's own
+        ``compose.layout`` budget, which sets how long it may be. There is no profile: a bullet is
+        written from its blocks alone, as in ``write_position``.
+        """
+
+    def revise_summary(
+        self,
+        move: Move,
+        *,
+        text: str,
+        bullets: tuple[ComposedBullet, ...],
+        term: str | None,
+        role: Role,
+        profile: Profile,
+        opening: str = "",
+    ) -> ComposedSummary:
+        """Rewrite the summary as the move asks.
+
+        ``text`` and the answer are both the part after ``opening``, which
+        code wrote and the model never sees changed.
         """

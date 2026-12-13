@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 
 from lazyapply_core.compose.base import ProjectDigest
-from lazyapply_core.domain import Evidence, EvidenceKind, PositionPlan, SelectionPlan
+from lazyapply_core.domain import Evidence, EvidenceKind, Move, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
 PROMPT_VERSION = 3
@@ -42,6 +42,11 @@ inputs through a different prompt are different output."""
 PROJECT_RANK_PROMPT_VERSION = 1
 """Bumped whenever the ranking prompt changes. Separate from ``PROMPT_VERSION``:
 retuning how projects are ranked must not repay every composed bullet."""
+
+REVISE_PROMPT_VERSION = 1
+"""Bumped whenever a revision prompt or its brief changes. Separate from
+``PROMPT_VERSION``: retuning how a bullet is shortened must not repay every
+composed position."""
 
 TEMPLATE_VERSION = 6
 """Bumped whenever the CV template, or what the render loop removes to fit it,
@@ -176,4 +181,50 @@ def plan_key(
         ",".join(plan.project_order),
         str(template_version),
     ]
+    return content_hash("|".join(parts))
+
+
+def bullet_revision_key(
+    *,
+    role_id: str,
+    requirement_id: str,
+    text: str,
+    cited: tuple[Evidence, ...],
+    move: Move,
+    term: str | None,
+    model_id: str,
+    prompt_version: int = REVISE_PROMPT_VERSION,
+) -> str:
+    """Identify one revised bullet, so repeating a move is free.
+
+    Keyed on everything the call is shown rather than on ``position_key``: a
+    position has several lines and ``position_key`` names none of them, and
+    ``DIFFERENT_EXAMPLE`` shows blocks the position's plan never cited. The
+    current text is in it, which is what separates one line from another and a
+    revised line from the one it replaced. Blocks by hash, sorted: rewording
+    one repays, and the order they were offered in means nothing.
+    """
+    blocks = sorted(f"{block.evidence_id}:{block.content_hash}" for block in cited)
+    parts = [role_id, requirement_id, text, *blocks, move.value, term or "", model_id]
+    parts.append(str(prompt_version))
+
+    return content_hash("|".join(parts))
+
+
+def summary_revision_key(
+    *,
+    role_id: str,
+    text: str,
+    bullets: tuple[str, ...],
+    opening: str,
+    move: Move,
+    term: str | None,
+    model_id: str,
+    prompt_version: int = REVISE_PROMPT_VERSION,
+) -> str:
+    """Identify one revised summary: the same idea, with the page's lines in
+    place of the cited blocks, because the summary is written from them."""
+    parts = [role_id, opening, text, *bullets, move.value, term or "", model_id]
+    parts.append(str(prompt_version))
+
     return content_hash("|".join(parts))
