@@ -11,15 +11,15 @@ from lazyapply_core.config import REPO_ROOT
 
 MINIMAL = """<!doctype html><html><head><style>
 @page { size: A4; margin: 1in; }
-body { font-family: Arial, sans-serif; font-size: 11pt; line-height: 1.15; }
+body { font-family: Arial, sans-serif; font-size: 10pt; line-height: 1.15; }
 </style></head><body>
 <p data-budget="summary">One short line.</p>
 <a href="https://example.com/repo">Code</a>
 </body></html>"""
 
-THREE_LINES = ("word " * 33).strip() + "."
+THREE_LINES = ("word " * 36).strip() + "."
 """Wraps to exactly three lines under MINIMAL's stylesheet on this machine:
-50.60px measured -- the figure the brief's own bug report names. 50.60px is
+50.60px measured at 11pt -- the figure the brief's own bug report names. 50.60px is
 37.95pt, not 50.60pt; a test that skipped the px->pt conversion would still
 see this as 4 lines (37.95 / 12.65 happens to be exactly 3, so getting the
 conversion WRONG and dividing 50.60 by LINE_PT would give ~4 -- that mismatch

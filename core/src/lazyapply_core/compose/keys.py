@@ -43,7 +43,7 @@ PROJECT_RANK_PROMPT_VERSION = 1
 """Bumped whenever the ranking prompt changes. Separate from ``PROMPT_VERSION``:
 retuning how projects are ranked must not repay every composed bullet."""
 
-TEMPLATE_VERSION = 4
+TEMPLATE_VERSION = 5
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 

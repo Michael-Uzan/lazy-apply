@@ -21,10 +21,10 @@ from __future__ import annotations
 
 # --- Transcribed from the document XML (w:sz is half-points) ---------------
 FONT_STACK = "Arial, Helvetica, sans-serif"  # docDefaults/rPrDefault
-BODY_PT = 11.0  # w:sz=22
-NAME_PT = 25.0  # w:sz=50, w:b, w:jc=center
-CONTACT_PT = 12.0  # w:sz=24, no w:b, w:jc=center
-SECTION_PT = 13.0  # w:sz=26, w:b + w:u=single
+BODY_PT = 10.0  # docx says w:sz=22 (11pt); 10pt fits more of the page
+NAME_PT = 22.0  # docx says w:sz=50 (25pt), w:b, w:jc=center
+CONTACT_PT = 10.0  # docx says w:sz=24 (12pt), no w:b, w:jc=center
+SECTION_PT = 12.0  # docx says w:sz=26 (13pt), w:b + w:u=single
 
 LINE_HEIGHT = 1.15
 """``docDefaults`` says ``w:line="276"`` -- 276/240 = 1.15.
@@ -95,12 +95,13 @@ arithmetic of its own -- the same reason every other measurement lives in
 this module.
 """
 
-WORDS_PER_LINE = 11
+WORDS_PER_LINE = 12
 """How many average words fill one rendered line of body text.
 
-Measured, not computed: ``test_weasy.py``'s ``THREE_LINES`` fixture is 33
+Measured, not computed: ``test_weasy.py``'s ``THREE_LINES`` fixture is 36
 words of "word " and renders as exactly three lines at this stylesheet's
-width. Dividing gives 11.
+width. Dividing gives 12. (It was 33 words and 11 at 11pt body; 10pt text
+fits about a tenth more words across the same width.)
 
 Its only readers are the word caps in ``prompts``. A prompt cannot ask for
 lines -- the model cannot see the page -- so the one place the page's
@@ -109,7 +110,7 @@ into the prompt where it would drift the next time the stylesheet moves.
 """
 
 LINE_PT = BODY_PT * LINE_HEIGHT
-"""Height of one body line: 12.65pt."""
+"""Height of one body line: 11.5pt."""
 
 BUDGET: dict[str, int] = {
     "summary": 7,

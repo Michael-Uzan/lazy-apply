@@ -10,8 +10,8 @@ from lazyapply_core.compose import layout
 
 
 class TestConstants:
-    def test_body_text_is_eleven_point_arial(self) -> None:
-        assert layout.BODY_PT == 11.0
+    def test_body_text_is_ten_point_arial(self) -> None:
+        assert layout.BODY_PT == 10.0
         assert layout.FONT_STACK.startswith("Arial")
 
     def test_line_height_matches_the_reference_cv(self) -> None:
@@ -31,8 +31,8 @@ class TestConstants:
 
 
 class TestDerivedBudget:
-    def test_one_body_line_is_twelve_point_six_five(self) -> None:
-        assert round(layout.LINE_PT, 2) == 12.65
+    def test_one_body_line_is_eleven_point_five(self) -> None:
+        assert round(layout.LINE_PT, 2) == 11.5
 
 
 class TestPublicSurface:
