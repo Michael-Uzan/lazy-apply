@@ -46,6 +46,7 @@ def build_content(
     *,
     bullets: Mapping[str, PositionBullets],
     summary: str,
+    more_projects: tuple[CvEntry, ...] = (),
 ) -> CvContent:
     """Assemble the renderer's input from the plan and the written prose.
 
@@ -55,6 +56,7 @@ def build_content(
             from this mapping, or present with an empty list, is left off the
             page -- a heading with nothing under it is a formatting bug.
         summary: the opening paragraph, already written.
+        more_projects: the link line's entries, from ``compose.link_line``.
 
     Raises:
         CompositionError: if a bullet answers a requirement its position was
@@ -76,6 +78,7 @@ def build_content(
         summary=summary,
         experience=_newest_first(experience),
         projects=_newest_first(projects),
+        more_projects=more_projects,
     )
 
 

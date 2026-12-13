@@ -117,6 +117,7 @@ BUDGET: dict[str, int] = {
     "project_what": 2,
     "project_how": 3,
     "hobbies": 1,
+    "project_links": 1,
 }
 """Per-element line budgets declared by the template itself.
 

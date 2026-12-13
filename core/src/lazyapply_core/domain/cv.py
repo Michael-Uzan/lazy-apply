@@ -84,6 +84,9 @@ class CvContent(BaseModel):
     summary: str
     experience: tuple[CvEntry, ...] = ()
     projects: tuple[CvEntry, ...] = ()
+    more_projects: tuple[CvEntry, ...] = ()
+    """Projects named on one line with their links, no bullets. Built by
+    ``compose.link_line`` from evidence front matter, never written by a model."""
 
     @property
     def all_bullets(self) -> tuple[CvBullet, ...]:

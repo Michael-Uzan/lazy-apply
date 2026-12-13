@@ -32,6 +32,14 @@ A posting that matched one project (or none) still shows two: even a project
 the posting never asked about says what its owner builds, and a CV with no
 project reads as a candidate with nothing built outside work."""
 
+MAX_LINK_PROJECTS = 6
+"""The most projects named on the link line.
+
+Measured on the example profile: a project with one link prints as just its
+name, and one with two adds ``(App)``; with that mix the one-line budget holds
+about six. So six is a ceiling on the work done, not what keeps the line to
+one row -- ``compose.link_line`` drops from the tail until a real line fits."""
+
 MAX_POSITIONS = 7
 """The most employment positions a CV carries.
 

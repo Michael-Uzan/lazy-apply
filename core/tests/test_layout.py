@@ -93,6 +93,7 @@ class TestSectionBudget:
             "bullet",
             "project_what",
             "project_how",
+            "project_links",
             "hobbies",
         }
 

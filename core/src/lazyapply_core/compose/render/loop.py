@@ -44,6 +44,10 @@ class FitResult:
     """Empty when the CV fits. Non-empty means the loop gave up, and the
     caller should fail rather than ship the PDF."""
 
+    profile: Profile
+    """The profile as rendered: the loop removes the hobbies line to fit, and a
+    later stage re-rendering this page must not bring it back."""
+
     html: str
     """The markup this exact PDF was rendered from.
 
@@ -88,24 +92,24 @@ def render_to_fit(
     while True:
         html = assemble(profile, content)
         rendered = render_pdf(html)
-        urls = _expected_urls(profile, content)
-        violations = verify_layout(rendered, urls, found_urls=_pdf_urls(rendered))
+        urls = expected_urls(profile, content)
+        violations = verify_layout(rendered, urls, found_urls=pdf_urls(rendered))
         if not violations or any(v.kind not in _TRIMMABLE for v in violations):
-            return FitResult(rendered, content, trims, violations, html)
+            return FitResult(rendered, content, trims, violations, profile, html)
         if profile.hobbies:
             profile = profile.model_copy(update={"hobbies": ""})
             continue
         if trims >= TRIM_LIMIT:
-            return FitResult(rendered, content, trims, violations, html)
+            return FitResult(rendered, content, trims, violations, profile, html)
 
         smaller = trim_once(content, covers)
         if smaller is None:
-            return FitResult(rendered, content, trims, violations, html)
+            return FitResult(rendered, content, trims, violations, profile, html)
         content = smaller
         trims += 1
 
 
-def _expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
+def expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
     """Every URL the template is expected to emit, from both of its inputs.
 
     The profile is not the only source, and treating it as one was a bug.
@@ -121,7 +125,7 @@ def _expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
     reason: trimming can remove an entry, and the URLs it carried stop being
     expected the moment it does.
     """
-    entries = (*content.experience, *content.projects)
+    entries = (*content.experience, *content.projects, *content.more_projects)
     return frozenset(
         {
             *(str(link.url) for link in profile.links),
@@ -132,6 +136,6 @@ def _expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
     )
 
 
-def _pdf_urls(rendered: RenderedCv) -> frozenset[str]:
+def pdf_urls(rendered: RenderedCv) -> frozenset[str]:
     """URLs the rendered document actually carries as link annotations."""
     return frozenset(rendered.links)
