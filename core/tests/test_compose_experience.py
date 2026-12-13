@@ -41,6 +41,29 @@ class TestJoin:
 
         assert joined == f"{OPENING} building APIs."
 
+    def test_a_repeated_title_with_a_reworded_tail_appears_once(self) -> None:
+        """Catches a check that only strips an exact copy of the opening or of
+        its "with ..." tail. A model that repeats the title and rewords the
+        rest ("with experience building") matches neither, and the title
+        prints twice."""
+        joined = join_summary(OPENING, "Backend Engineer with experience building APIs.")
+
+        assert joined == f"{OPENING} building APIs."
+
+    def test_a_repeated_title_alone_appears_once(self) -> None:
+        """Catches stripping the title only when "with" follows it, which
+        leaves "Backend Engineer building APIs" after the opening."""
+        joined = join_summary(OPENING, "Backend Engineer building APIs.")
+
+        assert joined == f"{OPENING} building APIs."
+
+    def test_a_word_that_merely_starts_like_the_title_is_kept(self) -> None:
+        """Catches a bare prefix match, which would cut "Backend Engineering
+        teams" down to "ing teams"."""
+        joined = join_summary(OPENING, "Backend Engineering teams led.")
+
+        assert joined == f"{OPENING}. Backend Engineering teams led."
+
     def test_leading_punctuation_is_dropped(self) -> None:
         """Catches ". ," on the page."""
         assert join_summary(OPENING, ", building APIs.") == f"{OPENING} building APIs."

@@ -12,6 +12,8 @@ cite. Dates say when someone worked, not which field the work belongs to.
 
 from __future__ import annotations
 
+import re
+
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.compose.cache import TitleCache
 from lazyapply_core.compose.keys import pick_key
@@ -23,6 +25,9 @@ MIN_YEARS = 3
 
 _LEADING = " \n\t,.;:-–—…"
 """What a continuation may open with that must not follow the opening."""
+
+_REWORDED_TAIL = re.compile(r"^with\s+(?:\d+\+?\s+years\s+of\s+)?experience\b", re.IGNORECASE)
+"""A duration phrase after a repeated title, with or without the number."""
 
 
 def opening_for(
@@ -55,13 +60,24 @@ def opening_for(
 
 
 def _without_repeat(opening: str, rest: str) -> str:
-    """``rest`` minus a copy of the opening, or of the end of it from "with"."""
+    """``rest`` minus a copy of the opening, of its end from "with", or of its title.
+
+    A model told not to repeat the title still sometimes does, rewording the
+    rest ("Title with experience building"), which matches neither copy above.
+    """
     tail = opening[opening.rfind(" with ") + 1 :]
     for repeated in (opening, tail):
         if rest.lower().startswith(repeated.lower()):
             return rest[len(repeated) :].lstrip(_LEADING)
 
-    return rest
+    title = opening[: opening.rfind(" with ")]
+    after_title = rest[len(title) :]
+    if not title or not rest.lower().startswith(title.lower()):
+        return rest
+    if after_title[:1].isalnum():
+        return rest
+
+    return _REWORDED_TAIL.sub("", after_title.lstrip(_LEADING), count=1).lstrip(_LEADING)
 
 
 def _picked(
