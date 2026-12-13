@@ -36,9 +36,12 @@ core/src/lazyapply_core/
                   position, whole CVs per plan_key, both under .cache/ and both inspectable by hand
     verify/       content checks, split by what they read
     render/       layout, measurement, the trim loop, WeasyPrint
+    revise/       steering a stored CV: closed menu of moves, term lists, page surgery, one move
+                  applied and checked. Each revision is a new version; undo moves a pointer
   evals/          golden set, recall@k, MRR
-  service/        the pipeline as plain functions: check_fit, plan_cv, generate_cv. Takes text and
-                  loaded objects, returns domain types, prints nothing. The CLI is a caller
+  service/        the pipeline as plain functions: check_fit, plan_cv, generate_cv, revise_cv, undo_cv,
+                  available_moves. Takes text and loaded objects, returns domain types, prints
+                  nothing. The CLI is a caller
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service
@@ -64,8 +67,11 @@ uv run lazyapply search "react"   semantic search over stored evidence
 uv run lazyapply fit <role.txt>   the verdict, with citations and gaps
 uv run lazyapply plan <role.txt>  what the composer would be asked to write, and the cache key
 uv run lazyapply cv <role.txt>    render the tailored CV to PDF
+uv run lazyapply moves <key>      what may be changed on a stored CV (key is printed by cv)
+uv run lazyapply revise <key> --target bullet:<position>:<i> --move shorter   or --undo
 uv run lazyapply eval             recall@k and MRR over the golden set
-uv run lazyapply eval --cv        the CV assertions: facts, coverage, pages, cache hits
+uv run lazyapply eval --cv        the CV assertions: facts, coverage, pages, cache hits, and every
+                                  offered revision move accepted
 uv run lazyapply cost             spend, from the telemetry log
 ```
 

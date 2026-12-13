@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import typer
 
+from lazyapply_core.cli._eval_revise import ReviseMetrics
 from lazyapply_core.config import Settings
 from lazyapply_core.evals.cv import CvMetrics
 from lazyapply_core.evals.runner import MatchingScore, RetrievalScore, ThresholdMargin
@@ -162,3 +163,22 @@ def print_cv(metrics: tuple[CvMetrics, ...], model: str) -> None:
             f"{item.cache_hits}/{item.cache_total} positions"
         )
         typer.echo(f"    cost  cold ${item.cold_cost:.2f}, warm ${item.warm_cost:.2f}")
+
+
+def print_revisions(metrics: tuple[ReviseMetrics, ...]) -> None:
+    """One block per posting: the menu's promise, then what broke it."""
+    typer.secho("\nRevisions  (fake composer)", bold=True)
+
+    for item in metrics:
+        typer.echo(f"\n{item.role}")
+        if item.tried == 0:
+            typer.echo("    no CV for this posting, nothing to revise")
+            continue
+        accepted = item.tried - len(item.refused)
+        mark = _mark(not item.refused)
+        typer.echo(f"  {mark} offered moves accepted   {accepted}/{item.tried}")
+        for line in item.refused:
+            typer.echo(f"      refused  {line}")
+        typer.echo(f"  {_mark(item.uncited == 0)} uncited lines          {item.uncited}")
+        if item.repeat_hit is not None:
+            typer.echo(f"  {_mark(item.repeat_hit)} repeat is a cache hit")

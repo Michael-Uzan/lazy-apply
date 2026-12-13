@@ -118,7 +118,8 @@ class TestCv:
         result = run("--cv", cache=seeded_cache)
         assert result.exit_code == 0, result.output
         assert "✗" not in result.output
-        assert result.output.count("✓") == 4
+        assert result.output.count("✓") == 4 + 3, "four CV assertions, three revision ones"
+        assert "Revisions" in result.output
 
     def test_reports_both_costs_without_asserting_them(self, seeded_cache: Path) -> None:
         """Catches a cost printed as a pass/fail line: cost is reported, not
