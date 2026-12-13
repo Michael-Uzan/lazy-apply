@@ -20,11 +20,14 @@ from __future__ import annotations
 
 import re
 
+from lazyapply_core.compose.base import ProjectDigest
 from lazyapply_core.compose.schema import (
     ComposedBullet,
     ComposedSummary,
     PickedTitle,
     PositionBullets,
+    ProjectPick,
+    RankedProjects,
 )
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
 
@@ -47,6 +50,7 @@ class FakeComposer:
         self.positions = 0
         self.summaries = 0
         self.picks = 0
+        self.ranks = 0
 
     @property
     def model_id(self) -> str:
@@ -63,6 +67,15 @@ class FakeComposer:
         entry = shared.index(best) + 1 if best else None
 
         return PickedTitle(entry=entry)
+
+    def rank_projects(self, role: Role, candidates: tuple[ProjectDigest, ...]) -> RankedProjects:
+        """Alphabetical by id: deterministic, and says nothing about fit."""
+        self.ranks += 1
+        ordered = sorted(candidates, key=lambda digest: digest.position_id)
+
+        return RankedProjects(
+            order=[ProjectPick(position_id=d.position_id, reason="offline") for d in ordered]
+        )
 
     def write_position(
         self,

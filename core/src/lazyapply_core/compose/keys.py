@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import re
 
+from lazyapply_core.compose.base import ProjectDigest
 from lazyapply_core.domain import Evidence, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
@@ -38,7 +39,11 @@ PROMPT_VERSION = 3
 """Bumped whenever a compose prompt changes. In the key because the same
 inputs through a different prompt are different output."""
 
-TEMPLATE_VERSION = 3
+PROJECT_RANK_PROMPT_VERSION = 1
+"""Bumped whenever the ranking prompt changes. Separate from ``PROMPT_VERSION``:
+retuning how projects are ranked must not repay every composed bullet."""
+
+TEMPLATE_VERSION = 4
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 
@@ -100,6 +105,28 @@ def pick_key(
     return content_hash("|".join(parts))
 
 
+def ranking_key(
+    role_id: str,
+    candidates: tuple[ProjectDigest, ...],
+    *,
+    model_id: str,
+    prompt_version: int = PROJECT_RANK_PROMPT_VERSION,
+) -> str:
+    """Identify one ranking of projects for a posting.
+
+    Folds in every block line, so rewording a project's evidence re-asks.
+    Candidates sorted by id: the ranking is of a set, and the order they were
+    offered in carries no meaning.
+    """
+    parts = [role_id]
+    for digest in sorted(candidates, key=lambda candidate: candidate.position_id):
+        parts.append(digest.position_id)
+        parts.extend(digest.blocks)
+    parts.extend([model_id, str(prompt_version)])
+
+    return content_hash("|".join(parts))
+
+
 def plan_key(
     plan: SelectionPlan,
     *,
@@ -123,5 +150,11 @@ def plan_key(
         position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version)
         for p in plan.positions
     )
-    parts = [*keys, plan.profile_version, plan.summary_opening, str(template_version)]
+    parts = [
+        *keys,
+        plan.profile_version,
+        plan.summary_opening,
+        ",".join(plan.project_order),
+        str(template_version),
+    ]
     return content_hash("|".join(parts))

@@ -21,9 +21,8 @@ state optional -- and the CLI already has the gap list from ``fit`` to print.
 
 Content verification is the third cycle: ``verify`` can send failing
 positions back through ``compose`` once (``REPAIR_LIMIT``), the same bound
-``after_verify`` enforces for the same reason the render loop bounds its own
-cycle at five -- a model that cannot ground a claim will not ground it on a
-later ask either, and asking anyway spends money to find that out.
+the render loop puts on its own cycle -- a model that cannot ground a claim
+will not ground it on a later ask. ``fill`` runs after ``render``.
 """
 
 from __future__ import annotations
@@ -38,6 +37,7 @@ from lazyapply_core.compose.nodes import (
     ComposeState,
     assemble,
     compose_node,
+    fill_node,
     persist,
     recheck_coverage,
     render,
@@ -73,6 +73,7 @@ def build_graph(composer: Composer) -> Any:
     graph.add_node("verify", verify)
     graph.add_node("repair", repair)
     graph.add_node("render", render)
+    graph.add_node("fill", fill_node(composer))
     graph.add_node("coverage", recheck_coverage)
     graph.add_node("persist", persist)
 
@@ -87,7 +88,8 @@ def build_graph(composer: Composer) -> Any:
         {"render": "render", "repair": "repair", "give_up": END},
     )
     graph.add_edge("repair", "compose")
-    graph.add_edge("render", "coverage")
+    graph.add_edge("render", "fill")
+    graph.add_edge("fill", "coverage")
     graph.add_conditional_edges("coverage", after_coverage, {"persist": "persist", "give_up": END})
     graph.add_edge("persist", END)
 

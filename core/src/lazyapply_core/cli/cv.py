@@ -29,11 +29,11 @@ from lazyapply_core.cli._shared import (
 )
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import CompositionError
-from lazyapply_core.compose.cache import BulletCache, TitleCache
+from lazyapply_core.compose.cache import BulletCache, ProjectRankCache, TitleCache
 from lazyapply_core.compose.estimate import CostEstimate
 from lazyapply_core.compose.experience import opening_for
 from lazyapply_core.compose.keys import plan_key
-from lazyapply_core.compose.pipeline import compose_cv, plan_for
+from lazyapply_core.compose.pipeline import compose_cv, plan_for, with_projects
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.measured import RenderedCv
@@ -193,6 +193,7 @@ def _compose(
         cache=BulletCache(settings.bullets_cache),
         store=CvStore(settings.cvs_cache),
         titles=TitleCache(settings.titles_cache),
+        ranks=ProjectRankCache(settings.project_ranks_cache),
     )
 
     return result.rendered, result.trims, result.estimate, result.reused
@@ -228,18 +229,28 @@ def plan(
         # whose employer is not in profile.json, which is a data mistake for
         # the user to fix and must read as one rather than as a traceback.
         opening = ""
+        composer = build_composer(settings, fake=fake, run=run)
         if report.verdict is Verdict.GENERATE:
-            composer = build_composer(settings, fake=fake, run=run)
             cache = TitleCache(settings.titles_cache)
             opening = opening_for(role, profile, composer=composer, cache=cache)
+        by_id = {ev.evidence_id: ev for ev in evidence}
         selection = plan_for(
             report=report,
             role=role,
             profile=profile,
-            evidence={ev.evidence_id: ev for ev in evidence},
+            evidence=by_id,
             now=current_month(),
             opening=opening,
         )
+        if report.verdict is Verdict.GENERATE:
+            selection = with_projects(
+                selection,
+                role=role,
+                profile=profile,
+                evidence=by_id,
+                composer=composer,
+                ranks=ProjectRankCache(settings.project_ranks_cache),
+            )
     except (
         ParseError,
         ExtractionError,
@@ -260,6 +271,9 @@ def plan(
         for entry in position.entries:
             ids = ", ".join(entry.evidence_ids)
             typer.echo(f"  rank {entry.rank}  {entry.requirement_id:<28}  {ids}")
+
+    if selection.project_order:
+        typer.echo(f"\nprojects ranked  {', '.join(selection.project_order)}")
 
     _print_cuts(selection)
 

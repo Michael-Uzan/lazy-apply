@@ -320,3 +320,20 @@ class TestTheSchemaRetry:
         assert len(client.messages.calls) == 2
         assert written.text == "Did things."
         assert client.messages.calls[1]["system"] == SUMMARY_SYSTEM
+
+
+class TestRankingCall:
+    def test_the_request_asks_for_ranked_projects_as_structured_output(self) -> None:
+        """Catches a free-text ranking parsed by hand, where an id the model
+        was never offered could slip through unremarked."""
+        from lazyapply_core.compose.base import ProjectDigest
+        from lazyapply_core.compose.schema import ProjectPick, RankedProjects
+
+        ranked = RankedProjects(order=[ProjectPick(position_id="hlid", reason="agents")])
+        client = FakeClient(ranked)
+        digest = ProjectDigest(position_id="hlid", name="Hlid", blocks=("Agent loop [llm]",))
+
+        result = composer(client).rank_projects(ROLE, (digest,))
+
+        assert result == ranked
+        assert client.messages.calls[0]["output_format"] is RankedProjects

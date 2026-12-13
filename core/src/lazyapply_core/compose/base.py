@@ -11,11 +11,14 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from pydantic import BaseModel, ConfigDict
+
 from lazyapply_core.compose.schema import (
     ComposedBullet,
     ComposedSummary,
     PickedTitle,
     PositionBullets,
+    RankedProjects,
 )
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
 
@@ -33,6 +36,21 @@ class CompositionError(Exception):
     would collapse that distinction -- the same reason ``domain.violation``
     exists at all.
     """
+
+
+class ProjectDigest(BaseModel):
+    """What the ranker is shown of one project: its name and what its blocks are about.
+
+    Block titles and tags only, never the prose. The ranking needs to know what
+    a project *is*, and the prose is both the cost and the private part.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    position_id: str
+    name: str
+    blocks: tuple[str, ...]
+    """One line per evidence block: ``title [tag, tag]``."""
 
 
 class Composer(Protocol):
@@ -53,6 +71,9 @@ class Composer(Protocol):
 
     def pick_title(self, role: Role, titles: tuple[str, ...]) -> PickedTitle:
         """Choose which of ``titles``, numbered from 1, the posting is for."""
+
+    def rank_projects(self, role: Role, candidates: tuple[ProjectDigest, ...]) -> RankedProjects:
+        """Order ``candidates`` by how well each fits the posting, best first."""
 
     def write_position(
         self,

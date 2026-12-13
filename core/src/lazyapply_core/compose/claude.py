@@ -22,13 +22,20 @@ from collections.abc import Mapping
 from time import perf_counter
 from typing import Any, TypeVar
 
-from lazyapply_core.compose.base import CompositionError
-from lazyapply_core.compose.brief import render_pick, render_position, render_summary
+from lazyapply_core.compose.base import CompositionError, ProjectDigest
+from lazyapply_core.compose.brief import (
+    render_pick,
+    render_position,
+    render_ranking,
+    render_summary,
+)
 from lazyapply_core.compose.prompts import (
     PICK_SYSTEM,
     PICK_USER,
     POSITION_SYSTEM,
     POSITION_USER,
+    RANK_SYSTEM,
+    RANK_USER,
     RETRY_FEEDBACK,
     SUMMARY_SYSTEM,
     SUMMARY_USER,
@@ -38,6 +45,7 @@ from lazyapply_core.compose.schema import (
     ComposedSummary,
     PickedTitle,
     PositionBullets,
+    RankedProjects,
 )
 from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
@@ -104,6 +112,14 @@ class ClaudeComposer:
             system=PICK_SYSTEM,
             prompt=PICK_USER.format(brief=render_pick(role, titles)),
             output_format=PickedTitle,
+        )
+
+    def rank_projects(self, role: Role, candidates: tuple[ProjectDigest, ...]) -> RankedProjects:
+        """The candidates in order of fit. Ids are checked by ``compose.rank``."""
+        return self._call(
+            system=RANK_SYSTEM,
+            prompt=RANK_USER.format(brief=render_ranking(role, candidates)),
+            output_format=RankedProjects,
         )
 
     def write_position(

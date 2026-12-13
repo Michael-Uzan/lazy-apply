@@ -25,6 +25,30 @@ the same fallback and a knob with four definitions is four knobs.
 DEFAULT_REQUEST_TIMEOUT_S = 60.0
 """Default for ``Settings.request_timeout_s``. See it for the reasoning."""
 
+MIN_PROJECTS = 2
+"""How many projects a CV carries where the profile has them.
+
+A posting that matched one project (or none) still shows two: even a project
+the posting never asked about says what its owner builds, and a CV with no
+project reads as a candidate with nothing built outside work."""
+
+MAX_ADDED_PROJECTS = 4
+"""The most projects the room fill adds beyond what the plan already carries.
+
+A ceiling on composer calls, not on the page: each added project is one call
+and only the render says whether the page has room, so a roomy page stops here
+rather than at the end of the ranking. Four, so a CV that matched one project
+and was floored to two can reach six -- more than that is a portfolio, not a
+CV."""
+
+MAX_LINK_PROJECTS = 6
+"""The most projects named on the link line.
+
+Measured on the example profile: a project with one link prints as just its
+name, and one with two adds ``(App)``; with that mix the one-line budget holds
+about six. So six is a ceiling on the work done, not what keeps the line to
+one row -- ``compose.link_line`` drops from the tail until a real line fits."""
+
 MAX_POSITIONS = 7
 """The most employment positions a CV carries.
 
@@ -146,6 +170,11 @@ class Settings(BaseSettings):
         """Composed bullets, keyed by ``position_key``. One file per position
         per (evidence, requirements, model, prompt) combination."""
         return self.cache_dir / "bullets"
+
+    @property
+    def project_ranks_cache(self) -> Path:
+        """Which order the profile's projects were ranked in for each posting."""
+        return self.cache_dir / "project-ranks"
 
     @property
     def titles_cache(self) -> Path:

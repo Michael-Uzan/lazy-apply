@@ -43,7 +43,7 @@
 </ul>
 {% endif %}
 
-{% if content.projects %}
+{% if content.projects or content.more_projects %}
 <h2>Projects</h2>
 {% for entry in content.projects %}
 <p class="entry-head">
@@ -54,6 +54,15 @@
   {% for bullet in entry.bullets %}<li data-budget="{{ bullet.budget }}">{{ bullet.text }}</li>{% endfor %}
 </ul>
 {% endfor %}
+{% if content.more_projects %}
+<p class="more-projects" data-budget="project_links">
+  {%- for entry in content.more_projects %}
+  {%- if not loop.first %} | {% endif %}
+  {%- if entry.links %}<a href="{{ entry.links[0].url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}
+  {%- if entry.links | length > 1 %} ({% for link in entry.links[1:] %}{% if not loop.first %}, {% endif %}<a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}){% endif %}
+  {%- endfor %}
+</p>
+{% endif %}
 {% endif %}
 
 {% if profile.hobbies %}

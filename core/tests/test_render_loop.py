@@ -17,7 +17,7 @@ from collections.abc import Sequence
 import pytest
 
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.loop import _expected_urls, render_to_fit
+from lazyapply_core.compose.render.loop import expected_urls, render_to_fit
 from lazyapply_core.compose.render.trim import TRIM_LIMIT
 from lazyapply_core.compose.render.weasy import render_pdf
 from lazyapply_core.domain import (
@@ -257,7 +257,7 @@ def project(**overrides) -> CvContent:
 
 
 class TestExpectedUrls:
-    """``_expected_urls`` is asserted directly, not only through the loop.
+    """``expected_urls`` is asserted directly, not only through the loop.
 
     An end-to-end "no violation" assertion alone cannot tell a correct
     expected set from a link check that was accidentally disabled: both are
@@ -274,7 +274,7 @@ class TestExpectedUrls:
             email="jane@example.com",
             links=(Link(label="GitHub", url="https://github.com/janedoe"),),
         )
-        assert _expected_urls(profile, project()) == frozenset(
+        assert expected_urls(profile, project()) == frozenset(
             {"https://github.com/janedoe", CODE_URL, APP_URL}
         )
 
@@ -290,7 +290,7 @@ class TestExpectedUrls:
                 )
             }
         )
-        assert _expected_urls(profile, content) == frozenset({"https://northwind.example.com"})
+        assert expected_urls(profile, content) == frozenset({"https://northwind.example.com"})
 
     def test_a_job_the_page_leaves_out_is_not_expected(self, profile) -> None:
         """Catches expecting every profile position's URL. A job with no
@@ -305,7 +305,7 @@ class TestExpectedUrls:
         )
         with_job = profile.model_copy(update={"positions": (absent,)})
 
-        assert _expected_urls(with_job, cv(1)) == frozenset()
+        assert expected_urls(with_job, cv(1)) == frozenset()
 
 
 class TestLinkFidelity:
