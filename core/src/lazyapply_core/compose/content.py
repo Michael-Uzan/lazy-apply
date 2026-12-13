@@ -97,7 +97,15 @@ def _entry(position: PositionPlan, written: PositionBullets) -> CvEntry:
                 f"asked about -- it has no rank to inherit, so the trim loop "
                 f"could not order it against the rest of the page"
             )
-        cv_bullets.append(CvBullet(text=bullet.text, rank=rank, budget=_budget(is_project, index)))
+        cv_bullets.append(
+            CvBullet(
+                text=bullet.text,
+                rank=rank,
+                budget=_budget(is_project, index),
+                requirement_id=bullet.requirement_id,
+                evidence_ids=tuple(bullet.evidence_ids),
+            )
+        )
 
     return CvEntry(
         label=position.label,

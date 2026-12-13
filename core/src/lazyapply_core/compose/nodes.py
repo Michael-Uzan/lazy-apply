@@ -448,6 +448,7 @@ def _manifest(state: ComposeState) -> CvManifest:
         plan_key=state["plan_key"],
         role_id=role.role_id,
         role_title=role.title,
+        role=role,
         company=role.company or "",
         profile_version=state["report"].profile_version,
         template_version=TEMPLATE_VERSION,
@@ -482,13 +483,16 @@ def _bullets_of(
 ) -> dict[str, PositionBullets]:
     """The written bullets, narrowed to the lines still on the page.
 
-    Trimming removes ``CvBullet``s, which carry no requirement id -- the
-    coverage check needs ``ComposedBullet``s, which do. Matching on the text
-    is how the two are joined, and the text is exactly what trim never
-    changes: it drops whole bullets and never rewrites one.
+    Trimming removes ``CvBullet``s and the coverage check needs
+    ``ComposedBullet``s. They are joined on requirement and text together: text
+    alone kept a trimmed line alive whenever another requirement was answered by
+    the same sentence, and trim never rewrites a line, so both halves survive
+    untouched.
     """
-    surviving = {bullet.text for bullet in content.all_bullets}
+    surviving = {(bullet.requirement_id, bullet.text) for bullet in content.all_bullets}
     return {
-        position_id: PositionBullets(bullets=[b for b in bullets.bullets if b.text in surviving])
+        position_id: PositionBullets(
+            bullets=[b for b in bullets.bullets if (b.requirement_id, b.text) in surviving]
+        )
         for position_id, bullets in written.items()
     }

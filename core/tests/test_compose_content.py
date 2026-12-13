@@ -253,3 +253,14 @@ def test_the_shared_fixture_builds_a_renderable_content(
     content = content_fixtures["content"]
     assert content.summary
     assert content.all_bullets
+
+
+class TestProvenance:
+    def test_a_built_bullet_keeps_the_ids_it_was_written_from(self) -> None:
+        """Catches a bridge that copies the prose and drops the citation: the
+        stored CV would then have nothing to revise a line from."""
+        plan = plan_of(employer(entries=(entry("a", 0),)))
+        content = build_content(plan, bullets={"northwind": written(("a", "A"))}, summary="s")
+
+        [bullet] = content.all_bullets
+        assert (bullet.requirement_id, bullet.evidence_ids) == ("a", ("ev_test__a",))
