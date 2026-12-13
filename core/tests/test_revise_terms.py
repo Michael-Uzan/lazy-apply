@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from lazyapply_core.compose.revise.terms import emphasis_terms, suggestions
+from lazyapply_core.compose.revise.terms import emphasis_terms, page_terms, suggestions
 from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Move, TargetKind
 
 NORTHWIND = "northwind-trading"
@@ -42,6 +42,21 @@ def _terms(fixtures: dict[str, Any], position_id: str = NORTHWIND) -> Any:
         evidence=fixtures["by_id"],
         role=fixtures["role"],
     )
+
+
+class TestPageTerms:
+    def test_the_summary_may_push_any_term_some_position_can_back(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a summary list taken from one position, which would hide
+        Orchid's Postgres from a summary that is written from every line."""
+        fixtures = content_fixtures
+        terms = page_terms(fixtures["content"], evidence=fixtures["by_id"], role=fixtures["role"])
+        northwind = _terms(fixtures).allowed
+        orchid = _terms(fixtures, "orchid-labs").allowed
+
+        assert set(northwind) | set(orchid) <= set(terms.allowed)
+        assert not set(terms.allowed) & {g.term for g in terms.greyed}
 
 
 class TestEmphasisTerms:

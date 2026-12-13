@@ -56,6 +56,17 @@ The largest count ``compose.quota`` measured fitting one page, at one bullet
 each. Past it nothing in the pipeline keeps the page to one.
 """
 
+MAX_REVISIONS_PER_CV = 20
+"""The most revisions one stored CV accepts, abandoned branches included.
+
+Twenty is a ceiling on the work and the disk, not a judgement about taste: a
+revision is one model call, one render and a directory of four files, and a CV
+steered twenty times is one the user should regenerate. Counted over every
+version of a ``plan_key`` rather than from the current one, so undoing and
+revising again is not a way round it. Undo does not count: a cap that locks a
+user out of going back is worse than none.
+"""
+
 MAX_YEARS_BACK = 15
 """A job that ended longer ago than this is left off.
 
@@ -182,6 +193,11 @@ class Settings(BaseSettings):
     def titles_cache(self) -> Path:
         """Which declared title was picked for each posting."""
         return self.cache_dir / "titles"
+
+    @property
+    def revisions_cache(self) -> Path:
+        """Revised bullets and summaries, keyed by what the model was shown."""
+        return self.cache_dir / "revisions"
 
     @property
     def cvs_cache(self) -> Path:

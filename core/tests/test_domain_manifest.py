@@ -90,3 +90,17 @@ class TestRole:
         restored = CvManifest.model_validate_json(original.model_dump_json())
 
         assert restored.role == original.role
+
+
+class TestParent:
+    def test_a_manifest_written_before_revisions_has_no_parent(self) -> None:
+        """Catches a required ``parent``: every CV already on disk would stop
+        parsing, and the store would treat the whole cache as a miss."""
+        assert manifest().parent is None
+
+    def test_the_parent_survives_a_round_trip(self) -> None:
+        """Catches a parent that is dropped on write, which would make undo
+        after a restart refuse a version it can plainly go back from."""
+        again = CvManifest.model_validate_json(manifest(parent=1).model_dump_json())
+
+        assert again.parent == 1

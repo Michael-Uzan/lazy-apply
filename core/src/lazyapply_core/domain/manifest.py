@@ -69,6 +69,14 @@ class CvManifest(BaseModel):
     created_at: str
     bullets: tuple[ManifestBullet, ...] = ()
 
+    parent: int | None = None
+    """The version this one was revised from, or None for a CV as generated.
+
+    Undo goes here rather than to the version number below this one. After
+    v1 -> v2 -> undo -> v3, "one lower" is v2, the revision the user had
+    already taken back; the version a revision came from is the one undo means.
+    """
+
     input_tokens: int = 0
     output_tokens: int = 0
     """Roughly what composing this CV took, so a reuse can say what it saved.

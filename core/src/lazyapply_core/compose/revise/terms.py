@@ -105,6 +105,28 @@ def emphasis_terms(
     return TermList(allowed=tuple(sorted(allowed)), greyed=greyed)
 
 
+def page_terms(content: CvContent, *, evidence: Mapping[str, Evidence], role: Role) -> TermList:
+    """The terms that may be pushed in the summary.
+
+    The summary is written from the page's lines, so a term is allowed when any
+    position on the page may be pushed on it, and greyed otherwise.
+    """
+    positions = dict.fromkeys(slot.position_id for slot in page_slots(content, evidence))
+    allowed = {
+        term
+        for position_id in positions
+        for term in emphasis_terms(
+            position_id, content=content, evidence=evidence, role=role
+        ).allowed
+    }
+    greyed = tuple(
+        GreyedTerm(term=term, reason="no line on this CV can back it")
+        for term in sorted(set(_role_terms(role, evidence)) - allowed)
+    )
+
+    return TermList(allowed=tuple(sorted(allowed)), greyed=greyed)
+
+
 def suggestions(
     content: CvContent,
     *,
