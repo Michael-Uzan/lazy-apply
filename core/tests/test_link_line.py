@@ -275,3 +275,23 @@ def test_the_reservation_is_replaced_by_the_real_line(content_fixtures) -> None:
 
     assert fitted.content.more_projects == ()
     assert "Stale" not in fitted.html
+
+
+def test_a_project_the_header_already_links_is_not_on_the_line(fit_fixtures_strong) -> None:
+    """Catches repeating a project the reader can already reach from the
+    header: the line is scarce room, and a second link to the same URL spends
+    it on nothing."""
+    header_url = "https://example.com/in-header"
+    extra = (
+        *_project("covered", links={"Code": "https://example.com/c", "App": header_url}),
+        *_project("other", links={"Code": "https://example.com/o"}),
+    )
+    plan, evidence = _planned(fit_fixtures_strong, *extra)
+    plan = plan.model_copy(update={"project_order": ("covered", "other")})
+    profile = fit_fixtures_strong["profile"].model_copy(
+        update={"links": (Link(label="Site", url=header_url),)}
+    )
+
+    entries = link_entries(plan, shown={"Lazy Apply"}, profile=profile, evidence=evidence)
+
+    assert [entry.label for entry in entries] == ["other"]
