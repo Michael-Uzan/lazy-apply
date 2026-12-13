@@ -1,0 +1,162 @@
+"""`lazyapply moves` -- what may be done to a stored CV, and `lazyapply revise`
+-- do one of it, or take the last one back.
+
+Both take the ``plan_key`` that ``cv`` prints. ``revise`` takes its target and
+move as text and builds a ``Revision`` from them, which is where an illegal pair
+(``summary`` with ``drop``) stops: the model that holds the menu refuses to be
+built. A pydantic error is not a sentence to show a user, so it is cut to its
+message here.
+
+Neither command takes free text. ``--term`` is the one string, and the service
+checks it against the list ``moves`` printed.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from pydantic import ValidationError
+
+from lazyapply_core.cli._shared import (
+    CacheDir,
+    DataDir,
+    Fake,
+    InMemory,
+    NoTelemetry,
+    abort,
+    run_for,
+    settings_for,
+)
+from lazyapply_core.domain import Revision
+from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.service import (
+    USER_ERRORS,
+    Moves,
+    available_moves,
+    build_deps,
+    revise_cv,
+    undo_cv,
+)
+
+PlanKey = Annotated[str, typer.Argument(help="The plan_key `lazyapply cv` printed.")]
+TargetOption = Annotated[
+    str | None,
+    typer.Option(
+        "--target", help="summary, bullet:<position>:<index> or project:<position> (see `moves`)."
+    ),
+]
+MoveOption = Annotated[
+    str | None,
+    typer.Option("--move", help="shorter, emphasize, different_example, regenerate, drop."),
+]
+TermOption = Annotated[
+    str | None, typer.Option("--term", help="With emphasize only: a term `moves` lists as allowed.")
+]
+Undo = Annotated[bool, typer.Option("--undo", help="Go back to the version this one came from.")]
+Out = Annotated[Path, typer.Option("--out", help="Where to write the PDF.")]
+
+
+def moves(
+    plan_key: PlanKey,
+    data_dir: DataDir = None,
+    cache_dir: CacheDir = None,
+    fake: Fake = False,
+    in_memory: InMemory = False,
+    no_telemetry: NoTelemetry = False,
+) -> None:
+    """List what can be done to a stored CV. No model call."""
+    settings = settings_for(data_dir, cache_dir)
+    run = run_for("moves", settings, no_telemetry=no_telemetry)
+
+    try:
+        profile = load_profile(settings.profile_path)
+        evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
+        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        menu = available_moves(plan_key, profile=profile, evidence=evidence, deps=deps)
+    except USER_ERRORS as exc:
+        raise abort(str(exc)) from exc
+
+    for item in menu.targets:
+        typer.echo(f"{item.target.spec()}  {', '.join(move.value for move in item.moves) or '-'}")
+        typer.echo(f"    {item.label[:90]}")
+
+    _print_terms(menu)
+    for suggestion in menu.suggestions:
+        revision = suggestion.revision
+        term = f" --term {revision.term}" if revision.term else ""
+        typer.echo(
+            f"\nsuggest  --target {revision.target.spec()} --move {revision.move.value}{term}"
+            f"\n    {suggestion.reason}"
+        )
+
+
+def _print_terms(menu: Moves) -> None:
+    """Allowed and greyed terms, once per position rather than once per line."""
+    shown: set[tuple[str, ...]] = set()
+    for item in menu.targets:
+        if item.terms is None or item.terms.allowed in shown:
+            continue
+        shown.add(item.terms.allowed)
+        where = item.target.position_id or "summary"
+        typer.echo(f"\nterms for {where}: {', '.join(item.terms.allowed) or '-'}")
+        for greyed in item.terms.greyed:
+            typer.echo(f"    not {greyed.term}: {greyed.reason}")
+
+
+def revise(
+    plan_key: PlanKey,
+    target: TargetOption = None,
+    move: MoveOption = None,
+    term: TermOption = None,
+    undo: Undo = False,
+    out: Out = Path("cv.pdf"),
+    data_dir: DataDir = None,
+    cache_dir: CacheDir = None,
+    fake: Fake = False,
+    in_memory: InMemory = False,
+    no_telemetry: NoTelemetry = False,
+) -> None:
+    """Revise a stored CV by one move, or undo the last revision.
+
+    Writes the live version's PDF to ``--out`` and says which version it is. A
+    refused move changes nothing.
+    """
+    if undo == (target is not None or move is not None):
+        raise abort("pass --target and --move, or --undo, but not both")
+    if not undo and (target is None or move is None):
+        raise abort("pass both --target and --move")
+
+    # Deferred for the reason ``cv`` defers it: WeasyPrint's native libraries.
+    from lazyapply_core.compose.render.weasy import FontUnavailableError, assert_fonts_available
+
+    user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
+    settings = settings_for(data_dir, cache_dir)
+    run = run_for("revise", settings, no_telemetry=no_telemetry)
+
+    try:
+        if undo:
+            stored = undo_cv(
+                plan_key, deps=build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+            )
+            out.write_bytes(stored.pdf)
+            typer.echo(f"wrote {out}  (restored version {stored.version})")
+            return
+
+        assert target is not None and move is not None
+        revision = Revision.parse(target, move, term)
+        assert_fonts_available()
+        profile = load_profile(settings.profile_path)
+        evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
+        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        revised = revise_cv(plan_key, revision, profile=profile, evidence=evidence, deps=deps)
+    except ValidationError as exc:
+        raise abort(str(exc.errors()[0]["msg"]).removeprefix("Value error, ")) from exc
+    except user_errors as exc:
+        raise abort(str(exc)) from exc
+
+    out.write_bytes(revised.pdf)
+    from_cache = ", from cache" if revised.reused else ""
+    typer.echo(f"wrote {out}  (version {revised.version}{from_cache})")

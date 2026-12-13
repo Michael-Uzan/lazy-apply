@@ -67,6 +67,15 @@ class Target(BaseModel):
 
         return self
 
+    def spec(self) -> str:
+        """The text ``parse`` reads back: what the command line calls this target."""
+        if self.kind is TargetKind.BULLET:
+            return f"bullet:{self.position_id}:{self.index}"
+        if self.kind is TargetKind.PROJECT:
+            return f"project:{self.position_id}"
+
+        return "summary"
+
     @classmethod
     def parse(cls, text: str) -> Target:
         """``summary``, ``bullet:<position>:<index>`` or ``project:<position>``."""

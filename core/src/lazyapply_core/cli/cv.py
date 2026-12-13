@@ -116,11 +116,11 @@ def cv(
             )
             result = generate_cv(check, deps=deps, now=current_month(), max_spend=max_spend)
             rendered, trims = result.rendered, result.trims
-            estimate, reused = result.estimate, result.reused
+            estimate, reused, key = result.estimate, result.reused, result.plan_key
         else:
             profile = load_profile(settings.profile_path)
             rendered, trims = render_pdf(assemble(profile, placeholder_content(profile))), 0
-            estimate, reused = None, False
+            estimate, reused, key = None, False, None
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
@@ -135,6 +135,8 @@ def cv(
     trimmed = f", {trims} bullet{'s' if trims != 1 else ''} trimmed" if trims else ""
     from_store = ", reused" if reused else ""
     typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed}{from_store})")
+    if key is not None:
+        typer.echo(f"plan_key  {key}")
 
 
 def plan(

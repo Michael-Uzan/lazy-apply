@@ -119,3 +119,13 @@ class TestParse:
     def test_an_unknown_move_is_a_value_error(self) -> None:
         with pytest.raises(ValueError):
             Revision.parse("summary", "swap_project", None)
+
+
+class TestSpec:
+    @pytest.mark.parametrize(
+        "text", ["summary", "bullet:northwind-trading:2", "project:lazy-apply"]
+    )
+    def test_spec_is_what_parse_reads(self, text: str) -> None:
+        """Catches a printed target the command line cannot take back: the
+        `moves` table is where a user copies targets from."""
+        assert Target.parse(text).spec() == text
