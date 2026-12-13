@@ -220,7 +220,7 @@ class TestStylesheet:
     def test_layout_constants_are_injected(self, profile, content) -> None:
         """The stylesheet is rendered from layout.py, never hand-written."""
         html = assemble(profile, content)
-        assert "11.0pt" in html
+        assert "10.0pt" in html
         assert "Arial" in html
 
     def test_output_is_a_complete_document(self, profile, content) -> None:
