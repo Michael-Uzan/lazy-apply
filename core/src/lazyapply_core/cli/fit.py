@@ -24,18 +24,10 @@ from lazyapply_core.cli._shared import (
     run_for,
     settings_for,
 )
-from lazyapply_core.config import Settings
 from lazyapply_core.domain import FitReport, RequirementKind, Role, Verdict
-from lazyapply_core.embed import build_embedder
-from lazyapply_core.embed.base import EmbeddingError
-from lazyapply_core.evaluate import CitationError, EvaluationError, build_evaluator, evaluate_fit
-from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.pipeline import ingest as run_ingest
-from lazyapply_core.ingest.profile import load_profile, profile_version
-from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
-from lazyapply_core.retrieve.retriever import build_pack
-from lazyapply_core.store import build_store
-from lazyapply_core.telemetry import Run
+from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.service import USER_ERRORS, build_deps, check_fit
 
 RoleFile = Annotated[Path, typer.Argument(help="Plain-text job posting.")]
 TopK = Annotated[int, typer.Option("--top-k", help="Candidates retrieved per requirement.")]
@@ -75,66 +67,22 @@ def fit(
         raise abort(f"role file not found: {role_file}")
 
     try:
-        role, report = _pipeline(
-            role_file,
-            settings,
-            top_k=top_k,
-            fake=fake,
-            in_memory=in_memory,
-            run=run,
+        profile = load_profile(settings.profile_path)
+        evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
+        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        check = check_fit(
+            role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
         )
-    except (
-        ParseError,
-        ExtractionError,
-        EmbeddingError,
-        EvaluationError,
-        CitationError,
-        ValueError,
-    ) as exc:
+    except USER_ERRORS as exc:
         raise abort(str(exc)) from exc
 
+    role, report = check.role, check.report
     _print(role, report)
 
     if json_out is not None:
         json_out.parent.mkdir(parents=True, exist_ok=True)
         json_out.write_text(report.model_dump_json(indent=2))
         typer.echo(f"\nwrote {json_out}")
-
-
-def _pipeline(
-    role_file: Path,
-    settings: Settings,
-    *,
-    top_k: int,
-    fake: bool,
-    in_memory: bool,
-    run: Run,
-) -> tuple[Role, FitReport]:
-
-    profile = load_profile(settings.profile_path)
-    embedder = build_embedder(settings, fake=fake, run=run)
-    store = build_store(settings, in_memory=in_memory)
-    if in_memory and store.count() == 0:
-        run_ingest(settings, embedder=embedder, store=store)
-
-    role = extract_role(
-        role_file.read_text(),
-        extractor=build_extractor(settings, fake=fake, run=run),
-        cache_dir=settings.roles_cache,
-    )
-    pack = build_pack(
-        role, embedder=embedder, store=store, top_k=top_k, profile_id=profile.profile_id
-    )
-
-    report = evaluate_fit(
-        role,
-        pack,
-        profile,
-        evaluator=build_evaluator(settings, fake=fake, run=run),
-        thresholds=settings.thresholds,
-        profile_version=profile_version(profile),
-    )
-    return role, report
 
 
 def _print(role: Role, report: FitReport) -> None:

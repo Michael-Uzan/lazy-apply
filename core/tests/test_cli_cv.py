@@ -11,10 +11,12 @@ from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
 from lazyapply_core.cli._shared import current_month
-from lazyapply_core.cli.cv import _plan_inputs
 from lazyapply_core.compose.keys import plan_key
 from lazyapply_core.compose.pipeline import plan_for
 from lazyapply_core.config import REPO_ROOT, load_settings
+from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.service import build_deps, check_fit
 from lazyapply_core.telemetry import Run
 
 runner = CliRunner()
@@ -222,14 +224,17 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
     assert settings.composition_model == "claude-sonnet-4-5"
     assert settings.judgment_model != settings.composition_model
 
-    role, report, profile, evidence = _plan_inputs(
-        EXAMPLE / "roles/strong-match.txt",
-        settings,
+    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    profile = load_profile(settings.profile_path)
+    evidence = tuple(load_evidence_dir(settings.evidence_dir))
+    check = check_fit(
+        (EXAMPLE / "roles/strong-match.txt").read_text(),
+        profile=profile,
+        evidence={ev.evidence_id: ev for ev in evidence},
+        deps=deps,
         top_k=3,
-        fake=True,
-        in_memory=True,
-        run=Run.for_command("plan", settings, enabled=False),
     )
+    role, report = check.role, check.report
     selection = plan_for(
         report=report,
         role=role,
