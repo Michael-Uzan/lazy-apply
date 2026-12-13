@@ -72,3 +72,14 @@ class TestBulletBudget:
 
     def test_a_bullet_can_declare_another_budget(self) -> None:
         assert CvBullet(text="Shipped it.", rank=0, budget="project_what").budget == "project_what"
+
+
+class TestProvenance:
+    def test_a_bullet_carries_the_ids_it_was_written_from(self) -> None:
+        """Catches a bullet that forgets its citations: a revision of one
+        line needs the blocks it cites, and the page keeps only prose."""
+        bullet = CvBullet(
+            text="Shipped it.", rank=0, requirement_id="react", evidence_ids=("ev_a__b",)
+        )
+
+        assert (bullet.requirement_id, bullet.evidence_ids) == ("react", ("ev_a__b",))

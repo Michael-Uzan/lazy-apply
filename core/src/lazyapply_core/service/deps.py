@@ -19,7 +19,12 @@ from pathlib import Path
 
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import Composer, CompositionError
-from lazyapply_core.compose.cache import BulletCache, ProjectRankCache, TitleCache
+from lazyapply_core.compose.cache import (
+    BulletCache,
+    ProjectRankCache,
+    RevisionCache,
+    TitleCache,
+)
 from lazyapply_core.compose.store import CvStore
 from lazyapply_core.config import Settings, Thresholds
 from lazyapply_core.embed import build_embedder
@@ -65,6 +70,7 @@ class Deps:
     cvs: CvStore
     titles: TitleCache
     ranks: ProjectRankCache
+    revisions: RevisionCache
     run: Run
 
     fake: bool
@@ -96,6 +102,7 @@ def build_deps(settings: Settings, *, fake: bool, in_memory: bool, run: Run) -> 
         cvs=CvStore(settings.cvs_cache),
         titles=TitleCache(settings.titles_cache),
         ranks=ProjectRankCache(settings.project_ranks_cache),
+        revisions=RevisionCache(settings.revisions_cache),
         run=run,
         fake=fake,
     )

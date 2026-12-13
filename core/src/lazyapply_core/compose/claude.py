@@ -40,6 +40,13 @@ from lazyapply_core.compose.prompts import (
     SUMMARY_SYSTEM,
     SUMMARY_USER,
 )
+from lazyapply_core.compose.revise_brief import render_bullet_revision, render_summary_revision
+from lazyapply_core.compose.revise_prompts import (
+    REVISE_BULLET_SYSTEM,
+    REVISE_SUMMARY_SYSTEM,
+    REVISE_USER,
+    bullet_system,
+)
 from lazyapply_core.compose.schema import (
     ComposedBullet,
     ComposedSummary,
@@ -48,7 +55,7 @@ from lazyapply_core.compose.schema import (
     RankedProjects,
 )
 from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
-from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role
+from lazyapply_core.domain import Evidence, Move, PositionPlan, Profile, Role
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
@@ -163,6 +170,50 @@ class ClaudeComposer:
             output_format=ComposedSummary,
         )
 
+    def revise_bullet(
+        self,
+        move: Move,
+        *,
+        text: str,
+        requirement_id: str,
+        budget: str,
+        cited: tuple[Evidence, ...],
+        term: str | None,
+        role: Role,
+    ) -> ComposedBullet:
+        """One bullet again, as the move asks. The system prompt is the move."""
+        brief = render_bullet_revision(
+            text=text, requirement_id=requirement_id, cited=cited, term=term, role=role
+        )
+
+        return self._call(
+            system=_bullet_system(move, budget),
+            prompt=REVISE_USER.format(brief=brief),
+            output_format=ComposedBullet,
+        )
+
+    def revise_summary(
+        self,
+        move: Move,
+        *,
+        text: str,
+        bullets: tuple[ComposedBullet, ...],
+        term: str | None,
+        role: Role,
+        profile: Profile,
+        opening: str = "",
+    ) -> ComposedSummary:
+        """The summary again, as the move asks."""
+        brief = render_summary_revision(
+            text=text, bullets=bullets, term=term, role=role, profile=profile, opening=opening
+        )
+
+        return self._call(
+            system=_system(REVISE_SUMMARY_SYSTEM, move),
+            prompt=REVISE_USER.format(brief=brief),
+            output_format=ComposedSummary,
+        )
+
     def _call(self, *, system: str, prompt: str, output_format: type[T]) -> T:
         """One request, retried once if the schema comes back unsatisfied.
 
@@ -225,6 +276,27 @@ class ClaudeComposer:
             # reach compose.content as an object with no `bullets`.
             raise _SchemaError(f"{self._model} returned no structured output")
         return parsed
+
+
+def _system(table: Mapping[Move, str], move: Move) -> str:
+    """The summary prompt for ``move``, or an error naming it."""
+    _require_prompt(table, move)
+
+    return table[move]
+
+
+def _bullet_system(move: Move, budget: str) -> str:
+    """The bullet prompt for ``move`` at this line's budget."""
+    _require_prompt(REVISE_BULLET_SYSTEM, move)
+
+    return bullet_system(move, budget)
+
+
+def _require_prompt(table: Mapping[Move, str], move: Move) -> None:
+    """A move with no prompt is ``DROP`` or a pair ``Revision`` would not have
+    built; raising says so, where a KeyError would say only the word."""
+    if move not in table:
+        raise CompositionError(f"{move.value} has no prompt: it asks nothing of a model")
 
 
 def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:

@@ -59,7 +59,7 @@ def render_position(
         [
             f"<role>\n{role.title} at {role.company}\n</role>",
             _position_block(position),
-            _catalogue(_cited(position, evidence)),
+            catalogue(_cited(position, evidence)),
             _requirements(position, requirements),
         ]
     )
@@ -145,7 +145,7 @@ def _position_block(position: PositionPlan) -> str:
     return "\n".join(lines)
 
 
-def _catalogue(blocks: tuple[Evidence, ...]) -> str:
+def catalogue(blocks: tuple[Evidence, ...]) -> str:
     """The blocks, each once, with the id the bullet must cite.
 
     ``body`` rather than ``composed_text``: the composed form folds in the
@@ -169,13 +169,25 @@ def _requirements(position: PositionPlan, requirements: Mapping[str, Requirement
     """
     lines = ["<requirements>"]
     for entry in position.entries:
-        requirement = requirements.get(entry.requirement_id)
-        text = requirement.text if requirement is not None else entry.requirement_id
-        if entry.requirement_id == HISTORY_ID:
-            text = HISTORY_LINE
-        if is_fill_id(entry.requirement_id):
-            text = FILL_LINE
+        text = requirement_line(entry.requirement_id, requirements)
         lines.append(f"{entry.requirement_id}: {text}")
         lines.append(f"  write from: {', '.join(entry.evidence_ids)}")
     lines.append("</requirements>")
     return "\n".join(lines)
+
+
+def requirement_line(requirement_id: str, requirements: Mapping[str, Requirement]) -> str:
+    """What a line answering ``requirement_id`` is asked to say.
+
+    The two ids code makes up -- the history line and the project fill -- have
+    no requirement behind them and are told what is wanted in words. One
+    function so a revision is briefed on a line exactly as the first draft was.
+    """
+    if requirement_id == HISTORY_ID:
+        return HISTORY_LINE
+    if is_fill_id(requirement_id):
+        return FILL_LINE
+
+    requirement = requirements.get(requirement_id)
+
+    return requirement.text if requirement is not None else requirement_id

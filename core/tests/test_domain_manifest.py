@@ -5,7 +5,7 @@ was aimed at, which profile it was built from, or which template laid it out.
 The manifest is what makes "reuse this" a decision rather than a guess.
 """
 
-from lazyapply_core.domain import CvManifest, ManifestBullet
+from lazyapply_core.domain import CvManifest, ManifestBullet, Role
 
 
 def manifest(**overrides: object) -> CvManifest:
@@ -14,6 +14,13 @@ def manifest(**overrides: object) -> CvManifest:
         "role_id": "207aace0a6157aff",
         "role_title": "Senior Full-Stack Engineer",
         "company": "Meridian Systems",
+        "role": Role(
+            role_id="207aace0a6157aff",
+            title="Senior Full-Stack Engineer",
+            company="Meridian Systems",
+            raw_text="posting",
+            requirements=(),
+        ),
         "profile_version": "f9bf16560de73b1e",
         "template_version": 1,
         "created_at": "2026-11-23T20:04:00Z",
@@ -71,3 +78,29 @@ class TestRoundTrip:
         not serialise -- the reason created_at is a string here rather than a
         datetime."""
         assert CvManifest.model_validate_json(manifest().model_dump_json()) == manifest()
+
+
+class TestRole:
+    def test_the_role_survives_a_json_round_trip(self) -> None:
+        """Catches a manifest that keeps only the role's id: a revision then
+        depends on a cache the user may have cleared, and cannot read the
+        requirements it must keep covered."""
+        original = manifest()
+
+        restored = CvManifest.model_validate_json(original.model_dump_json())
+
+        assert restored.role == original.role
+
+
+class TestParent:
+    def test_a_manifest_written_before_revisions_has_no_parent(self) -> None:
+        """Catches a required ``parent``: every CV already on disk would stop
+        parsing, and the store would treat the whole cache as a miss."""
+        assert manifest().parent is None
+
+    def test_the_parent_survives_a_round_trip(self) -> None:
+        """Catches a parent that is dropped on write, which would make undo
+        after a restart refuse a version it can plainly go back from."""
+        again = CvManifest.model_validate_json(manifest(parent=1).model_dump_json())
+
+        assert again.parent == 1

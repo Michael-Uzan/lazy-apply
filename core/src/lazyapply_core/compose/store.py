@@ -148,7 +148,7 @@ def _read(version_dir: Path, number: int) -> StoredCv | None:
     if not all((version_dir / name).is_file() for name in _FILES):
         return None
     try:
-        return StoredCv(
+        stored = StoredCv(
             pdf=(version_dir / _PDF).read_bytes(),
             html=(version_dir / _HTML).read_text(),
             content=CvContent.model_validate_json((version_dir / _CONTENT).read_text()),
@@ -157,3 +157,7 @@ def _read(version_dir: Path, number: int) -> StoredCv | None:
         )
     except (OSError, ValidationError, UnicodeDecodeError):
         return None
+
+    unsourced = any(not bullet.evidence_ids for bullet in stored.content.all_bullets)
+
+    return None if unsourced else stored

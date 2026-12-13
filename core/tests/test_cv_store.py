@@ -203,3 +203,19 @@ class TestPartialWrites:
         (tmp_path / "key123" / "v1" / "cv.html").write_bytes(b"<html>\xff\xfe")
 
         assert CvStore(tmp_path).get("key123") is None
+
+
+class TestProvenanceIsRequired:
+    def test_content_stored_without_provenance_is_a_miss(
+        self, tmp_path: Path, content: CvContent
+    ) -> None:
+        """Catches a default that lets a CV stored before this slice load with
+        empty ids, then fail later at revise time with a message about
+        evidence instead of a plain recompute."""
+        store = CvStore(tmp_path)
+        _put(store, content)
+        path = tmp_path / "key123" / "v1" / "content.json"
+        stripped = path.read_text().replace('"evidence_ids"', '"unrelated"')
+        path.write_text(stripped)
+
+        assert store.get("key123") is None

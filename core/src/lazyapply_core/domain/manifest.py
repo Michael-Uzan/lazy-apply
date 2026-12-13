@@ -27,6 +27,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
+from lazyapply_core.domain.role import Role
+
 
 class ManifestBullet(BaseModel):
     """One line's provenance: what it answered, from what, written when."""
@@ -53,6 +55,11 @@ class CvManifest(BaseModel):
     role_id: str
 
     role_title: str
+    role: Role
+    """The posting's decomposition, kept with the CV. A revision needs the
+    requirements to keep coverage honest, and reading them from the roles cache
+    would make a stored CV depend on a directory the user is free to clear."""
+
     company: str
     """The posting in words as well as by hash. "Reuse the CV you made for
     Meridian Systems?" cannot be asked from a role_id."""
@@ -61,6 +68,14 @@ class CvManifest(BaseModel):
     template_version: int
     created_at: str
     bullets: tuple[ManifestBullet, ...] = ()
+
+    parent: int | None = None
+    """The version this one was revised from, or None for a CV as generated.
+
+    Undo goes here rather than to the version number below this one. After
+    v1 -> v2 -> undo -> v3, "one lower" is v2, the revision the user had
+    already taken back; the version a revision came from is the one undo means.
+    """
 
     input_tokens: int = 0
     output_tokens: int = 0

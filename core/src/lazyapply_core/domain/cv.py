@@ -1,7 +1,8 @@
 """What the renderer is handed.
 
-This is a view-model, not a decision. It carries no Requirement, no
-FitReport and no evidence ids -- only text, labels and a rank. Whoever builds
+This is a view-model, not a decision. It carries no Requirement and no
+FitReport -- only text, labels and a rank, plus, per bullet, the ids it was
+written from, which the renderer ignores and a revision needs. Whoever builds
 a CvContent owns the tailoring; the renderer only lays it out.
 
 That separation is what lets the PDF exist before the composer does: slice 2
@@ -43,6 +44,19 @@ class CvBullet(BaseModel):
 
     Never written by a model. ``compose.content`` assigns it from the
     position's kind and the bullet's place in the list.
+    """
+
+    requirement_id: str = ""
+    evidence_ids: tuple[str, ...] = ()
+    """Which requirement this line answers and which blocks it was written from.
+
+    The renderer ignores both. They are here because a stored CV is revised
+    line by line, and a line's cited blocks are what the model is shown and
+    what the verifiers check it against; the page keeps only prose, so
+    without them a revision would have to guess. Empty only on bullets that
+    never came from the composer (placeholders in tests and the preview);
+    ``CvStore`` treats a stored CV with an empty one as a miss, so no stored
+    CV ever reaches a revision without them.
     """
 
 

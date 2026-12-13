@@ -23,7 +23,9 @@ from lazyapply_core.cli._eval_print import (
     print_margins,
     print_matching,
     print_retrieval,
+    print_revisions,
 )
+from lazyapply_core.cli._eval_revise import measure_revisions
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -169,6 +171,7 @@ def _eval_cv(
             in_memory=in_memory,
             no_telemetry=no_telemetry,
         )
+        revisions = measure_revisions(cv_cases, settings)
     except LabelDriftError as exc:
         raise abort(f"{exc}{_drift_hint(fake)}") from exc
     except (
@@ -186,6 +189,7 @@ def _eval_cv(
         raise abort(f"{exc}{_drift_hint(fake)}") from exc
 
     print_cv(metrics, settings.composition_model if real else "fake composer")
+    print_revisions(revisions)
 
 
 def _drift_hint(fake: bool) -> str:

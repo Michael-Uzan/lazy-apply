@@ -97,7 +97,15 @@ def _entry(position: PositionPlan, written: PositionBullets) -> CvEntry:
                 f"asked about -- it has no rank to inherit, so the trim loop "
                 f"could not order it against the rest of the page"
             )
-        cv_bullets.append(CvBullet(text=bullet.text, rank=rank, budget=_budget(is_project, index)))
+        cv_bullets.append(
+            CvBullet(
+                text=bullet.text,
+                rank=rank,
+                budget=budget_for(is_project, index),
+                requirement_id=bullet.requirement_id,
+                evidence_ids=tuple(bullet.evidence_ids),
+            )
+        )
 
     return CvEntry(
         label=position.label,
@@ -129,7 +137,7 @@ def _project_url(position: PositionPlan) -> HttpUrl | None:
     return position.links[0].url
 
 
-def _budget(is_project: bool, index: int) -> str:
+def budget_for(is_project: bool, index: int) -> str:
     """Which ``layout.BUDGET`` entry limits this line.
 
     Employment lines are all ``bullet``. A project's first line is its *what*

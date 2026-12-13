@@ -32,6 +32,7 @@ from lazyapply_core.domain.plan import (
     SelectionPlan,
 )
 from lazyapply_core.domain.profile import Education, Position, Profile, TargetRole
+from lazyapply_core.domain.revision import ALLOWED_MOVES, Move, Revision, Target, TargetKind
 from lazyapply_core.domain.role import (
     Requirement,
     RequirementCategory,
@@ -41,6 +42,7 @@ from lazyapply_core.domain.role import (
 from lazyapply_core.domain.violation import Violation, ViolationKind
 
 __all__ = [
+    "ALLOWED_MOVES",
     "AiKind",
     "CutReason",
     "CvBullet",
@@ -57,6 +59,7 @@ __all__ = [
     "Link",
     "ManifestBullet",
     "MatchStatus",
+    "Move",
     "PlanEntry",
     "Position",
     "PositionCut",
@@ -67,9 +70,12 @@ __all__ = [
     "RequirementEvidence",
     "RequirementKind",
     "RequirementMatch",
+    "Revision",
     "Role",
     "ScoredEvidence",
     "SelectionPlan",
+    "Target",
+    "TargetKind",
     "TargetRole",
     "Verdict",
     "Violation",

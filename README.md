@@ -83,10 +83,7 @@ uv run lazyapply cost   # what it all cost
 **No keys? No Docker?** Add `--fake --in-memory` to `ingest`, `fit` or `cv`. Fake models run
 the whole pipeline offline and free, but their judgments are wiring only: the fake gives
 strong-match a BORDERLINE, so `cv` writes nothing unless you also pass `--top-k 5`.
-
-```bash
-uv run pytest             # the suite: offline, about thirty seconds
-```
+`uv run pytest` runs the suite: offline, about thirty seconds.
 
 ## Example
 
@@ -211,13 +208,18 @@ Every line is checked before the PDF is kept:
 | Pages | exactly one. Hobbies go first, then up to 5 weakest bullets |
 | Links | the PDF's links equal your profile's URLs |
 
-A second run of the same posting reuses the cache:
+A second run of the same posting reuses the cache: 28.5s and $0.035 become 3.2s and ~$0, with
+5 Claude calls becoming 0.
 
-| | First run | Second run |
-|---|---|---|
-| Time | 28.5s | 3.2s |
-| Cost | $0.035 | ~$0 |
-| Claude calls | 5 | 0 |
+## Revising a CV
+
+`cv` prints a `plan_key`. `moves <plan_key>` lists what you may change: shorten a line, push a
+term your evidence backs, swap the example, rewrite, or drop. `revise` applies one. Each revision
+is a new version that passes the same checks, `--undo` goes back, and no free text reaches a model.
+
+```bash
+uv run lazyapply revise <plan_key> --target bullet:northwind-trading:2 --move shorter
+```
 
 ## Layout
 

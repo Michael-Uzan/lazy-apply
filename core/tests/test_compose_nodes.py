@@ -14,6 +14,7 @@ import pytest
 from conftest import NOW
 from lazyapply_core.compose import graph as graph_module
 from lazyapply_core.compose import nodes
+from lazyapply_core.domain import CvEntry
 
 NODE_NAMES = frozenset(
     {
@@ -121,3 +122,42 @@ class TestSelectSkipsASeededPlan:
 
         result = select({**state, "now": "2099-01"})  # type: ignore[typeddict-item]
         assert [c.label for c in result["plan"].cut] == ["Orchid Labs"]
+
+
+class TestBulletsOf:
+    def test_a_trimmed_line_is_not_kept_by_an_identical_line_answering_another_requirement(
+        self,
+    ) -> None:
+        """Catches a join on text alone: two requirements answered by the same
+        sentence, one trimmed away, and coverage would still count both."""
+        from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
+        from lazyapply_core.domain import CvBullet, CvContent
+
+        def composed(requirement_id: str) -> ComposedBullet:
+            return ComposedBullet(
+                requirement_id=requirement_id, evidence_ids=["ev_a__b"], text="Same words."
+            )
+
+        written = {"p": PositionBullets(bullets=[composed("a"), composed("b")])}
+        content = CvContent(
+            summary="s",
+            experience=(
+                CvEntry(
+                    label="P",
+                    period="2020",
+                    detail="",
+                    bullets=(
+                        CvBullet(
+                            text="Same words.",
+                            rank=0,
+                            requirement_id="a",
+                            evidence_ids=("ev_a__b",),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        kept = nodes._bullets_of(content, written)
+
+        assert [b.requirement_id for b in kept["p"].bullets] == ["a"]
