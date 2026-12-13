@@ -2,10 +2,14 @@
 
 The only module that knows Qdrant exists. Two choices here are worth naming:
 
-- Points are keyed by a UUID derived from the evidence id, so re-running
-  ingest replaces rather than duplicates.
-- Reads and writes go through an alias, never the collection name. That makes
-  a future reindex a pointer swap instead of downtime.
+- Points are keyed by a UUID derived from ``(profile_id, evidence_id)``, so
+  re-running ingest replaces rather than duplicates, and two profiles may use
+  the same evidence id (``ev_northwind__graphql`` is only unique within one).
+  One collection holds every profile; ``profile_id`` is an indexed payload
+  field and every read, count and delete filters on it.
+- Reads and writes go through an alias, never the collection name. A reindex
+  is a pointer swap: ``ensure_collection`` repoints the alias when
+  ``collection_version`` moves, instead of leaving it on the old collection.
 """
 
 from __future__ import annotations
@@ -23,9 +27,9 @@ from lazyapply_core.embed.base import Vector
 _NAMESPACE = uuid.UUID("6f1d8b3a-6a1e-4f9f-9c3f-2b5f1a0d7e42")
 
 
-def point_id(evidence_id: str) -> str:
+def point_id(profile_id: str, evidence_id: str) -> str:
     """Deterministic point id. Qdrant accepts UUIDs or integers, not slugs."""
-    return str(uuid.uuid5(_NAMESPACE, evidence_id))
+    return str(uuid.uuid5(_NAMESPACE, f"{profile_id}/{evidence_id}"))
 
 
 class QdrantStore:
@@ -43,40 +47,61 @@ class QdrantStore:
                 ),
             )
             # Indexed payload fields can be filtered on without a full scan.
-            for field in ("tags", "company", "source_file"):
+            for field in ("tags", "company", "source_file", "profile_id"):
                 self._client.create_payload_index(
                     collection_name=self._collection,
                     field_name=field,
                     field_schema=models.PayloadSchemaType.KEYWORD,
                 )
 
-        if not any(a.alias_name == self._alias for a in self._client.get_aliases().aliases):
-            self._client.update_collection_aliases(
-                change_aliases_operations=[
-                    models.CreateAliasOperation(
-                        create_alias=models.CreateAlias(
-                            collection_name=self._collection, alias_name=self._alias
-                        )
-                    )
-                ]
-            )
+        self._point_alias_at_collection()
 
-    def upsert(self, evidence: Sequence[Evidence], vectors: Sequence[Vector]) -> None:
+    def _point_alias_at_collection(self) -> None:
+        """Create the alias, or swap it in one call when it targets another
+        collection. A second run finds it already right and changes nothing."""
+        current = next(
+            (
+                a.collection_name
+                for a in self._client.get_aliases().aliases
+                if a.alias_name == self._alias
+            ),
+            None,
+        )
+        if current == self._collection:
+            return
+        operations: list[models.AliasOperations] = []
+        if current is not None:
+            operations.append(
+                models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=self._alias))
+            )
+        operations.append(
+            models.CreateAliasOperation(
+                create_alias=models.CreateAlias(
+                    collection_name=self._collection, alias_name=self._alias
+                )
+            )
+        )
+        self._client.update_collection_aliases(change_aliases_operations=operations)
+
+    def upsert(
+        self, evidence: Sequence[Evidence], vectors: Sequence[Vector], *, profile_id: str
+    ) -> None:
         points = [
             models.PointStruct(
-                id=point_id(item.evidence_id),
+                id=point_id(profile_id, item.evidence_id),
                 vector=list(vector),
-                payload=item.model_dump(mode="json"),
+                payload={**item.model_dump(mode="json"), "profile_id": profile_id},
             )
             for item, vector in zip(evidence, vectors, strict=True)
         ]
         if points:
             self._client.upsert(collection_name=self._alias, points=points, wait=True)
 
-    def search(self, vector: Vector, *, limit: int) -> tuple[ScoredEvidence, ...]:
+    def search(self, vector: Vector, *, limit: int, profile_id: str) -> tuple[ScoredEvidence, ...]:
         hits = self._client.query_points(
             collection_name=self._alias,
             query=list(vector),
+            query_filter=_profile_filter(profile_id),
             limit=limit,
             with_payload=True,
         ).points
@@ -84,12 +109,28 @@ class QdrantStore:
             ScoredEvidence(evidence=_to_evidence(hit.payload), score=hit.score) for hit in hits
         )
 
-    def count(self) -> int:
-        return self._client.count(collection_name=self._alias, exact=True).count
+    def delete_profile(self, *, profile_id: str) -> None:
+        self._client.delete(
+            collection_name=self._alias,
+            points_selector=models.FilterSelector(filter=_profile_filter(profile_id)),
+            wait=True,
+        )
+
+    def count(self, *, profile_id: str | None = None) -> int:
+        query_filter = None if profile_id is None else _profile_filter(profile_id)
+        return self._client.count(
+            collection_name=self._alias, count_filter=query_filter, exact=True
+        ).count
 
     def drop(self) -> None:
         if self._client.collection_exists(self._collection):
             self._client.delete_collection(self._collection)
+
+
+def _profile_filter(profile_id: str) -> models.Filter:
+    return models.Filter(
+        must=[models.FieldCondition(key="profile_id", match=models.MatchValue(value=profile_id))]
+    )
 
 
 def _to_evidence(payload: dict[str, Any] | None) -> Evidence:

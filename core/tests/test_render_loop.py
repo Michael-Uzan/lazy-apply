@@ -64,6 +64,7 @@ the same 1pt buys back the line that mattered."""
 @pytest.fixture
 def profile() -> Profile:
     return Profile(
+        profile_id="dana-levi",
         name="Jane Doe",
         headline="Full-Stack Engineer",
         location="Tel Aviv",
@@ -268,6 +269,7 @@ class TestExpectedUrls:
 
     def test_project_links_are_expected_even_though_the_profile_has_none(self) -> None:
         profile = Profile(
+            profile_id="dana-levi",
             name="Jane Doe",
             headline="Full-Stack Engineer",
             location="Tel Aviv",

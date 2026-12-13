@@ -31,7 +31,11 @@ from lazyapply_core.evaluate.verifier import CitationError
 THRESHOLDS = Thresholds()
 
 PROFILE = Profile(
-    name="Dana Okonkwo", headline="Engineer", location="Lisbon", email="dana@example.com"
+    profile_id="dana-levi",
+    name="Dana Okonkwo",
+    headline="Engineer",
+    location="Lisbon",
+    email="dana@example.com",
 )
 
 

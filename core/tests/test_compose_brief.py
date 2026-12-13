@@ -59,6 +59,7 @@ ROLE = Role(
 )
 
 PROFILE = Profile(
+    profile_id="dana-levi",
     name="Dana Levi",
     headline="Senior Full-Stack Engineer",
     location="Tel Aviv, Israel",

@@ -27,7 +27,7 @@ core/src/lazyapply_core/
   domain/         pure types. Imports no sibling package, touches no network
   ingest/         evidence markdown -> blocks -> Evidence, profile loading
   embed/          Embedder protocol, Voyage client, content-hash cache
-  store/          VectorStore protocol, Qdrant, in-memory
+  store/          VectorStore protocol, Qdrant, in-memory. Every call is scoped to one profile_id
   retrieve/       role -> Requirement[] (cached), per-requirement search -> EvidencePack
   evaluate/       judge, verify grounding, compute the verdict in pure code. Judgments
                   cache per exact prompt, so one question gets one answer

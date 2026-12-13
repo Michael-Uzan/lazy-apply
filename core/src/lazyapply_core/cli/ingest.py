@@ -23,6 +23,7 @@ from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.profile import profile_id_for
 from lazyapply_core.store import build_store
 
 
@@ -47,7 +48,8 @@ def ingest(
     typer.echo(f"parsed    {result.blocks} blocks")
     typer.echo(f"embedded  {result.embedded} embedded")
     typer.echo(f"cached    {result.cached} cached")
-    typer.echo(f"stored    {store.count()} points in '{settings.collection_alias}'")
+    stored = store.count(profile_id=profile_id_for(settings))
+    typer.echo(f"stored    {stored} points in '{settings.collection_alias}'")
 
 
 def search(
@@ -68,7 +70,9 @@ def search(
         store = build_store(settings, in_memory=in_memory)
         if in_memory and store.count() == 0:
             run_ingest(settings, embedder=embedder, store=store)
-        hits = store.search(embedder.embed_query(query), limit=limit)
+        hits = store.search(
+            embedder.embed_query(query), limit=limit, profile_id=profile_id_for(settings)
+        )
     except (ParseError, ValueError, EmbeddingError) as exc:
         raise abort(str(exc)) from exc
 

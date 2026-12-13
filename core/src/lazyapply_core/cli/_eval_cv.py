@@ -69,7 +69,13 @@ def measure_cv(
             extractor=build_extractor(settings, fake=fake, run=fit_run),
             cache_dir=settings.roles_cache,
         )
-        pack = build_pack(role, embedder=embedder, store=store, top_k=_CV_TOP_K)
+        pack = build_pack(
+            role,
+            embedder=embedder,
+            store=store,
+            top_k=_CV_TOP_K,
+            profile_id=profile.profile_id,
+        )
         report = evaluate_fit(
             role,
             pack,

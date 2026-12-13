@@ -17,27 +17,37 @@ class InMemoryStore:
     def __init__(self, *, collection: str, alias: str) -> None:
         self.collection = collection
         self.alias = alias
-        self._points: dict[str, tuple[Evidence, Vector]] = {}
+        self._points: dict[tuple[str, str], tuple[Evidence, Vector]] = {}
         self._dimensions: int | None = None
 
     def ensure_collection(self, *, dimensions: int) -> None:
         self._dimensions = dimensions
 
-    def upsert(self, evidence: Sequence[Evidence], vectors: Sequence[Vector]) -> None:
+    def upsert(
+        self, evidence: Sequence[Evidence], vectors: Sequence[Vector], *, profile_id: str
+    ) -> None:
         for item, vector in zip(evidence, vectors, strict=True):
-            # Keyed by evidence id, so a re-upsert replaces rather than adds.
-            self._points[item.evidence_id] = (item, vector)
+            # Keyed by profile and evidence id, so a re-upsert replaces and a
+            # second profile reusing an id does not overwrite the first.
+            self._points[(profile_id, item.evidence_id)] = (item, vector)
 
-    def search(self, vector: Vector, *, limit: int) -> tuple[ScoredEvidence, ...]:
+    def search(self, vector: Vector, *, limit: int, profile_id: str) -> tuple[ScoredEvidence, ...]:
         scored = [
             ScoredEvidence(evidence=item, score=_cosine(vector, stored))
-            for item, stored in self._points.values()
+            for (owner, _), (item, stored) in self._points.items()
+            if owner == profile_id
         ]
         scored.sort(key=lambda s: s.score, reverse=True)
         return tuple(scored[:limit])
 
-    def count(self) -> int:
-        return len(self._points)
+    def delete_profile(self, *, profile_id: str) -> None:
+        for key in [key for key in self._points if key[0] == profile_id]:
+            del self._points[key]
+
+    def count(self, *, profile_id: str | None = None) -> int:
+        if profile_id is None:
+            return len(self._points)
+        return sum(1 for owner, _ in self._points if owner == profile_id)
 
     def drop(self) -> None:
         self._points.clear()

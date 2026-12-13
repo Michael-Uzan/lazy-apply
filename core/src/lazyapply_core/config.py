@@ -135,9 +135,11 @@ class Settings(BaseSettings):
     collection_alias: str = "evidence"
     """Stable name the app always queries."""
 
-    collection_version: str = "evidence_v1"
+    collection_version: str = "evidence_v2"
     """Physical collection the alias points at. Changing chunking or embedding
-    model means building v2 alongside, then repointing the alias atomically."""
+    model means building a new one alongside, then repointing the alias
+    atomically. v2 because the payload gained ``profile_id`` and the point id now
+    derives from it, so v1 points cannot be read or replaced by a scoped store."""
 
     vector_size: int = 512
     """voyage-3-lite output dimensions."""

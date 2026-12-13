@@ -161,3 +161,13 @@ class TestSummaryOpeningInPlanKey:
         args = plan_fixtures["plan_key_args"]
 
         assert plan_key(older, **args) != plan_key(newer, **args)
+
+
+class TestProfileSeparation:
+    def test_two_profiles_share_no_cache_entries(self, plan_fixtures) -> None:
+        """Catches a CV cache that ignores whose facts it was built from:
+        one profile would be served another's stored PDF."""
+        plan = plan_fixtures["plan"]
+        other = plan.model_copy(update={"profile_version": "another-profile"})
+        args = plan_fixtures["plan_key_args"]
+        assert plan_key(plan, **args) != plan_key(other, **args)

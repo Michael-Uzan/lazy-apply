@@ -71,7 +71,13 @@ EXTRACTION = ExtractedRole(
     ],
 )
 
-PROFILE = Profile(name="Dana", headline="Engineer", location="Lisbon", email="d@example.com")
+PROFILE = Profile(
+    profile_id="dana-levi",
+    name="Dana",
+    headline="Engineer",
+    location="Lisbon",
+    email="d@example.com",
+)
 PACK = EvidencePack(
     role_id="r1",
     items=(

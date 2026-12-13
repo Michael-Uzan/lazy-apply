@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from lazyapply_core.config import REPO_ROOT
+from lazyapply_core.config import REPO_ROOT, load_settings
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.profile import load_profile, profile_version
+from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
 
 EXAMPLE = REPO_ROOT / "data/example/profile.json"
 
@@ -121,3 +121,28 @@ class TestLookingFor:
 
         with pytest.raises(ParseError, match="title"):
             load_profile(target)
+
+
+class TestProfileId:
+    def test_profile_requires_a_profile_id(self, tmp_path: Path) -> None:
+        """Catches a profile_id with a default, which would let two profiles
+        silently share the empty id and see each other's evidence."""
+        data = json.loads(EXAMPLE.read_text())
+        del data["profile_id"]
+        (tmp_path / "profile.json").write_text(json.dumps(data))
+        with pytest.raises(ParseError, match="profile_id"):
+            load_profile(tmp_path / "profile.json")
+
+    @pytest.mark.parametrize("bad", ["Dana Levi", "", "dana_levi", "-dana"])
+    def test_profile_id_must_be_a_lowercase_slug(self, tmp_path: Path, bad: str) -> None:
+        """Catches a plain ``str`` field, which would let a space reach a
+        Qdrant filter and a cache path."""
+        target = write(tmp_path, profile_id=bad)
+        with pytest.raises(ParseError, match="profile_id"):
+            load_profile(target)
+
+    def test_profile_id_for_reads_the_settings_profile(self) -> None:
+        """Catches a helper that derives the id from the directory name or a
+        hard-coded value instead of the profile the settings point at."""
+        settings = load_settings(data_dir=REPO_ROOT / "data/example")
+        assert profile_id_for(settings) == "dana-levi"

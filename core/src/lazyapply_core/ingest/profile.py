@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from lazyapply_core.config import Settings
 from lazyapply_core.domain import Profile
 from lazyapply_core.hashing import content_hash
 from lazyapply_core.ingest.parser import ParseError
@@ -38,6 +39,11 @@ def load_profile(path: Path) -> Profile:
         return Profile.model_validate(raw)
     except ValidationError as exc:
         raise ParseError(f"{path.name}: {_describe(exc)}") from exc
+
+
+def profile_id_for(settings: Settings) -> str:
+    """The id of the profile the settings point at."""
+    return load_profile(settings.profile_path).profile_id
 
 
 def profile_version(profile: Profile) -> str:

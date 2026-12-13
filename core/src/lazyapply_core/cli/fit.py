@@ -122,7 +122,9 @@ def _pipeline(
         extractor=build_extractor(settings, fake=fake, run=run),
         cache_dir=settings.roles_cache,
     )
-    pack = build_pack(role, embedder=embedder, store=store, top_k=top_k)
+    pack = build_pack(
+        role, embedder=embedder, store=store, top_k=top_k, profile_id=profile.profile_id
+    )
 
     report = evaluate_fit(
         role,

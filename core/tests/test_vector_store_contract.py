@@ -6,6 +6,7 @@ when no server is reachable, so the suite stays runnable offline.
 """
 
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 
@@ -58,11 +59,20 @@ def embedder() -> FakeEmbedder:
     return FakeEmbedder(dimensions=DIMENSIONS)
 
 
-def seed(store: VectorStore, embedder: FakeEmbedder, items: list[tuple[str, str]]) -> None:
+PROFILE = "one"
+
+
+def seed(
+    store: VectorStore,
+    embedder: FakeEmbedder,
+    items: list[tuple[str, str]],
+    *,
+    profile_id: str = PROFILE,
+) -> None:
     store.ensure_collection(dimensions=DIMENSIONS)
     evidence = tuple(make_evidence(slug, text) for slug, text in items)
     vectors = embedder.embed_documents([e.composed_text for e in evidence])
-    store.upsert(evidence, vectors)
+    store.upsert(evidence, vectors, profile_id=profile_id)
 
 
 class TestLifecycle:
@@ -93,24 +103,28 @@ class TestUpsert:
 class TestSearch:
     def test_finds_the_matching_evidence(self, store: VectorStore, embedder: FakeEmbedder) -> None:
         seed(store, embedder, [("a", "alpha text"), ("b", "beta text")])
-        hits = store.search(embedder.embed_query("alpha text"), limit=1)
+        hits = store.search(embedder.embed_query("alpha text"), limit=1, profile_id=PROFILE)
         assert hits[0].evidence.evidence_id == "ev_test__a"
 
     def test_respects_the_limit(self, store: VectorStore, embedder: FakeEmbedder) -> None:
         seed(store, embedder, [("a", "a"), ("b", "b"), ("c", "c")])
-        assert len(store.search(embedder.embed_query("a"), limit=2)) == 2
+        assert len(store.search(embedder.embed_query("a"), limit=2, profile_id=PROFILE)) == 2
 
     def test_returns_scores_in_descending_order(
         self, store: VectorStore, embedder: FakeEmbedder
     ) -> None:
         seed(store, embedder, [("a", "a"), ("b", "b"), ("c", "c")])
-        scores = [h.score for h in store.search(embedder.embed_query("a"), limit=3)]
+        scores = [
+            h.score for h in store.search(embedder.embed_query("a"), limit=3, profile_id=PROFILE)
+        ]
         assert scores == sorted(scores, reverse=True)
 
     def test_round_trips_the_full_payload(self, store: VectorStore, embedder: FakeEmbedder) -> None:
         """Search must return usable Evidence, not ids needing a second lookup."""
         seed(store, embedder, [("a", "alpha text")])
-        evidence = store.search(embedder.embed_query("alpha text"), limit=1)[0].evidence
+        evidence = store.search(embedder.embed_query("alpha text"), limit=1, profile_id=PROFILE)[
+            0
+        ].evidence
         assert evidence.company == "Test Co"
         assert evidence.tags == ("alpha", "beta")
         assert evidence.body == "alpha text"
@@ -120,4 +134,88 @@ class TestSearch:
         self, store: VectorStore, embedder: FakeEmbedder
     ) -> None:
         store.ensure_collection(dimensions=DIMENSIONS)
-        assert store.search(embedder.embed_query("anything"), limit=3) == ()
+        assert store.search(embedder.embed_query("anything"), limit=3, profile_id=PROFILE) == ()
+
+
+class TestProfileScope:
+    def test_search_only_returns_the_asked_profile(
+        self, store: VectorStore, embedder: FakeEmbedder
+    ) -> None:
+        """Catches a filter applied to the wrong field, or not at all: the
+        other profile's identical text would then rank first."""
+        seed(store, embedder, [("a", "alpha text")], profile_id="one")
+        seed(store, embedder, [("b", "alpha text")], profile_id="two")
+        hits = store.search(embedder.embed_query("alpha text"), limit=5, profile_id="two")
+        assert [h.evidence.evidence_id for h in hits] == ["ev_test__b"]
+
+    def test_same_evidence_id_in_two_profiles_does_not_collide(
+        self, store: VectorStore, embedder: FakeEmbedder
+    ) -> None:
+        """Catches a point id derived from the evidence id alone: the second
+        upsert would overwrite the first profile's point."""
+        seed(store, embedder, [("a", "first text")], profile_id="one")
+        seed(store, embedder, [("a", "second text")], profile_id="two")
+        assert store.count() == 2
+        one = store.search(embedder.embed_query("first text"), limit=1, profile_id="one")
+        two = store.search(embedder.embed_query("second text"), limit=1, profile_id="two")
+        assert one[0].evidence.body == "first text"
+        assert two[0].evidence.body == "second text"
+
+    def test_delete_profile_removes_only_that_profile(
+        self, store: VectorStore, embedder: FakeEmbedder
+    ) -> None:
+        """Catches a delete that clears the whole collection."""
+        seed(store, embedder, [("a", "alpha")], profile_id="one")
+        seed(store, embedder, [("a", "alpha")], profile_id="two")
+        store.delete_profile(profile_id="one")
+        assert store.count(profile_id="one") == 0
+        assert store.count(profile_id="two") == 1
+
+    def test_search_for_an_unknown_profile_is_empty(
+        self, store: VectorStore, embedder: FakeEmbedder
+    ) -> None:
+        """Catches a search that raises, or falls back to everything, when the
+        profile has never been ingested."""
+        seed(store, embedder, [("a", "alpha")])
+        assert store.search(embedder.embed_query("alpha"), limit=3, profile_id="nobody") == ()
+
+    def test_count_can_be_scoped(self, store: VectorStore, embedder: FakeEmbedder) -> None:
+        """Catches a count that ignores its profile argument."""
+        seed(store, embedder, [("a", "alpha"), ("b", "beta")], profile_id="one")
+        seed(store, embedder, [("a", "alpha")], profile_id="two")
+        assert store.count(profile_id="one") == 2
+        assert store.count(profile_id="two") == 1
+        assert store.count() == 3
+
+
+def test_ensure_collection_repoints_the_alias() -> None:
+    """Catches an ensure_collection that creates the alias once and then
+    leaves it on the old collection, so a version bump reads stale data."""
+    qdrant = pytest.importorskip("qdrant_client")
+    from lazyapply_core.store.qdrant import QdrantStore
+
+    try:
+        client = qdrant.QdrantClient(url="http://localhost:6333", timeout=2)
+        client.get_collections()
+    except Exception:
+        pytest.skip("no Qdrant on localhost:6333")
+
+    alias = "contract_test_repoint"
+    old = QdrantStore(client=client, collection=f"{alias}_v1", alias=alias)
+    new = QdrantStore(client=client, collection=f"{alias}_v2", alias=alias)
+    try:
+        old.ensure_collection(dimensions=DIMENSIONS)
+        new.ensure_collection(dimensions=DIMENSIONS)
+        assert _alias_target(client, alias) == f"{alias}_v2"
+        new.ensure_collection(dimensions=DIMENSIONS)
+        assert _alias_target(client, alias) == f"{alias}_v2"
+    finally:
+        old.drop()
+        new.drop()
+
+
+def _alias_target(client: Any, alias: str) -> str | None:
+    for item in client.get_aliases().aliases:
+        if item.alias_name == alias:
+            return str(item.collection_name)
+    return None

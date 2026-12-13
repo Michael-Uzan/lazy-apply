@@ -23,6 +23,7 @@ from lazyapply_core.domain import (
 @pytest.fixture
 def profile() -> Profile:
     return Profile(
+        profile_id="dana-levi",
         name="Jane Doe",
         headline="Full-Stack Engineer",
         location="Tel Aviv",
