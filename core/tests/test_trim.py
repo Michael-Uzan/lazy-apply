@@ -10,10 +10,10 @@ from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_once
 from lazyapply_core.domain import CvBullet, CvContent, CvEntry
 
 
-def entry(label: str, *ranks: int) -> CvEntry:
+def entry(label: str, *ranks: int, period: str = "2022 - present") -> CvEntry:
     return CvEntry(
         label=label,
-        period="2022 - present",
+        period=period,
         detail="Engineer",
         bullets=tuple(CvBullet(text=f"{label} bullet {r}", rank=r) for r in ranks),
     )
@@ -33,13 +33,67 @@ class TestDropOrder:
         assert [b.rank for b in trimmed.all_bullets] == [0, 1]
 
     def test_drops_across_entries_not_only_the_last(self) -> None:
-        """Rank is global. The weakest bullet goes, wherever it lives."""
-        trimmed = trim_once(content(entry("Northwind", 0, 3), entry("Orchid", 1, 2)))
+        """Rank is global. The weakest bullet goes, wherever it lives -- here
+        in the middle entry, which is neither the newest job nor the last."""
+        trimmed = trim_once(
+            content(entry("Northwind", 0), entry("Orchid", 1, 3), entry("Acme", 0, 2))
+        )
         assert [b.text for b in trimmed.all_bullets] == [
             "Northwind bullet 0",
             "Orchid bullet 1",
-            "Orchid bullet 2",
+            "Acme bullet 0",
+            "Acme bullet 2",
         ]
+
+    def test_a_tie_drops_the_older_entrys_bullet_wherever_it_sits(self) -> None:
+        """Catches breaking a tie by document order alone. That only drops the
+        older project while the page happens to be sorted newest-first, so a
+        recent project (2026) would lose to an old one (2021)
+        the moment the order changed."""
+        older_first = projects(
+            entry("Old Project", 0, period="2021"), entry("New Project", 0, period="2026")
+        )
+        trimmed = trim_once(older_first)
+        assert [b.text for b in trimmed.all_bullets] == ["New Project bullet 0"]
+
+    def test_an_undated_entry_counts_as_the_oldest(self) -> None:
+        """Catches treating a missing period as newest, which would keep a
+        project nobody dated over one the author did."""
+        trimmed = trim_once(
+            projects(entry("Undated", 0, period=""), entry("Dated", 0, period="2021"))
+        )
+        assert [b.text for b in trimmed.all_bullets] == ["Dated bullet 0"]
+
+    def test_rank_still_beats_age(self) -> None:
+        """Catches a tie-break that outranks rank: a weak bullet on a new
+        project must still go before a strong one on an old project."""
+        trimmed = trim_once(
+            projects(entry("Old", 0, period="2019"), entry("New", 3, period="2026"))
+        )
+        assert [b.text for b in trimmed.all_bullets] == ["Old bullet 0"]
+
+    def test_the_newest_job_keeps_three_lines_while_a_project_can_go(self) -> None:
+        """Catches trimming by rank alone on the rendered page: the current
+        job's two nice-to-have lines (rank 2) went before an old project's
+        must-have line (rank 0), so a role about AI agents ended up with one
+        line from the employer that did the AI work."""
+        cv = CvContent(
+            summary="A summary.",
+            experience=(entry("Current", 0, 2, 2), entry("Older", 0, period="2019 - 2021")),
+            projects=(entry("Tutorial", 0, period="2021"),),
+        )
+        trimmed = trim_once(cv)
+        assert trimmed is not None
+        assert [e.label for e in trimmed.projects] == []
+        assert len(trimmed.experience[0].bullets) == 3
+
+    def test_only_the_newest_job_is_protected(self) -> None:
+        """Catches a floor on every job: the older job's weak line must still
+        go before the page gives up."""
+        cv = content(entry("Current", 0, 2, 2), entry("Older", 0, 2, period="2019 - 2021"))
+        trimmed = trim_once(cv)
+        assert trimmed is not None
+        assert [len(e.bullets) for e in trimmed.experience] == [3, 1]
 
     def test_a_tie_drops_the_later_bullet(self) -> None:
         """Ties are broken by document order so trimming is deterministic."""
