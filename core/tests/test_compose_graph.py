@@ -280,6 +280,33 @@ class TestReuse:
         assert stored is not None
         assert render_pdf(stored.html).pdf == stored.pdf
 
+    def test_the_stored_content_is_the_content_the_stored_html_was_built_from(
+        self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Assembling the stored content gives the stored markup, with or
+        without the hobbies line (the render loop may have dropped it).
+
+        Catches a persist that stores the content ``select`` built rather than
+        the one the trim loop and the project fill ended on: it round-trips
+        through JSON without complaint and re-renders to a different page,
+        which is the page a revision would then start from.
+        """
+        from lazyapply_core.compose.render.assemble import assemble
+
+        args = _reusable(fit_fixtures_strong, tmp_path)
+
+        result = compose_cv(composer=FakeComposer(), **args)
+
+        stored = args["store"].get(result.plan_key)
+        profile = fit_fixtures_strong["profile"]
+        without_hobbies = profile.model_copy(update={"hobbies": ""})
+
+        assert stored is not None
+        assert stored.html in {
+            assemble(profile, stored.content),
+            assemble(without_hobbies, stored.content),
+        }
+
     def test_a_failed_run_stores_nothing(
         self, fit_fixtures_strong: dict[str, Any], tmp_path: Path
     ) -> None:
