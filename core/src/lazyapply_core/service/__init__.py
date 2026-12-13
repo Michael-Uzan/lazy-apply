@@ -9,5 +9,6 @@ from __future__ import annotations
 
 from lazyapply_core.service.deps import USER_ERRORS, Deps, build_deps
 from lazyapply_core.service.fit import FitCheck, check_fit
+from lazyapply_core.service.plan import CvPlan, plan_cv
 
-__all__ = ["USER_ERRORS", "Deps", "FitCheck", "build_deps", "check_fit"]
+__all__ = ["USER_ERRORS", "CvPlan", "Deps", "FitCheck", "build_deps", "check_fit", "plan_cv"]
