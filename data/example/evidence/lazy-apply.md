@@ -1,8 +1,9 @@
 ---
 kind: project
 name: Lazy Apply
-start: 2026-09
-end: present
+year: 2026
+tagline: grounded RAG fit engine
+ai: llm
 links:
   Code: https://github.com/example/lazy-apply
   App: https://lazy-apply.example.app

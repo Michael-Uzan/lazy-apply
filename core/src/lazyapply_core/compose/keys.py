@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 
 from lazyapply_core.compose.base import ProjectDigest
-from lazyapply_core.domain import Evidence, PositionPlan, SelectionPlan
+from lazyapply_core.domain import Evidence, EvidenceKind, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
 PROMPT_VERSION = 3
@@ -43,7 +43,7 @@ PROJECT_RANK_PROMPT_VERSION = 1
 """Bumped whenever the ranking prompt changes. Separate from ``PROMPT_VERSION``:
 retuning how projects are ranked must not repay every composed bullet."""
 
-TEMPLATE_VERSION = 5
+TEMPLATE_VERSION = 6
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 
@@ -127,6 +127,14 @@ def ranking_key(
     return content_hash("|".join(parts))
 
 
+def _heading_facts(position: PositionPlan) -> tuple[str, ...]:
+    """The heading text only front matter supplies, so only a project's."""
+    if position.kind is not EvidenceKind.PROJECT:
+        return ()
+
+    return (position.period, position.detail, position.ai)
+
+
 def plan_key(
     plan: SelectionPlan,
     *,
@@ -143,11 +151,22 @@ def plan_key(
     order would make the key depend on grouping order, which carries no
     meaning of its own.
 
+    A project's year, tagline and AI label are in it too: they are printed on
+    its heading but belong to neither a bullet nor a cited block, so without
+    them an edited year would return the stored CV with the old one. An
+    employer's equivalents are not, because ``profile_version`` already covers
+    them and a reworded job title is not a reason to repay for bullets.
+
     The summary's opening is in the key because which one applies depends on
     the posting, and two postings can share every position.
     """
     keys = sorted(
-        position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version)
+        "|".join(
+            (
+                position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version),
+                *_heading_facts(p),
+            )
+        )
         for p in plan.positions
     )
     parts = [

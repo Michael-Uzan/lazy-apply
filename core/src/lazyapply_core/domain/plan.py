@@ -51,9 +51,13 @@ class PositionPlan(BaseModel):
     label: str
     kind: EvidenceKind
     detail: str
-    """Job title for employment; empty for a project."""
+    """Job title for employment; a project's tagline, which may be empty."""
 
     period: str
+    ai: str = ""
+    """A project's AI label, formatted by code from a fixed set. Empty for
+    employment, and for a project nobody classified."""
+
     url: HttpUrl | None = None
     links: tuple[Link, ...] = ()
     entries: tuple[PlanEntry, ...] = ()

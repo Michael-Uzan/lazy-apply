@@ -104,6 +104,7 @@ def _entry(position: PositionPlan, written: PositionBullets) -> CvEntry:
         url=position.url or _project_url(position),
         period=position.period,
         detail=position.detail,
+        ai=position.ai,
         links=position.links,
         bullets=tuple(cv_bullets),
     )

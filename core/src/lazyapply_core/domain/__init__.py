@@ -6,6 +6,7 @@ and no API. Everything here can be constructed in a test in one line.
 
 from lazyapply_core.domain.cv import CvBullet, CvContent, CvEntry
 from lazyapply_core.domain.evidence import (
+    AiKind,
     EndDate,
     Evidence,
     EvidenceId,
@@ -40,6 +41,7 @@ from lazyapply_core.domain.role import (
 from lazyapply_core.domain.violation import Violation, ViolationKind
 
 __all__ = [
+    "AiKind",
     "CutReason",
     "CvBullet",
     "CvContent",
