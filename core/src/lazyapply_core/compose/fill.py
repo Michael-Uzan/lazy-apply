@@ -113,8 +113,8 @@ def fill_projects(
         written[position_id] = lines
         added.append(position_id)
 
-    current = fit_link_line(
-        current, link_entries(current_plan, profile=profile, evidence=everything)
-    )
+    shown = {entry.label for entry in current.content.projects}
+    leftovers = link_entries(current_plan, shown=shown, profile=profile, evidence=everything)
+    current = fit_link_line(current, leftovers)
 
     return FillResult(current, current_plan, written, tuple(added))

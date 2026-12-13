@@ -9,11 +9,11 @@ from dataclasses import replace
 from typing import Any
 
 from lazyapply_core.compose.floor import apply_floor
-from lazyapply_core.compose.link_line import fit_link_line, link_entries
+from lazyapply_core.compose.link_line import fit_link_line, link_entries, reserve_link_line
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.loop import render_to_fit
-from lazyapply_core.domain import CvEntry, Evidence, Link, SelectionPlan
+from lazyapply_core.compose.render.loop import FitResult, render_as_is, render_to_fit
+from lazyapply_core.domain import CvBullet, CvEntry, Evidence, Link, SelectionPlan
 from lazyapply_core.ingest.parser import parse_evidence
 
 
@@ -50,7 +50,9 @@ def test_link_line_names_and_urls_come_only_from_evidence(fit_fixtures_strong) -
     plan, evidence = _planned(fit_fixtures_strong, *extra)
     plan = plan.model_copy(update={"project_order": ("beta", "alpha")})
 
-    entries = link_entries(plan, profile=fit_fixtures_strong["profile"], evidence=evidence)
+    entries = link_entries(
+        plan, shown={"Lazy Apply"}, profile=fit_fixtures_strong["profile"], evidence=evidence
+    )
 
     assert [entry.label for entry in entries] == ["beta", "alpha"]
     assert [str(link.url) for link in entries[0].links] == [
@@ -69,10 +71,25 @@ def test_a_project_already_on_the_page_is_not_on_the_line(fit_fixtures_strong) -
     plan = apply_floor(plan, order=("alpha", "beta"), profile=profile, evidence=evidence)
     promoted = {p.position_id for p in plan.positions}
 
-    entries = link_entries(plan, profile=profile, evidence=evidence)
+    entries = link_entries(plan, shown={"alpha", "Lazy Apply"}, profile=profile, evidence=evidence)
 
     assert "alpha" in promoted
     assert [entry.label for entry in entries] == ["beta"]
+
+
+def test_a_project_in_the_plan_but_trimmed_off_the_page_is_on_the_line(fit_fixtures_strong) -> None:
+    """Catches building the line from the plan rather than the page: the trim
+    loop removes a whole project with its last bullet, and that project would
+    then appear nowhere at all."""
+    extra = _project("alpha")
+    plan, evidence = _planned(fit_fixtures_strong, *extra)
+    profile = fit_fixtures_strong["profile"]
+    plan = apply_floor(plan, order=("alpha",), profile=profile, evidence=evidence)
+    assert "alpha" in {p.position_id for p in plan.positions}
+
+    entries = link_entries(plan, shown={"Lazy Apply"}, profile=profile, evidence=evidence)
+
+    assert [entry.label for entry in entries] == ["alpha"]
 
 
 def test_the_limit_cuts_the_tail(fit_fixtures_strong) -> None:
@@ -81,7 +98,9 @@ def test_the_limit_cuts_the_tail(fit_fixtures_strong) -> None:
     plan, evidence = _planned(fit_fixtures_strong, *extra)
     plan = plan.model_copy(update={"project_order": ("c", "a", "b")})
 
-    entries = link_entries(plan, profile=fit_fixtures_strong["profile"], evidence=evidence, limit=2)
+    entries = link_entries(
+        plan, shown=(), profile=fit_fixtures_strong["profile"], evidence=evidence, limit=2
+    )
 
     assert [entry.label for entry in entries] == ["c", "a"]
 
@@ -204,3 +223,55 @@ def test_the_hobbies_dropped_by_the_loop_stay_dropped(content_fixtures) -> None:
 
 def _link(name: str) -> Link:
     return Link(label="Code", url=f"https://example.com/{name.lower()}")
+
+
+def _packed(profile: Any, content: Any) -> FitResult:
+    """A page filled with experience bullets until one more would not fit."""
+    current = render_as_is(profile, content)
+    filler = CvBullet(text="Shipped a thing.", rank=0)
+    while True:
+        first, *rest = current.content.experience
+        grown = first.model_copy(update={"bullets": (*first.bullets, filler)})
+        bigger = current.content.model_copy(update={"experience": (grown, *rest)})
+        attempt = render_as_is(profile, bigger)
+        if attempt.violations:
+            return current
+        current = attempt
+
+
+def test_a_full_page_gives_up_a_bullet_to_keep_the_line(content_fixtures) -> None:
+    """Catches adding the line only after trimming: on a full page it would
+    never fit, and a project the trim loop removed would be named nowhere."""
+    profile = content_fixtures["profile"].model_copy(update={"hobbies": ""})
+    packed = _packed(profile, content_fixtures["content"])
+    entries = (CvEntry(label="Hlid", period="", detail="", links=(_link("Hlid"),)),)
+
+    reserved = reserve_link_line(profile, packed.content, entries)
+    fitted = render_to_fit(profile, reserved)
+
+    assert fitted.violations == ()
+    assert fitted.content.more_projects == entries
+    assert fitted.trims >= 1
+    assert fitted.rendered.page_count == 1
+
+
+def test_reserving_with_no_candidates_changes_nothing(content_fixtures) -> None:
+    """Catches a reserved row for a line that will be empty: a page would lose
+    a bullet to whitespace."""
+    content = content_fixtures["content"]
+
+    assert reserve_link_line(content_fixtures["profile"], content, ()) == content
+
+
+def test_the_reservation_is_replaced_by_the_real_line(content_fixtures) -> None:
+    """Catches a reserved line left on the page when the final line is empty:
+    it would name projects that are already shown above it."""
+    profile = content_fixtures["profile"]
+    placeholder = (CvEntry(label="Stale", period="", detail=""),)
+    content = content_fixtures["content"].model_copy(update={"more_projects": placeholder})
+    previous = render_as_is(profile, content)
+
+    fitted = fit_link_line(previous, ())
+
+    assert fitted.content.more_projects == ()
+    assert "Stale" not in fitted.html

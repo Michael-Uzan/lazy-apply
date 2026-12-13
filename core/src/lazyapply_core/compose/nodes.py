@@ -236,10 +236,19 @@ def render(state: ComposeState) -> ComposeState:
     this module. Same reason the CLI defers its own WeasyPrint import; there
     is a test asserting the import stays out.
     """
+    from lazyapply_core.compose.link_line import link_entries, reserve_link_line
     from lazyapply_core.compose.render.loop import render_to_fit
 
     covers = must_haves_by_line(state["bullets"], plan=state["plan"], role=state["role"])
-    result = render_to_fit(state["profile"], state["content"], covers=covers)
+    shown = {entry.label for entry in state["content"].projects}
+    candidates = link_entries(
+        state["plan"],
+        shown=shown,
+        profile=state["profile"],
+        evidence=tuple(state["evidence"].values()),
+    )
+    content = reserve_link_line(state["profile"], state["content"], candidates)
+    result = render_to_fit(state["profile"], content, covers=covers)
     return {
         "rendered": result.rendered,
         "content": result.content,
