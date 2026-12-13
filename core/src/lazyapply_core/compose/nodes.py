@@ -386,7 +386,9 @@ def persist(state: ComposeState) -> ComposeState:
 
     The HTML stored is the markup that was measured, carried through state
     from the render loop rather than rebuilt here. Rebuilding would only
-    probably match: the loop trims between renders.
+    probably match: the loop trims between renders. The content is stored
+    beside it for the same reason: it is the one the loop and the project fill
+    ended on, which is the page a later revision has to start from.
     """
     cache = state.get("cache")
     if cache is not None:
@@ -403,6 +405,7 @@ def persist(state: ComposeState) -> ComposeState:
         state["plan_key"],
         pdf=state["rendered"].pdf,
         html=state["html"],
+        content=state["content"],
         manifest=_manifest(state),
     )
 

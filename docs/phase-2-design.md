@@ -365,7 +365,7 @@ directories are added beside the two that exist:
   roles/<role_hash>.json          exists   extracted requirements
   usage.jsonl                     exists   telemetry
   bullets/<position_key>.json     NEW      composed bullets for one position
-  cvs/<plan_key>/                 NEW      cv.pdf · cv.html · manifest.json
+  cvs/<plan_key>/v<N>/            NEW      cv.pdf · cv.html · content.json · manifest.json
 ```
 
 Filesystem with content-hash keys, not SQLite. Phase 1's character is
