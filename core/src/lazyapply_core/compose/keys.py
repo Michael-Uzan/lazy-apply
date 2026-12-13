@@ -43,7 +43,7 @@ PROJECT_RANK_PROMPT_VERSION = 1
 """Bumped whenever the ranking prompt changes. Separate from ``PROMPT_VERSION``:
 retuning how projects are ranked must not repay every composed bullet."""
 
-TEMPLATE_VERSION = 3
+TEMPLATE_VERSION = 4
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 
@@ -150,5 +150,11 @@ def plan_key(
         position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version)
         for p in plan.positions
     )
-    parts = [*keys, plan.profile_version, plan.summary_opening, str(template_version)]
+    parts = [
+        *keys,
+        plan.profile_version,
+        plan.summary_opening,
+        ",".join(plan.project_order),
+        str(template_version),
+    ]
     return content_hash("|".join(parts))

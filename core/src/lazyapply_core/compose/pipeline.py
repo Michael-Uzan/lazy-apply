@@ -24,14 +24,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from lazyapply_core.compose.base import Composer, CompositionError
-from lazyapply_core.compose.cache import BulletCache, TitleCache
+from lazyapply_core.compose.cache import BulletCache, ProjectRankCache, TitleCache
 from lazyapply_core.compose.cutoff import apply_cutoff
 from lazyapply_core.compose.estimate import CostEstimate, estimate_cv_cost
 from lazyapply_core.compose.experience import opening_for
+from lazyapply_core.compose.floor import apply_floor, unplanned_projects
 from lazyapply_core.compose.graph import build_graph
 from lazyapply_core.compose.keys import plan_key as compute_plan_key
 from lazyapply_core.compose.plan import build_plan
 from lazyapply_core.compose.quota import apply_quota
+from lazyapply_core.compose.rank import rank_projects
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.store import CvStore, StoredCv
@@ -118,6 +120,29 @@ def plan_for(
     return recent.model_copy(update={"positions": apply_quota(recent.positions)})
 
 
+def with_projects(
+    plan: SelectionPlan,
+    *,
+    role: Role,
+    profile: Profile,
+    evidence: dict[str, Evidence],
+    composer: Composer,
+    ranks: ProjectRankCache | None = None,
+) -> SelectionPlan:
+    """``plan`` with the profile's projects ranked for ``role`` and the floor applied.
+
+    Separate from ``plan_for`` because ranking is a model call and ``plan_for``
+    is pure. Every caller that wants the key a run will use calls both, in this
+    order, exactly as ``opening_for`` sits beside it.
+    """
+    everything = tuple(evidence.values())
+    order = rank_projects(
+        role, unplanned_projects(plan, everything), composer=composer, cache=ranks
+    )
+
+    return apply_floor(plan, order=order, profile=profile, evidence=everything)
+
+
 def compose_cv(
     *,
     report: FitReport,
@@ -130,6 +155,7 @@ def compose_cv(
     cache: BulletCache | None = None,
     store: CvStore | None = None,
     titles: TitleCache | None = None,
+    ranks: ProjectRankCache | None = None,
     run: Run | None = None,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
@@ -144,6 +170,7 @@ def compose_cv(
         store: finished CVs to reuse and to add to. ``None`` composes every
             time and stores nothing.
         titles: earlier title picks to reuse and to add to.
+        ranks: earlier project rankings to reuse and to add to.
         run: where to log the calls the two caches avoid. ``None`` logs none.
 
     Raises:
@@ -163,8 +190,15 @@ def compose_cv(
     # first call. ``select`` skips a plan already in state, so this is built
     # once and the graph composes against the very object that was gated.
     opening = opening_for(role, profile, composer=composer, cache=titles)
-    plan = plan_for(
-        report=report, role=role, profile=profile, evidence=evidence, now=now, opening=opening
+    plan = with_projects(
+        plan_for(
+            report=report, role=role, profile=profile, evidence=evidence, now=now, opening=opening
+        ),
+        role=role,
+        profile=profile,
+        evidence=evidence,
+        composer=composer,
+        ranks=ranks,
     )
     key = compute_plan_key(plan, by_id=evidence, model_id=composer.model_id)
 

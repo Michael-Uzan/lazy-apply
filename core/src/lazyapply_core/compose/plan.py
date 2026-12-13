@@ -88,7 +88,7 @@ def build_plan(
     grouped.update(history_entries(grouped, profile=profile, evidence=evidence))
 
     positions = tuple(
-        _position_plan(position_id, entries, by_id=by_id, profile=profile)
+        position_plan(position_id, entries, by_id=by_id, profile=profile)
         for position_id, entries in grouped.items()
     )
 
@@ -114,7 +114,7 @@ def _by_position(
     return {position_id: tuple(ids) for position_id, ids in split.items()}
 
 
-def _position_plan(
+def position_plan(
     position_id: str,
     entries: list[PlanEntry],
     *,

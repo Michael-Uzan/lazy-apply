@@ -40,7 +40,7 @@ from lazyapply_core.compose.base import Composer
 from lazyapply_core.compose.cache import BulletCache, TitleCache
 from lazyapply_core.compose.content import build_content
 from lazyapply_core.compose.keys import position_key
-from lazyapply_core.compose.pipeline import compose_cv, plan_for
+from lazyapply_core.compose.pipeline import compose_cv, plan_for, with_projects
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.store import CvStore
 from lazyapply_core.compose.verify.content import verify_content
@@ -143,7 +143,13 @@ def evaluate_cv(
         )
 
     by_id = dict(evidence)
-    plan = plan_for(report=report, role=role, profile=profile, evidence=by_id, now=now)
+    plan = with_projects(
+        plan_for(report=report, role=role, profile=profile, evidence=by_id, now=now),
+        role=role,
+        profile=profile,
+        evidence=by_id,
+        composer=composer,
+    )
     keys = {
         position.position_id: position_key(position, by_id=by_id, model_id=composer.model_id)
         for position in plan.positions

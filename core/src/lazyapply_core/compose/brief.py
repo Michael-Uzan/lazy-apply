@@ -31,8 +31,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from lazyapply_core.compose.base import ProjectDigest
+from lazyapply_core.compose.floor import is_fill_id
 from lazyapply_core.compose.history import HISTORY_ID
 from lazyapply_core.compose.prompts import (
+    FILL_LINE,
     HISTORY_LINE,
     NO_LINES,
     PROJECT_ORDER,
@@ -171,6 +173,8 @@ def _requirements(position: PositionPlan, requirements: Mapping[str, Requirement
         text = requirement.text if requirement is not None else entry.requirement_id
         if entry.requirement_id == HISTORY_ID:
             text = HISTORY_LINE
+        if is_fill_id(entry.requirement_id):
+            text = FILL_LINE
         lines.append(f"{entry.requirement_id}: {text}")
         lines.append(f"  write from: {', '.join(entry.evidence_ids)}")
     lines.append("</requirements>")

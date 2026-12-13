@@ -216,6 +216,14 @@ RANK_USER = """\
 Order the projects.\
 """
 
+FILL_LINE = (
+    "Say what this block shows about the project. No posting asked about it, so "
+    "write what the block says and nothing you would have to assume."
+)
+"""Stands where a requirement's text goes, for a project the posting never asked
+about. Same device as ``HISTORY_LINE``: the model is told what is wanted rather
+than shown an id."""
+
 NO_LINES = "(no lines were written)"
 """Shown instead of an empty ``<lines>`` block.
 

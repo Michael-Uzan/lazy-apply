@@ -25,6 +25,13 @@ the same fallback and a knob with four definitions is four knobs.
 DEFAULT_REQUEST_TIMEOUT_S = 60.0
 """Default for ``Settings.request_timeout_s``. See it for the reasoning."""
 
+MIN_PROJECTS = 2
+"""How many projects a CV carries where the profile has them.
+
+A posting that matched one project (or none) still shows two: even a project
+the posting never asked about says what its owner builds, and a CV with no
+project reads as a candidate with nothing built outside work."""
+
 MAX_POSITIONS = 7
 """The most employment positions a CV carries.
 

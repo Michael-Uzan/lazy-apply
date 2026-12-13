@@ -90,6 +90,12 @@ class SelectionPlan(BaseModel):
     """The words code writes at the start of the summary, empty when it claims
     no years. See ``compose.experience``."""
 
+    project_order: tuple[str, ...] = ()
+    """Position ids of the profile's unplanned projects, best fit first.
+
+    In ``plan_key``: the room fill and the link line follow this order, so a
+    stored CV must not be reused when it changes."""
+
     cut: tuple[PositionCut, ...] = ()
     """Jobs removed by ``compose.cutoff``. Shown to the user and deliberately
     absent from ``plan_key``: the key already changes with the positions that
