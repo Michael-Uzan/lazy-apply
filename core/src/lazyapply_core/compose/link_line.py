@@ -18,18 +18,15 @@ means a shorter line, and a line too long to fit at one name means no line.
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from lazyapply_core.compose import layout
 from lazyapply_core.compose.floor import unplanned_projects
 from lazyapply_core.compose.plan import position_plan
-from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.loop import FitResult, expected_urls, pdf_urls
+from lazyapply_core.compose.render.loop import FitResult, render_as_is
 from lazyapply_core.compose.render.measured import RenderedCv
-from lazyapply_core.compose.render.weasy import render_pdf
-from lazyapply_core.compose.verify.layout import verify_layout
 from lazyapply_core.config import MAX_LINK_PROJECTS
 from lazyapply_core.domain import CvEntry, Evidence, Profile, SelectionPlan
+
+BUDGET = layout.BUDGET["project_links"]
 
 
 def link_entries(
@@ -68,13 +65,9 @@ def fit_link_line(previous: FitResult, candidates: tuple[CvEntry, ...]) -> FitRe
     """
     for count in range(len(candidates), 0, -1):
         content = previous.content.model_copy(update={"more_projects": candidates[:count]})
-        html = assemble(previous.profile, content)
-        rendered = render_pdf(html)
-        violations = verify_layout(
-            rendered, expected_urls(previous.profile, content), found_urls=pdf_urls(rendered)
-        )
-        if not violations and _line_height(rendered) <= layout.BUDGET["project_links"]:
-            return replace(previous, rendered=rendered, content=content, html=html)
+        attempt = render_as_is(previous.profile, content, trims=previous.trims)
+        if not attempt.violations and _line_height(attempt.rendered) <= BUDGET:
+            return attempt
 
     return previous
 

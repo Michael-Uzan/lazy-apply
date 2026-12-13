@@ -121,6 +121,10 @@ class ComposeState(TypedDict, total=False):
     repairs: int
     trims: int
 
+    render_profile: Profile
+    """The profile as the page was rendered, which differs from ``profile`` when
+    the loop dropped the hobbies line. ``fill`` renders against this one."""
+
     html: str
     """The markup ``rendered`` was produced from, kept so ``persist`` can
     store the pair without re-assembling one half of it."""
@@ -240,9 +244,57 @@ def render(state: ComposeState) -> ComposeState:
         "rendered": result.rendered,
         "content": result.content,
         "html": result.html,
+        "render_profile": result.profile,
         "trims": result.trims,
         "violations": result.violations,
     }
+
+
+def fill_node(composer: Composer) -> Callable[[ComposeState], ComposeState]:
+    """Add ranked projects to a page that has room, then the link line.
+
+    Skips a page that did not fit: filling a failed layout would only bury the
+    violation the caller has to report. Imports lazily, as ``render`` does.
+    """
+
+    def fill(state: ComposeState) -> ComposeState:
+        if state.get("violations"):
+            return {}
+
+        from lazyapply_core.compose.fill import fill_projects
+        from lazyapply_core.compose.render.loop import FitResult
+
+        previous = FitResult(
+            state["rendered"],
+            state["content"],
+            state.get("trims", 0),
+            (),
+            state["render_profile"],
+            state["html"],
+        )
+        result = fill_projects(
+            previous=previous,
+            plan=state["plan"],
+            bullets=state["bullets"],
+            summary=state["summary"],
+            role=state["role"],
+            profile=state["profile"],
+            evidence=state["evidence"],
+            composer=composer,
+            cache=state.get("cache"),
+            model_id=state.get("model_id", ""),
+        )
+
+        return {
+            "plan": result.plan,
+            "bullets": result.bullets,
+            "content": result.fit.content,
+            "rendered": result.fit.rendered,
+            "html": result.fit.html,
+            "render_profile": result.fit.profile,
+        }
+
+    return fill
 
 
 def verify(state: ComposeState) -> ComposeState:

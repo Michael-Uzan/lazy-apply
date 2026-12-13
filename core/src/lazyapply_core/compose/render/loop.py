@@ -109,6 +109,23 @@ def render_to_fit(
         trims += 1
 
 
+def render_as_is(profile: Profile, content: CvContent, *, trims: int = 0) -> FitResult:
+    """One render and one layout check, with nothing removed to make it pass.
+
+    For stages that add to a page that already fits and must not pay for it
+    with content: the answer to "does it still fit" is read off ``violations``,
+    and a caller that gets any back keeps the page it had. ``render_to_fit``
+    cannot serve them -- it drops the hobbies line, then bullets, to get a yes.
+    """
+    html = assemble(profile, content)
+    rendered = render_pdf(html)
+    violations = verify_layout(
+        rendered, expected_urls(profile, content), found_urls=pdf_urls(rendered)
+    )
+
+    return FitResult(rendered, content, trims, violations, profile, html)
+
+
 def expected_urls(profile: Profile, content: CvContent) -> frozenset[str]:
     """Every URL the template is expected to emit, from both of its inputs.
 

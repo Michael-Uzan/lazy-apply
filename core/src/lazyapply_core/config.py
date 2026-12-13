@@ -32,6 +32,15 @@ A posting that matched one project (or none) still shows two: even a project
 the posting never asked about says what its owner builds, and a CV with no
 project reads as a candidate with nothing built outside work."""
 
+MAX_ADDED_PROJECTS = 4
+"""The most projects the room fill adds beyond what the plan already carries.
+
+A ceiling on composer calls, not on the page: each added project is one call
+and only the render says whether the page has room, so a roomy page stops here
+rather than at the end of the ranking. Four, so a CV that matched one project
+and was floored to two can reach six -- more than that is a portfolio, not a
+CV."""
+
 MAX_LINK_PROJECTS = 6
 """The most projects named on the link line.
 
