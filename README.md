@@ -98,6 +98,7 @@ Everything here is the committed, fictional sample in `data/example/`, run with 
 
 ```json
 {
+  "profile_id": "dana-levi",
   "name": "Dana Levi",
   "headline": "Full-Stack & AI Engineer",
   "positions": [

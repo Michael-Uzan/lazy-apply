@@ -26,6 +26,7 @@ from lazyapply_core.evaluate.render import render_facts, render_pack
 @pytest.fixture
 def profile() -> Profile:
     return Profile(
+        profile_id="dana-levi",
         name="Dana Okonkwo",
         headline="Senior Full-Stack Engineer",
         location="Lisbon, Portugal",
@@ -109,7 +110,9 @@ class TestFacts:
     def test_omits_empty_sections(self) -> None:
         """A profile with no education should not carry an empty heading the
         model might try to fill in."""
-        bare = Profile(name="A", headline="B", location="C", email="a@example.com")
+        bare = Profile(
+            profile_id="dana-levi", name="A", headline="B", location="C", email="a@example.com"
+        )
         assert "Education" not in render_facts(bare)
 
 

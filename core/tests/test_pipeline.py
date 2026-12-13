@@ -1,10 +1,12 @@
 """The ingest pipeline: markdown on disk to vectors in a store."""
 
+import shutil
 from pathlib import Path
 
 import pytest
 
 from lazyapply_core.config import REPO_ROOT, load_settings
+from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.embed.cache import CachedEmbedder
 from lazyapply_core.embed.fake import FakeEmbedder
 from lazyapply_core.ingest.pipeline import ingest
@@ -37,7 +39,7 @@ class TestFirstRun:
 
     def test_stores_everything(self, settings, embedder, store) -> None:
         ingest(settings, embedder=embedder, store=store)
-        assert store.count() == 8
+        assert store.count(profile_id="dana-levi") == 8
 
     def test_creates_the_collection(self, settings, embedder, store) -> None:
         """Ingest must work against an empty store with no manual setup."""
@@ -53,7 +55,7 @@ class TestSecondRun:
     def test_does_not_duplicate(self, settings, embedder, store) -> None:
         ingest(settings, embedder=embedder, store=store)
         ingest(settings, embedder=embedder, store=store)
-        assert store.count() == 8
+        assert store.count(profile_id="dana-levi") == 8
 
     def test_reports_cache_hits(self, settings, embedder, store) -> None:
         ingest(settings, embedder=embedder, store=store)
@@ -67,6 +69,69 @@ class TestSearchable:
             "Orchid Labs — Internal search over research documents\n"
             "tags: python, search, elasticsearch, relevance\n"
         )
-        hits = store.search(query, limit=6)
+        hits = store.search(query, limit=6, profile_id="dana-levi")
         assert len(hits) == 6
         assert all(h.evidence.evidence_id.startswith("ev_") for h in hits)
+
+
+class TestReplacesTheProfile:
+    def _copy(self, tmp_path: Path):
+        data = tmp_path / "data"
+        shutil.copytree(EXAMPLE, data, ignore=shutil.ignore_patterns("cache"))
+        return load_settings(data)
+
+    def test_ingest_removes_evidence_that_left_the_files(self, tmp_path, embedder, store) -> None:
+        """Catches an upsert-only ingest: a block deleted from the markdown
+        would stay searchable forever, the cause of the stale-employer failure."""
+        settings = self._copy(tmp_path)
+        ingest(settings, embedder=embedder, store=store)
+        (settings.evidence_dir / "orchid.md").unlink()
+        remaining = ingest(settings, embedder=embedder, store=store).blocks
+        assert store.count(profile_id="dana-levi") == remaining < 8
+
+    def test_failed_embedding_keeps_the_existing_points(self, tmp_path, embedder, store) -> None:
+        """Catches delete-before-embed: a provider outage mid-ingest would
+        leave the profile with no evidence at all."""
+        settings = self._copy(tmp_path)
+        ingest(settings, embedder=embedder, store=store)
+        (settings.evidence_dir / "orchid.md").unlink()
+
+        class Failing:
+            dimensions = 512
+
+            def missing(self, texts):
+                return list(texts)
+
+            def embed_documents(self, texts):
+                raise EmbeddingError("provider down")
+
+        with pytest.raises(EmbeddingError):
+            ingest(settings, embedder=Failing(), store=store)  # type: ignore[arg-type]
+        assert store.count(profile_id="dana-levi") == 8
+
+    def test_ingest_with_no_blocks_clears_the_profile(
+        self, tmp_path, embedder, store, monkeypatch
+    ) -> None:
+        """Catches an early return on empty input, which would leave every
+        old point in place. The loader refuses an empty directory, so a wrong
+        --data-dir cannot reach this; the pipeline is pinned directly."""
+        settings = self._copy(tmp_path)
+        ingest(settings, embedder=embedder, store=store)
+        monkeypatch.setattr("lazyapply_core.ingest.pipeline.load_evidence_dir", lambda _: ())
+        ingest(settings, embedder=embedder, store=store)
+        assert store.count(profile_id="dana-levi") == 0
+
+    def test_two_profiles_ingested_into_one_store_stay_apart(self, embedder, store) -> None:
+        """Catches a store or ingest that lets one profile's evidence answer
+        another profile's search."""
+        demo = REPO_ROOT / "data/demo"
+        if not demo.is_dir():
+            pytest.skip("data/demo is local-only and absent here")
+        ingest(load_settings(EXAMPLE), embedder=embedder, store=store)
+        ingest(load_settings(demo), embedder=embedder, store=store)
+        query = embedder.embed_query("backend engineer")
+        for data_dir, profile_id in ((EXAMPLE, "dana-levi"), (demo, "avi-shalev")):
+            own = {path.name for path in (data_dir / "evidence").glob("*.md")}
+            hits = store.search(query, limit=20, profile_id=profile_id)
+            assert hits
+            assert {h.evidence.source_file for h in hits} <= own

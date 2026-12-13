@@ -52,7 +52,7 @@ from lazyapply_core.evals.runner import (
 from lazyapply_core.evaluate import CitationError, EvaluationError, build_evaluator, evaluate_fit
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
-from lazyapply_core.ingest.profile import load_profile, profile_version
+from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
 from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
 from lazyapply_core.store import build_store
@@ -230,7 +230,13 @@ def _measure(
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
         )
-        pack = build_pack(role, embedder=embedder, store=store, top_k=max(cutoffs))
+        pack = build_pack(
+            role,
+            embedder=embedder,
+            store=store,
+            top_k=max(cutoffs),
+            profile_id=profile_id_for(settings),
+        )
         retrieval += [score_retrieval(case, pack, k=k) for k in cutoffs]
         margins.append(score_thresholds(case, role, settings.thresholds))
 

@@ -22,6 +22,10 @@ from pydantic import (
 from lazyapply_core.domain.evidence import EndDate, YearMonth
 from lazyapply_core.domain.links import Link
 
+ProfileId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+"""A lowercase slug. It reaches a vector-store filter and a cache path, so
+spaces, capitals and underscores are refused at load rather than escaped later."""
+
 
 class Education(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -59,6 +63,7 @@ class Profile(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
+    profile_id: ProfileId
     name: str
     headline: str
     location: str

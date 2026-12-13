@@ -19,15 +19,22 @@ class VectorStore(Protocol):
         """Create the collection and alias if absent. Must be idempotent —
         it runs at the start of every ingest."""
 
-    def upsert(self, evidence: Sequence[Evidence], vectors: Sequence[Vector]) -> None:
-        """Store evidence with its vectors, replacing any existing entry with
-        the same evidence id. Re-running ingest must not duplicate."""
+    def upsert(
+        self, evidence: Sequence[Evidence], vectors: Sequence[Vector], *, profile_id: str
+    ) -> None:
+        """Store evidence under one profile, replacing any existing entry with
+        the same ``(profile_id, evidence_id)``. Re-running ingest must not
+        duplicate, and two profiles may reuse an evidence id without colliding."""
 
-    def search(self, vector: Vector, *, limit: int) -> tuple[ScoredEvidence, ...]:
-        """Nearest neighbours, highest score first, with full payloads."""
+    def search(self, vector: Vector, *, limit: int, profile_id: str) -> tuple[ScoredEvidence, ...]:
+        """Nearest neighbours within one profile, highest score first, with
+        full payloads. An unknown profile yields nothing rather than raising."""
 
-    def count(self) -> int:
-        """Number of stored points."""
+    def delete_profile(self, *, profile_id: str) -> None:
+        """Remove every point of one profile and leave the others alone."""
+
+    def count(self, *, profile_id: str | None = None) -> int:
+        """Number of stored points; ``None`` counts every profile."""
 
     def drop(self) -> None:
         """Delete the collection. Tests and reindexing only."""

@@ -54,7 +54,7 @@ from lazyapply_core.evaluate import CitationError, EvaluationError, build_evalua
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
-from lazyapply_core.ingest.profile import load_profile, profile_version
+from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
 from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
 from lazyapply_core.store import build_store
@@ -328,7 +328,9 @@ def _plan_inputs(
         extractor=build_extractor(settings, fake=fake, run=run),
         cache_dir=settings.roles_cache,
     )
-    pack = build_pack(role, embedder=embedder, store=store, top_k=top_k)
+    pack = build_pack(
+        role, embedder=embedder, store=store, top_k=top_k, profile_id=profile_id_for(settings)
+    )
 
     report = evaluate_fit(
         role,

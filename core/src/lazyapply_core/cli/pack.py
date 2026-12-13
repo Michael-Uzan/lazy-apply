@@ -27,6 +27,7 @@ from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.profile import profile_id_for
 from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
 from lazyapply_core.store import build_store
@@ -62,7 +63,13 @@ def pack(
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
         )
-        evidence_pack = build_pack(role, embedder=embedder, store=store, top_k=top_k)
+        evidence_pack = build_pack(
+            role,
+            embedder=embedder,
+            store=store,
+            top_k=top_k,
+            profile_id=profile_id_for(settings),
+        )
     except (ParseError, ExtractionError, EmbeddingError, ValueError) as exc:
         raise abort(str(exc)) from exc
 

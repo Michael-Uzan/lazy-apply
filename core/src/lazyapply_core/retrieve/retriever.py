@@ -24,7 +24,9 @@ from lazyapply_core.embed.base import Embedder
 from lazyapply_core.store.base import VectorStore
 
 
-def build_pack(role: Role, *, embedder: Embedder, store: VectorStore, top_k: int) -> EvidencePack:
+def build_pack(
+    role: Role, *, embedder: Embedder, store: VectorStore, top_k: int, profile_id: str
+) -> EvidencePack:
     """Retrieve candidate evidence for every requirement in ``role``.
 
     Hard-fact requirements keep their place in the pack -- they are still
@@ -32,7 +34,9 @@ def build_pack(role: Role, *, embedder: Embedder, store: VectorStore, top_k: int
     none were asked for.
     """
     searchable = tuple(r for r in role.requirements if not r.is_hard_fact)
-    hits = _search_all(searchable, embedder=embedder, store=store, top_k=top_k)
+    hits = _search_all(
+        searchable, embedder=embedder, store=store, top_k=top_k, profile_id=profile_id
+    )
 
     return EvidencePack(
         role_id=role.role_id,
@@ -49,12 +53,13 @@ def _search_all(
     embedder: Embedder,
     store: VectorStore,
     top_k: int,
+    profile_id: str,
 ) -> dict[str, tuple[ScoredEvidence, ...]]:
     if not requirements:
         return {}
 
     vectors = embedder.embed_queries([r.text for r in requirements])
     return {
-        requirement.id: store.search(vector, limit=top_k)
+        requirement.id: store.search(vector, limit=top_k, profile_id=profile_id)
         for requirement, vector in zip(requirements, vectors, strict=True)
     }

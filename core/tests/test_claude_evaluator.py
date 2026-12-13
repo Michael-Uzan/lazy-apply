@@ -38,6 +38,7 @@ RESULT = Judgment(
 )
 
 PROFILE = Profile(
+    profile_id="dana-levi",
     name="Dana Okonkwo",
     headline="Senior Full-Stack Engineer",
     location="Lisbon",
