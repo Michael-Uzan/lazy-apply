@@ -20,6 +20,36 @@ YearMonth = Annotated[str, StringConstraints(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
 #: An end date is either a month or the open-ended present.
 EndDate = YearMonth | Literal["present"]
 
+#: A calendar year, for a project: the month is not known and a CV would not print it.
+Year = Annotated[str, StringConstraints(pattern=r"^\d{4}$")]
+
+
+class AiKind(StrEnum):
+    """How much AI a project is, as the author classes it.
+
+    A closed set rather than free text, so a typo fails at ingest and the CV
+    can only print one of these four labels. Missing is not ``NONE``: a project
+    nobody classified carries no tag, instead of a "No AI" nobody wrote.
+    """
+
+    NONE = "none"
+    ASSISTED = "ai-assisted"
+    LLM = "llm"
+    AGENTIC = "agentic"
+
+    @property
+    def label(self) -> str:
+        """What the CV prints."""
+        return _AI_LABELS[self]
+
+
+_AI_LABELS = {
+    AiKind.NONE: "No AI",
+    AiKind.ASSISTED: "AI-assisted",
+    AiKind.LLM: "LLM app",
+    AiKind.AGENTIC: "Agentic AI",
+}
+
 #: Floating-point slack on cosine scores. A unit vector dotted with itself
 #: computes to 1.0000000000000002 — noise, not an out-of-range score.
 _SCORE_TOLERANCE = 1e-9
@@ -81,6 +111,15 @@ class Evidence(BaseModel):
     role: str | None = None
     start: YearMonth | None = None
     end: EndDate | None = None
+
+    year: Year | None = None
+    """A project's year, printed on its heading in place of a date range."""
+
+    tagline: str | None = None
+    """A project's few-word description, printed on its heading. Hand-written."""
+
+    ai: AiKind | None = None
+    """``None`` means unclassified, which prints nothing."""
 
     kind: EvidenceKind = EvidenceKind.EMPLOYMENT
 

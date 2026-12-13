@@ -47,8 +47,10 @@
 <h2>Projects</h2>
 {% for entry in content.projects %}
 <p class="entry-head">
-  <span class="who">{% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span>{% if entry.period %}<span class="meta"> | {{ entry.period }}</span>{% endif %}
+  <span class="who">{% if entry.url %}<a href="{{ entry.url }}">{{ entry.label }}</a>{% else %}{{ entry.label }}{% endif %}</span>
   {%- for link in entry.links %}<span class="meta"> | </span><a href="{{ link.url }}">{{ link.label }}</a>{% endfor %}
+  {%- if entry.period %}<span class="meta"> | {{ entry.period }}</span>{% endif %}
+  {%- if entry.detail or entry.ai %}<span class="meta"> | {{ entry.detail }}{% if entry.detail and entry.ai %} {% endif %}{% if entry.ai %}({{ entry.ai }}){% endif %}</span>{% endif %}
 </p>
 <ul>
   {% for bullet in entry.bullets %}<li data-budget="{{ bullet.budget }}">{{ bullet.text }}</li>{% endfor %}

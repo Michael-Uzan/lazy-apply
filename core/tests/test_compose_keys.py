@@ -6,6 +6,7 @@ is demoted to a display hint the user confirms.
 """
 
 from lazyapply_core.compose.keys import normalize_requirement, plan_key, position_key
+from lazyapply_core.domain import EvidenceKind
 
 
 class TestNormalization:
@@ -82,6 +83,23 @@ class TestPlanKey:
         before = plan_key(plan_fixtures["plan"], **plan_fixtures["plan_key_args"])
         args = {**plan_fixtures["plan_key_args"], "template_version": 99}
         assert plan_key(plan_fixtures["plan"], **args) != before
+
+    def test_changes_when_a_headings_year_tagline_or_ai_label_changes(self, plan_fixtures) -> None:
+        """Catches a key built only from bullets and evidence hashes: a project
+        heading's year, tagline and AI label are not in either, so editing one
+        would return the stored CV with the old heading."""
+        plan = plan_fixtures["plan"]
+        first, *rest = plan.positions
+        project = first.model_copy(update={"kind": EvidenceKind.PROJECT})
+        before = plan_key(
+            plan.model_copy(update={"positions": (project, *rest)}),
+            **plan_fixtures["plan_key_args"],
+        )
+        for field in ("period", "detail", "ai"):
+            edited = plan.model_copy(
+                update={"positions": (project.model_copy(update={field: "changed"}), *rest)}
+            )
+            assert plan_key(edited, **plan_fixtures["plan_key_args"]) != before, field
 
     def test_position_order_does_not_change_the_key_but_a_different_set_does(
         self, plan_fixtures

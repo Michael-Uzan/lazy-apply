@@ -79,6 +79,23 @@ class TestAgainstThePlan:
 
         assert any(v.kind is ViolationKind.HARD_FACT for v in run(content_fixtures, tampered))
 
+    def test_a_changed_ai_label_is_a_hard_fact_violation(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a check that compares period and title but not the AI tag,
+        which would let a model turn a "No AI" project into an "Agentic AI" one."""
+        content = content_fixtures["content"]
+        tampered = content.model_copy(
+            update={
+                "experience": (
+                    content.experience[0].model_copy(update={"ai": "Agentic AI"}),
+                    *content.experience[1:],
+                )
+            }
+        )
+
+        assert any(v.kind is ViolationKind.HARD_FACT for v in run(content_fixtures, tampered))
+
     def test_an_entry_with_no_matching_position_is_a_hard_fact_violation(
         self, content_fixtures: dict[str, Any]
     ) -> None:

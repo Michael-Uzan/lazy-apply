@@ -152,8 +152,8 @@ def position_plan(
     sample = next(ev for ev in by_id.values() if ev.position_id == position_id)
 
     if sample.kind is EvidenceKind.PROJECT:
-        label, detail = sample.context or position_id, sample.role or ""
-        period, url = _period(sample.start, sample.end), None
+        label, detail = sample.context or position_id, sample.tagline or ""
+        period, url = sample.year or _period(sample.start, sample.end), None
     elif (position := _position_for(position_id, profile)) is not None:
         label, detail = position.company, position.title
         period, url = _period(position.start, position.end), position.url
@@ -171,6 +171,7 @@ def position_plan(
         kind=sample.kind,
         detail=detail,
         period=period,
+        ai=sample.ai.label if sample.ai and sample.kind is EvidenceKind.PROJECT else "",
         url=url,
         links=sample.links,
         entries=tuple(sorted(entries, key=lambda entry: entry.rank)),

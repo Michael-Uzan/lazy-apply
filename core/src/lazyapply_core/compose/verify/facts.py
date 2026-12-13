@@ -73,7 +73,7 @@ def verify_facts(
 
 
 def _against_plan(entry: CvEntry, position: PositionPlan) -> list[Violation]:
-    """The three fields a model could have rewritten on the way through.
+    """The fields a model could have rewritten on the way through.
 
     ``label`` is not among them. The entry was looked up *by* its label, so a
     mismatch there is already the "heading the plan never chose" violation
@@ -88,6 +88,7 @@ def _against_plan(entry: CvEntry, position: PositionPlan) -> list[Violation]:
         for field, written, expected in (
             ("period", entry.period, position.period),
             ("title", entry.detail, position.detail),
+            ("ai label", entry.ai, position.ai),
         )
         if written != expected
     ]

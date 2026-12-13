@@ -249,7 +249,42 @@ class TestHardFactsComeFromTheProfile:
         project = next(p for p in plan.positions if p.position_id == "lazy-apply")
         assert project.kind is EvidenceKind.PROJECT
         assert project.label == "Lazy Apply"
-        assert project.detail == ""
+        assert project.detail == "grounded RAG fit engine"  # its tagline, not "Chief Confuser"
         assert project.period.startswith("2026")
         assert project.url is None
         assert {link.label for link in project.links} == {"Code", "App"}
+
+
+class TestProjectHeaderFacts:
+    def _project(self, fit_fixtures_strong, **update):
+        fixtures = dict(fit_fixtures_strong)
+        fixtures["evidence"] = tuple(
+            ev.model_copy(update=update) if ev.position_id == "lazy-apply" else ev
+            for ev in fixtures["evidence"]
+        )
+        plan = build_plan(**fixtures)
+        return next(p for p in plan.positions if p.position_id == "lazy-apply")
+
+    def test_a_project_shows_its_year_alone(self, fit_fixtures_strong) -> None:
+        """Catches printing "2026 - present" for a project that carries a
+        year: the heading would claim a span the author never wrote."""
+        project = self._project(fit_fixtures_strong, year="2024")
+        assert project.period == "2024"
+
+    def test_tagline_becomes_the_projects_detail(self, fit_fixtures_strong) -> None:
+        """Catches the tagline being read from ``role``, which an employment
+        block also uses for its job title."""
+        project = self._project(fit_fixtures_strong, tagline="grounded RAG engine")
+        assert project.detail == "grounded RAG engine"
+
+    def test_ai_is_the_fixed_label_never_the_raw_value(self, fit_fixtures_strong) -> None:
+        """Catches printing the enum value ("agentic") instead of its label."""
+        from lazyapply_core.domain import AiKind
+
+        assert self._project(fit_fixtures_strong, ai=AiKind.AGENTIC).ai == "Agentic AI"
+        assert self._project(fit_fixtures_strong, ai=AiKind.NONE).ai == "No AI"
+
+    def test_an_unlabelled_project_prints_no_ai_tag(self, fit_fixtures_strong) -> None:
+        """Catches defaulting a missing ``ai:`` to "No AI", which would label a
+        project nobody classified."""
+        assert self._project(fit_fixtures_strong, ai=None).ai == ""

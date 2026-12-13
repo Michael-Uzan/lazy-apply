@@ -201,6 +201,39 @@ class TestProjectHeading:
 
         assert line(projects, "entry-head") == "Lazy Apply | Code"
 
+    def _heading(self, profile, content, **update) -> str:
+        entry = CvEntry(
+            label="Pokedex",
+            url=None,
+            links=(
+                Link(label="Code", url="https://example.com/repo"),
+                Link(label="App", url="https://example.com/app"),
+            ),
+            bullets=(CvBullet(text="A catalogue.", rank=0),),
+            **{"period": "", "detail": "", **update},
+        )
+        html = assemble(profile, content.model_copy(update={"projects": (entry,)}))
+        return line(html.split("<h2>Projects</h2>")[1], "entry-head")
+
+    def test_links_come_first_then_year_then_tagline_and_ai(self, profile, content) -> None:
+        """Catches the old order, which put the period before the links: the
+        reader meets a year where they expect the Code and App links."""
+        heading = self._heading(
+            profile, content, period="2025", detail="full-stack web app", ai="No AI"
+        )
+        assert heading == "Pokedex | Code | App | 2025 | full-stack web app (No AI)"
+
+    def test_an_ai_tag_with_no_tagline_stands_alone(self, profile, content) -> None:
+        """Catches a template that wraps the tag in parentheses around nothing
+        or drops it when there is no tagline to hang it on."""
+        heading = self._heading(profile, content, period="2025", ai="Agentic AI")
+        assert heading == "Pokedex | Code | App | 2025 | (Agentic AI)"
+
+    def test_a_tagline_with_no_ai_tag_has_no_empty_parentheses(self, profile, content) -> None:
+        """Catches printing "()" for a project nobody classified."""
+        heading = self._heading(profile, content, detail="full-stack web app")
+        assert heading == "Pokedex | Code | App | full-stack web app"
+
 
 class TestHobbies:
     def test_the_section_is_rendered_from_the_profile(self, profile, content) -> None:

@@ -29,7 +29,16 @@ from typing import Any
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
-from lazyapply_core.domain import EndDate, Evidence, EvidenceKind, Link, YearMonth, make_evidence_id
+from lazyapply_core.domain import (
+    AiKind,
+    EndDate,
+    Evidence,
+    EvidenceKind,
+    Link,
+    YearMonth,
+    make_evidence_id,
+)
+from lazyapply_core.domain.evidence import Year
 from lazyapply_core.hashing import content_hash
 from lazyapply_core.ingest.slug import slugify
 
@@ -39,6 +48,7 @@ _TAGS_LINE = re.compile(r"^tags:[ \t]*\[(?P<tags>.*?)\][ \t]*$", re.MULTILINE)
 
 _YEAR_MONTH = TypeAdapter(YearMonth)
 _END_DATE = TypeAdapter(EndDate)
+_YEAR = TypeAdapter(Year)
 
 
 class ParseError(Exception):
@@ -134,6 +144,9 @@ def _build(
         role=_as_str(meta.get("role")),
         start=_validate(_YEAR_MONTH, meta.get("start"), "start", source_file),
         end=_validate(_END_DATE, meta.get("end"), "end", source_file),
+        year=_validate(_YEAR, _as_str(meta.get("year")), "year", source_file),
+        tagline=_as_str(meta.get("tagline")),
+        ai=_read_ai(meta, source_file),
         tags=tags,
         source_file=source_file,
     )
@@ -149,6 +162,19 @@ def _read_kind(meta: dict[str, Any], source_file: str) -> EvidenceKind:
         allowed = ", ".join(k.value for k in EvidenceKind)
         raise ParseError(
             f"{source_file}: unknown kind {str(raw)!r} (expected one of: {allowed})"
+        ) from exc
+
+
+def _read_ai(meta: dict[str, Any], source_file: str) -> AiKind | None:
+    raw = meta.get("ai")
+    if raw is None:
+        return None
+    try:
+        return AiKind(str(raw))
+    except ValueError as exc:
+        allowed = ", ".join(kind.value for kind in AiKind)
+        raise ParseError(
+            f"{source_file}: unknown ai {str(raw)!r} (expected one of: {allowed})"
         ) from exc
 
 

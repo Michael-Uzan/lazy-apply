@@ -131,6 +131,9 @@ PROJECT_DOC = dedent("""\
     name: Lazy Apply
     start: 2026-11
     end: present
+    year: 2026
+    tagline: grounded RAG fit engine
+    ai: agentic
     links:
       Code: https://github.com/Michael-Uzan/lazy-apply
       App: https://lazy-apply.vercel.app
@@ -191,3 +194,41 @@ class TestProjectErrors:
         doc = PROJECT_DOC.replace("https://lazy-apply.vercel.app", "not-a-url")
         with pytest.raises(ParseError, match="invalid link 'App'"):
             parse_evidence(doc, source_file="evidence/lazy-apply.md")
+
+
+class TestProjectHeaderFacts:
+    """The three facts a project heading shows beside its links."""
+
+    def parse_project(self, doc: str = PROJECT_DOC):
+        return parse_evidence(doc, source_file="evidence/lazy-apply.md")
+
+    def test_year_tagline_and_ai_are_read_from_front_matter(self) -> None:
+        """Catches a parser that drops the new keys, which would leave every
+        project heading as bare as before with no error to say so."""
+        from lazyapply_core.domain import AiKind
+
+        ev = self.parse_project()[0]
+        assert ev.year == "2026"
+        assert ev.tagline == "grounded RAG fit engine"
+        assert ev.ai is AiKind.AGENTIC
+
+    def test_they_are_optional(self) -> None:
+        """Catches making them required: ``data/michael`` projects written
+        before the fields existed would stop ingesting."""
+        doc = PROJECT_DOC.replace("year: 2026\n", "")
+        doc = doc.replace("tagline: grounded RAG fit engine\n", "").replace("ai: agentic\n", "")
+        ev = self.parse_project(doc)[0]
+        assert (ev.year, ev.tagline, ev.ai) == (None, None, None)
+
+    def test_an_unknown_ai_value_is_rejected(self) -> None:
+        """Catches a free-text ``ai:`` field: a typo ("agnetic") would print on
+        the CV, and a CV is read by someone who cannot ask what was meant."""
+        doc = PROJECT_DOC.replace("ai: agentic", "ai: agnetic")
+        with pytest.raises(ParseError, match="unknown ai 'agnetic'"):
+            self.parse_project(doc)
+
+    def test_a_year_that_is_not_four_digits_is_rejected(self) -> None:
+        """Catches accepting ``year: 26``, which would print a two-digit year
+        and sort before every real one."""
+        with pytest.raises(ParseError, match="year"):
+            self.parse_project(PROJECT_DOC.replace("year: 2026", "year: 26"))

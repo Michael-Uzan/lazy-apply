@@ -62,7 +62,10 @@ class CvEntry(BaseModel):
     profile's dates, never written by a model."""
 
     detail: str
-    """Job title for employment; empty for a project, whose links carry it."""
+    """Job title for employment; a project's tagline, or empty."""
+
+    ai: str = ""
+    """A project's AI label, copied from the plan like ``period``."""
 
     links: tuple[Link, ...] = ()
     bullets: tuple[CvBullet, ...] = ()
