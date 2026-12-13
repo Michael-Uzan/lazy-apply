@@ -21,7 +21,7 @@ from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import Composer, CompositionError
 from lazyapply_core.compose.cache import BulletCache, ProjectRankCache, TitleCache
 from lazyapply_core.compose.store import CvStore
-from lazyapply_core.config import Settings
+from lazyapply_core.config import Settings, Thresholds
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.embed.cache import CachedEmbedder
@@ -59,6 +59,7 @@ class Deps:
     extractor: Extractor
     evaluator: Evaluator
     composer: Composer
+    thresholds: Thresholds
     roles_cache: Path
     bullets: BulletCache
     cvs: CvStore
@@ -89,6 +90,7 @@ def build_deps(settings: Settings, *, fake: bool, in_memory: bool, run: Run) -> 
         extractor=build_extractor(settings, fake=fake, run=run),
         evaluator=build_evaluator(settings, fake=fake, run=run),
         composer=build_composer(settings, fake=fake, run=run),
+        thresholds=settings.thresholds,
         roles_cache=settings.roles_cache,
         bullets=BulletCache(settings.bullets_cache),
         cvs=CvStore(settings.cvs_cache),
