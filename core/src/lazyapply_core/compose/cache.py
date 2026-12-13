@@ -26,7 +26,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from lazyapply_core.compose.schema import PickedTitle, PositionBullets
+from lazyapply_core.compose.schema import PickedTitle, PositionBullets, RankedProjects
 
 
 class BulletCache:
@@ -72,3 +72,23 @@ class TitleCache:
     def put(self, key: str, picked: PickedTitle) -> None:
         self._directory.mkdir(parents=True, exist_ok=True)
         (self._directory / f"{key}.json").write_text(picked.model_dump_json(indent=2))
+
+
+class ProjectRankCache:
+    """One JSON file per ``ranking_key``. A bad file is a miss, as above."""
+
+    def __init__(self, directory: Path) -> None:
+        self._directory = directory
+
+    def get(self, key: str) -> RankedProjects | None:
+        path = self._directory / f"{key}.json"
+        if not path.is_file():
+            return None
+        try:
+            return RankedProjects.model_validate_json(path.read_text())
+        except (OSError, ValidationError, UnicodeDecodeError):
+            return None
+
+    def put(self, key: str, ranked: RankedProjects) -> None:
+        self._directory.mkdir(parents=True, exist_ok=True)
+        (self._directory / f"{key}.json").write_text(ranked.model_dump_json(indent=2))

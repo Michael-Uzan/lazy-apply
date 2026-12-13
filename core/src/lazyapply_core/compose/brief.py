@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from lazyapply_core.compose.base import ProjectDigest
 from lazyapply_core.compose.history import HISTORY_ID
 from lazyapply_core.compose.prompts import (
     HISTORY_LINE,
@@ -75,6 +76,25 @@ def render_pick(role: Role, titles: tuple[str, ...]) -> str:
             f"<role>\n{role.title} at {role.company}\n</role>",
             "<requirements>\n" + "\n".join(requirements) + "\n</requirements>",
             "<titles>\n" + "\n".join(numbered) + "\n</titles>",
+        ]
+    )
+
+
+def render_ranking(role: Role, candidates: tuple[ProjectDigest, ...]) -> str:
+    """The brief for ranking projects: the posting, then each project's blocks."""
+    requirements = [f"- {requirement.text}" for requirement in role.requirements]
+    projects = [
+        f'<project id="{digest.position_id}" name="{digest.name}">\n'
+        + "\n".join(f"- {block}" for block in digest.blocks)
+        + "\n</project>"
+        for digest in candidates
+    ]
+
+    return "\n\n".join(
+        [
+            f"<role>\n{role.title} at {role.company}\n</role>",
+            "<requirements>\n" + "\n".join(requirements) + "\n</requirements>",
+            "<projects>\n" + "\n".join(projects) + "\n</projects>",
         ]
     )
 

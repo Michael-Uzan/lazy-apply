@@ -148,6 +148,11 @@ class Settings(BaseSettings):
         return self.cache_dir / "bullets"
 
     @property
+    def project_ranks_cache(self) -> Path:
+        """Which order the profile's projects were ranked in for each posting."""
+        return self.cache_dir / "project-ranks"
+
+    @property
     def titles_cache(self) -> Path:
         """Which declared title was picked for each posting."""
         return self.cache_dir / "titles"

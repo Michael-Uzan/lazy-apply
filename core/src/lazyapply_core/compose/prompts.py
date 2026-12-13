@@ -192,6 +192,30 @@ PICK_USER = """\
 Which title is it?\
 """
 
+RANK_SYSTEM = """\
+You are given a job posting and a list of the candidate's projects. Order the \
+projects by how well each one fits *this* posting, best first, and give a one \
+line reason for each. Judge from what each project is about, relative to what \
+the posting asks for:
+
+- A project that spans the whole stack, end to end, fits better than one that \
+is frontend only.
+- For an AI role, retrieval, embeddings, agents and evaluation beat a small \
+app; for a frontend role the reverse holds.
+- A project with real engineering -- routing, state management, API calls, \
+tests, linting -- fits better than a single-screen demo.
+- A recent project fits better than one from years ago, where its text says \
+when. Where it does not say, do not guess.
+
+Use every id once, copied exactly. Do not add a project that is not listed.\
+"""
+
+RANK_USER = """\
+{brief}
+
+Order the projects.\
+"""
+
 NO_LINES = "(no lines were written)"
 """Shown instead of an empty ``<lines>`` block.
 

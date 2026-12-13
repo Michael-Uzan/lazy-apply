@@ -82,3 +82,23 @@ class ComposedSummary(BaseModel):
             "took or lasted."
         )
     )
+
+
+class ProjectPick(BaseModel):
+    """One project, placed in the ranking."""
+
+    position_id: str = Field(description="The id of the project, copied exactly from the brief.")
+    reason: str = Field(description="One short line: why this project fits this posting.")
+
+
+class RankedProjects(BaseModel):
+    """The offered projects, best fit for the posting first.
+
+    ``position_id`` is a plain ``str`` for the reason ``evidence_ids`` is: an
+    id the model made up is rejected by ``compose.rank`` with a message naming
+    it, rather than as a schema violation somewhere less legible.
+    """
+
+    order: list[ProjectPick] = Field(
+        description="Every offered project, best fit first. Each id at most once."
+    )
