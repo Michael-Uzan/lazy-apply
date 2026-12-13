@@ -46,12 +46,16 @@ def link_entries(
     from the page. Excluding it here would make a trimmed project vanish
     without a trace, which is the one case this line exists for.
 
+    A project with any link the header already carries is left out: the reader
+    reaches it from the top of the page, and the line is the scarcest room.
+
     Candidates are the ranking first, then any other project the plan carried.
     Ids with no evidence are skipped.
     """
     by_id = {block.evidence_id: block for block in evidence}
     have_evidence = {block.position_id for block in evidence if block.kind is EvidenceKind.PROJECT}
     planned = [p.position_id for p in plan.positions if p.kind is EvidenceKind.PROJECT]
+    header_urls = {str(link.url) for link in profile.links}
     entries: list[CvEntry] = []
     seen: set[str] = set()
     for position_id in (*plan.project_order, *planned):
@@ -59,7 +63,7 @@ def link_entries(
             continue
         seen.add(position_id)
         position = position_plan(position_id, [], by_id=by_id, profile=profile)
-        if position.label in shown:
+        if position.label in shown or any(str(link.url) in header_urls for link in position.links):
             continue
         entries.append(CvEntry(label=position.label, period="", detail="", links=position.links))
 
