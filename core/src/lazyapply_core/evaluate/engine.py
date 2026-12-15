@@ -11,6 +11,21 @@ Three steps, in this order, and the order is the design:
 An ungrounded judgment must never reach step 3, because the verdict is what
 the user acts on. Failing loudly beats a convincing report built on an
 invented citation.
+
+A rejected judgment is asked for once more before failing. The judge is not
+deterministic, and the rejections seen in practice -- a requirement id the
+model shortened, or answered as ``'nice-to-have'`` -- came right on the next
+ask, while the failure threw away an extraction and a retrieval already paid
+for. Dropping the bad entry instead was the alternative, and it is wrong: the
+requirement it meant would count as unanswered, a NONE, so a STRONG the model
+did find would quietly lower the verdict.
+
+Bounded at one, as the composer's schema retry is: an answer that fails twice
+says something about the question, and a third ask would only spend more to
+say it again. Only ``CitationError`` is retried. A provider fault has already
+been retried with backoff inside the SDK. The second ask carries no note about
+what was wrong with the first, which would widen ``Evaluator`` and every fake
+for a failure a plain re-ask already fixes.
 """
 
 from __future__ import annotations
@@ -26,7 +41,7 @@ from lazyapply_core.domain import (
 from lazyapply_core.evaluate.base import Evaluator
 from lazyapply_core.evaluate.schema import Judgment
 from lazyapply_core.evaluate.verdict import build_report
-from lazyapply_core.evaluate.verifier import verify
+from lazyapply_core.evaluate.verifier import CitationError, verify
 
 
 def evaluate_fit(
@@ -43,9 +58,13 @@ def evaluate_fit(
     Raises:
         EvaluationError: the model call failed or returned nothing usable.
         CitationError: a judgment is not grounded in the evidence sent, or
-            one requirement was answered two different ways.
+            one requirement was answered two different ways -- on two asks
+            in a row.
     """
-    judgment = verify(evaluator.judge(pack, profile), pack)
+    try:
+        judgment = verify(evaluator.judge(pack, profile), pack)
+    except CitationError:
+        judgment = verify(evaluator.judge(pack, profile), pack)
 
     return build_report(
         role,

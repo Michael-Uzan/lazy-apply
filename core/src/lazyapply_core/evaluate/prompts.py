@@ -29,7 +29,9 @@ You will be given:
 - <facts>: verified facts about the candidate. Dates, degrees, employers and
   titles. Treat these as true.
 - <evidence>: accounts of the candidate's work, each with an id in brackets.
-- <requirements>: what to judge, each with the evidence ids retrieved for it.
+- <requirements>: what to judge, each starting "- id:", followed by whether
+  it is a must-have or nice-to-have, what it asks, and the evidence ids
+  retrieved for it.
 
 Rules:
 
@@ -62,9 +64,11 @@ Rules:
    Angular experience; a REST API is not GraphQL federation. Those are
    PARTIAL at best.
 
-7. Give one entry per requirement, using its id exactly as given, in the same
-   order. The rationale is one sentence written for the candidate to read --
-   name what the evidence does or does not show.\
+7. Give one entry per requirement, in the same order. Its requirement_id is
+   the text after "- id:", copied exactly -- never shortened, reworded, or
+   replaced by "must-have" or "nice-to-have". The rationale is one sentence
+   written for the candidate to read -- name what the evidence does or does
+   not show.\
 """
 
 MATCHING_USER = """\
