@@ -16,6 +16,7 @@ from typing import Annotated
 
 import typer
 
+from lazyapply_core.cli._application import save_application
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -36,9 +37,22 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
-from lazyapply_core.service import USER_ERRORS, build_deps, check_fit, generate_cv, plan_cv
+from lazyapply_core.service import (
+    USER_ERRORS,
+    build_deps,
+    check_fit,
+    generate_cv,
+    plan_cv,
+)
 
-Out = Annotated[Path, typer.Option("--out", help="Where to write the PDF.")]
+Out = Annotated[
+    Path | None,
+    typer.Option("--out", help="Write the PDF to exactly this file. No folder, no record."),
+]
+OutDir = Annotated[
+    Path | None,
+    typer.Option("--out-dir", help="Where per-application folders go. Default: out/ in the repo."),
+]
 Preview = Annotated[
     bool,
     typer.Option("--preview", help="Render placeholder prose instead of calling a model."),
@@ -60,7 +74,8 @@ MaxSpend = Annotated[
 
 def cv(
     role_file: OptionalRoleFile = None,
-    out: Out = Path("cv.pdf"),
+    out: Out = None,
+    out_dir: OutDir = None,
     preview: Preview = False,
     top_k: TopK = 3,
     max_spend: MaxSpend = None,
@@ -95,6 +110,7 @@ def cv(
 
     settings = settings_for(data_dir, cache_dir)
     run = run_for("cv", settings, no_telemetry=no_telemetry)
+    check = None
 
     user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
 
@@ -124,7 +140,17 @@ def cv(
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
-    out.write_bytes(rendered.pdf)
+    if out is None and check is not None and key is not None and role_file is not None:
+        target = save_application(
+            check,
+            pdf=rendered.pdf,
+            plan_key=key,
+            posting_file=role_file.name,
+            out_dir=out_dir or settings.out_dir,
+        )
+    else:
+        target = out or Path("cv.pdf")
+        target.write_bytes(rendered.pdf)
 
     # Before the PDF line, not after: the cost is what the user came to this
     # command uncertain about, and --preview has none to report.
@@ -134,7 +160,7 @@ def cv(
     pages = rendered.page_count
     trimmed = f", {trims} bullet{'s' if trims != 1 else ''} trimmed" if trims else ""
     from_store = ", reused" if reused else ""
-    typer.echo(f"wrote {out}  ({pages} page{'s' if pages != 1 else ''}{trimmed}{from_store})")
+    typer.echo(f"wrote {target}  ({pages} page{'s' if pages != 1 else ''}{trimmed}{from_store})")
     if key is not None:
         typer.echo(f"plan_key  {key}")
 

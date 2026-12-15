@@ -165,6 +165,12 @@ class Settings(BaseSettings):
     data_dir: Path = REPO_ROOT / "data"
     cache_dir: Path = REPO_ROOT / ".cache"
 
+    out_dir: Path = REPO_ROOT / "out"
+    """Where each application's folder goes. In the repo, not the working
+    directory, so the command can run from anywhere and the CVs still land
+    in one place -- and the one place is gitignored, because they carry real
+    contact details."""
+
     thresholds: Thresholds = Thresholds()
 
     @property

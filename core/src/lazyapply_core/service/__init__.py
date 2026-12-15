@@ -7,6 +7,11 @@ path.
 
 from __future__ import annotations
 
+from lazyapply_core.service.application import (
+    ApplicationRecord,
+    folder_name,
+    pdf_file_name,
+)
 from lazyapply_core.service.deps import USER_ERRORS, Deps, build_deps
 from lazyapply_core.service.fit import FitCheck, check_fit
 from lazyapply_core.service.generate import generate_cv
@@ -16,6 +21,7 @@ from lazyapply_core.service.revise import RevisedCv, revise_cv, undo_cv
 
 __all__ = [
     "USER_ERRORS",
+    "ApplicationRecord",
     "CvPlan",
     "Deps",
     "FitCheck",
@@ -25,7 +31,9 @@ __all__ = [
     "available_moves",
     "build_deps",
     "check_fit",
+    "folder_name",
     "generate_cv",
+    "pdf_file_name",
     "plan_cv",
     "revise_cv",
     "undo_cv",

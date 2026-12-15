@@ -2,6 +2,9 @@
 /data/*
 !/data/example/
 
+# Generated CVs: real contact details, one folder per application
+/out/
+
 # Secrets
 .env
 
