@@ -63,3 +63,14 @@ class TestNormalisation:
 
         assert "node.js" in vocabulary
         assert "c++" in vocabulary
+
+    def test_accents_are_folded_rather_than_split_on(self) -> None:
+        """Catches a tokeniser that keeps only ASCII letters, which cut
+        "Pokédex" into "pok" and "dex" -- two tokens no other spelling of the
+        name produces."""
+        block = evidence("app", "Shipped a Pokédex for the café.")
+
+        vocabulary = vocab_for(block)
+
+        assert {"pokedex", "cafe"} <= vocabulary
+        assert "dex" not in vocabulary

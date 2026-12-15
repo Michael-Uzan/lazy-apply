@@ -11,11 +11,17 @@ this union means the model introduced a technology nobody has claimed, which
 is exactly the failure worth catching. Nothing here decides whether a word
 *is* a technology -- that question lives in ``verify.terms``, where it is a
 shape test rather than a lookup.
+
+Accents are folded before anything is split. The split keeps ASCII only, so
+"Pokédex" used to become "pok" and "dex", and a real CV was rejected for
+writing it beside evidence that said "Pokedex". The evidence was reworded to
+match, which hid the bug instead of fixing it.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 
 from lazyapply_core.domain import Evidence, Profile, Role
@@ -59,6 +65,17 @@ def build_vocabulary(
     return frozenset(token for source in sources for token in tokenize(source))
 
 
+def fold(text: str) -> str:
+    """``text`` with its accents removed: "Pokédex" reads as "Pokedex".
+
+    Shared with ``verify.terms``, which splits a line into words before it
+    tokenises them and so must fold first, as this module does.
+    """
+    decomposed = unicodedata.normalize("NFKD", text)
+
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
 def tokenize(text: str) -> frozenset[str]:
     """Lowercased tokens, with surrounding punctuation trimmed.
 
@@ -67,5 +84,5 @@ def tokenize(text: str) -> frozenset[str]:
     failing against a vocabulary holding "react" -- a false violation that
     reads exactly like a real one.
     """
-    tokens = (token.strip(_TRIM) for token in _SPLIT.split(text.lower()))
+    tokens = (token.strip(_TRIM) for token in _SPLIT.split(fold(text).lower()))
     return frozenset(token for token in tokens if token)
