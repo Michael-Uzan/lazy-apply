@@ -140,7 +140,7 @@ strong    api_design  [must-have]
           → ev_northwind__graphql-federation-across-four-services
 ```
 
-`lazyapply cv` writes the page. The top of it:
+`lazyapply cv` writes the page to `out/<company>-<title>/Dana Levi.pdf`, beside the posting and a `role.json`. The top of it:
 
 <img src="docs/images/cv-example-top.png" alt="Top of the generated one-page CV for Dana Levi: contact line, a summary, and Experience bullets for Northwind Trading and Orchid Labs, such as reducing time-to-interactive from 4.2s to 900ms." width="640">
 

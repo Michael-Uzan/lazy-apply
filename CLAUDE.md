@@ -66,7 +66,8 @@ uv run lazyapply ingest           parse, embed and upsert evidence
 uv run lazyapply search "react"   semantic search over stored evidence
 uv run lazyapply fit <role.txt>   the verdict, with citations and gaps
 uv run lazyapply plan <role.txt>  what the composer would be asked to write, and the cache key
-uv run lazyapply cv <role.txt>    render the tailored CV to PDF
+uv run lazyapply cv <role.txt>    render the tailored CV to out/<company>-<title>/<name>.pdf, with the
+                                  posting and a role.json beside it (gitignored; --out FILE bypasses)
 uv run lazyapply moves <key>      what may be changed on a stored CV (key is printed by cv)
 uv run lazyapply revise <key> --target bullet:<position>:<i> --move shorter   or --undo
 uv run lazyapply eval             recall@k and MRR over the golden set
