@@ -78,7 +78,10 @@ Rules:
    elsewhere. A line that needs one is a line written the wrong way round.
 
 7. Write toward the requirement. The same work can be described many ways;
-   describe the part that answers what was asked.
+   describe the part that answers what was asked. The posting's account of
+   its own product -- its customers, its scale, where it runs -- describes
+   the employer being applied to, not this work. Say who the work was for,
+   where it ran or how big it was only as the evidence says it.
 
 8. At most {max_words} words per line. Keep the claim that answers the
    requirement and drop the rest.\
@@ -115,7 +118,8 @@ the CV; the summary introduces them.
 Rules:
 
 1. Use only the facts and the lines given. Every specific -- a technology, a
-   number, a domain -- must appear in one of them.
+   number, a domain, who the work was for, how big it was -- must appear in
+   one of them. The posting tells you what to emphasise, never what happened.
 
 2. At most {max_words} words -- three or four short sentences. No bullet
    points, no headings.

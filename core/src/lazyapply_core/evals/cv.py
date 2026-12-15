@@ -64,6 +64,7 @@ _FACT_KINDS = frozenset(
         ViolationKind.NUMBER,
         ViolationKind.TERM,
         ViolationKind.DURATION,
+        ViolationKind.CLAIM,
         ViolationKind.HARD_FACT,
     }
 )

@@ -5,6 +5,7 @@
 | numbers | every numeral in a line appears in a block that line cites |
 | terms | every technology-shaped token is in the vocabulary or the cited text |
 | durations | every span in a line appears in a block that line cites |
+| claims | every scope claim in a line appears in a block that line cites |
 
 Numbers and durations are both checked against the *cited* blocks rather
 than against every block in the pack, so a bullet cannot borrow another
@@ -17,8 +18,8 @@ none. So a span is allowed only where a cited block already states it, and
 code injects any span the page needs. *Do not verify what you can make
 impossible.*
 
-The summary is held to the duration rule too, against the bullets, since it
-cites nothing of its own. Only the model's part is checked: the opening code
+The summary is held to the duration and claim rules too, against the
+bullets, since it cites nothing of its own. Only the model's part is checked: the opening code
 writes is a declared fact. The prompt alone used to guard it.
 
 The first version of this module forbade spans outright, which read as the
@@ -35,6 +36,7 @@ import re
 from collections.abc import Mapping
 
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
+from lazyapply_core.compose.verify.claims import unsupported_claims
 from lazyapply_core.compose.verify.terms import unclaimed_terms
 from lazyapply_core.compose.vocab import tokenize
 from lazyapply_core.domain import Evidence, Violation, ViolationKind
@@ -89,17 +91,25 @@ _SPELLED = {
 
 
 def verify_summary(text: str, bullets: Mapping[str, PositionBullets]) -> tuple[Violation, ...]:
-    """Every span in the summary must be one a written line states.
+    """Every span and scope claim in the summary must be one a written line
+    states.
 
     The same span, not the same characters: a summary restates the page in its
     own words, and "a two-year effort" is "over two years".
     """
-    supported = {
-        _span(match.group(0))
-        for written in bullets.values()
-        for bullet in written.bullets
-        for match in _DURATION.finditer(bullet.text)
-    }
+    lines = [bullet.text for written in bullets.values() for bullet in written.bullets]
+    return _summary_durations(text, lines) + tuple(
+        _violation(
+            ViolationKind.CLAIM,
+            SUMMARY_ID,
+            f"the summary claims {claim!r}, which no line on the page states",
+        )
+        for claim in unsupported_claims(text, lines)
+    )
+
+
+def _summary_durations(text: str, lines: list[str]) -> tuple[Violation, ...]:
+    supported = {_span(match.group(0)) for line in lines for match in _DURATION.finditer(line)}
     for match in _DURATION.finditer(text):
         if _span(match.group(0)) in supported:
             continue
@@ -131,7 +141,7 @@ def verify_prose(
     evidence: Mapping[str, Evidence],
     vocabulary: frozenset[str],
 ) -> tuple[Violation, ...]:
-    """Check every written line's numbers, terms and durations.
+    """Check every written line's numbers, terms, durations and scope claims.
 
     Args:
         bullets: what was written, keyed by ``position_id``.
@@ -153,6 +163,7 @@ def verify_prose(
             violations.extend(_numbers(bullet, position_id, cited))
             violations.extend(_terms(bullet, position_id, cited, vocabulary))
             violations.extend(_durations(bullet, position_id, cited))
+            violations.extend(_claims(bullet, position_id, cited))
     return tuple(violations)
 
 
@@ -230,6 +241,25 @@ def _durations(
             )
         ]
     return []
+
+
+def _claims(
+    bullet: ComposedBullet, position_id: str, cited: tuple[Evidence, ...]
+) -> list[Violation]:
+    """Every scope claim on the line must be made by a block it cites.
+
+    The cited blocks, not the pack: another employer's production system does
+    not make this one's work production work.
+    """
+    return [
+        _violation(
+            ViolationKind.CLAIM,
+            position_id,
+            f"{bullet.requirement_id}: the line claims {claim!r}, which the evidence it "
+            f"cites does not",
+        )
+        for claim in unsupported_claims(bullet.text, (block.composed_text for block in cited))
+    ]
 
 
 def _violation(kind: ViolationKind, position_id: str, detail: str) -> Violation:
