@@ -12,6 +12,11 @@ Two layout decisions carry weight:
   is what makes the citation verifier possible.
 - A requirement that retrieved nothing says so in words. Absence has to be
   visible, because an unmet requirement is the signal the verdict is built on.
+- A requirement's id sits alone on a labelled line. It used to open a line as
+  ``{id} [{kind}] {text}``, and the system prompt says the ids are the
+  things in brackets -- so a judgment came back answering requirement
+  ``'nice-to-have'``, the verifier rejected it, and the command failed. With
+  nothing else on the id's line there is nothing beside it to copy instead.
 """
 
 from __future__ import annotations
@@ -66,7 +71,8 @@ def _requirements(pack: EvidencePack) -> str:
     lines = []
     for item in pack.items:
         requirement = item.requirement
-        lines.append(f"{requirement.id} [{requirement.kind.label}] {requirement.text}")
+        lines.append(f"- id: {requirement.id}")
+        lines.append(f"  {requirement.kind.label}: {requirement.text}")
 
         if requirement.is_hard_fact:
             lines.append(f"  {HARD_FACT}")

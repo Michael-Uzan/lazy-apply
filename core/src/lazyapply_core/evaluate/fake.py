@@ -82,8 +82,12 @@ _STOPWORDS = frozenset(
 
 
 class FakeEvaluator:
-    def __init__(self, result: Judgment, *, error: Exception | None = None) -> None:
-        self._result = result
+    def __init__(self, result: Judgment, *later: Judgment, error: Exception | None = None) -> None:
+        """Answers ``result``, then each of ``later`` in turn, then the last one again.
+
+        A sequence, so a test can stage a rejected answer followed by a good one.
+        """
+        self._results = (result, *later)
         self._error = error
         self.calls = 0
 
@@ -91,7 +95,9 @@ class FakeEvaluator:
         self.calls += 1
         if self._error:
             raise self._error
-        return self._result
+        index = min(self.calls, len(self._results)) - 1
+
+        return self._results[index]
 
 
 class OverlapEvaluator:

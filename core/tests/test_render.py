@@ -155,6 +155,16 @@ class TestRequirements:
         assert "must-have" in text
         assert "nice-to-have" in text
 
+    def test_the_id_is_labelled_and_alone_on_its_line(self) -> None:
+        """Catches the layout ``{id} [{kind}] {text}``. The system prompt says
+        evidence ids are the ones in brackets, so a bracketed kind label right
+        beside the id read as an id: a real judgment answered requirement
+        ``'nice-to-have'`` and the command died on an unknown id. A line that
+        holds the id and nothing else leaves nothing beside it to copy."""
+        text = render_pack(pack((requirement("soft", RequirementKind.NICE_TO_HAVE), ())))
+        assert "- id: soft" in text.splitlines()
+        assert "[nice-to-have]" not in text
+
     def test_names_the_blocks_retrieved_for_each_requirement(self) -> None:
         """Candidates are listed per requirement, so the model knows where to
         look first -- but it may cite anything in the catalogue."""

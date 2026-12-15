@@ -210,3 +210,55 @@ class TestRepeatedJudgments:
                 judged("a", MatchStatus.STRONG, "ev_test__one"),
                 judged("a", MatchStatus.NONE),
             )
+
+
+class TestRetry:
+    """One answer the verifier rejects is asked again, once."""
+
+    UNKNOWN_ID = Judgment(matches=[judged("nice-to-have", MatchStatus.NONE)])
+    GROUNDED = Judgment(
+        matches=[judged("a", MatchStatus.STRONG, "ev_test__one"), judged("b", MatchStatus.NONE)]
+    )
+
+    def _run(self, evaluator: FakeEvaluator):  # type: ignore[no-untyped-def]
+        return evaluate_fit(
+            ROLE,
+            PACK,
+            PROFILE,
+            evaluator=evaluator,
+            thresholds=THRESHOLDS,
+            profile_version="pv1",
+        )
+
+    def test_an_ungrounded_answer_followed_by_a_grounded_one_produces_a_report(self) -> None:
+        """Catches the engine raising on the first rejected answer. The judge is
+        not deterministic: an answer naming a requirement that was never asked
+        is usually right on the next ask, and failing the command threw away
+        the extraction and retrieval it had already paid for."""
+        evaluator = FakeEvaluator(self.UNKNOWN_ID, self.GROUNDED)
+        report = self._run(evaluator)
+        assert [m.requirement_id for m in report.matches] == ["a", "b"]
+        assert evaluator.calls == 2
+
+    def test_two_ungrounded_answers_still_raise(self) -> None:
+        """Catches a retry that swallows the second failure and reports on the
+        first answer, or on nothing. An ungrounded judgment must never reach
+        the verdict, however many times it was asked."""
+        evaluator = FakeEvaluator(self.UNKNOWN_ID)
+        with pytest.raises(CitationError, match="nice-to-have"):
+            self._run(evaluator)
+        assert evaluator.calls == 2
+
+    def test_a_grounded_first_answer_is_not_asked_again(self) -> None:
+        """Catches a retry that always fires, doubling the cost of every check."""
+        evaluator = FakeEvaluator(self.GROUNDED, self.UNKNOWN_ID)
+        self._run(evaluator)
+        assert evaluator.calls == 1
+
+    def test_a_provider_failure_is_not_retried(self) -> None:
+        """Catches a retry around the whole call. The SDK has already retried a
+        provider fault with backoff; asking again learns nothing new."""
+        evaluator = FakeEvaluator(self.GROUNDED, error=EvaluationError("down"))
+        with pytest.raises(EvaluationError):
+            self._run(evaluator)
+        assert evaluator.calls == 1
