@@ -20,7 +20,7 @@ class ViolationKind(StrEnum):
     - ``PAGE_COUNT`` feeds the trim loop.
     - ``LINE_BUDGET`` and ``LINK_MISMATCH`` are reported; neither is fixable
       by dropping a bullet (see ``render.loop._TRIMMABLE``).
-    - ``CITATION``, ``NUMBER``, ``TERM``, ``DURATION`` and ``HARD_FACT`` feed
+    - ``CITATION``, ``NUMBER``, ``TERM``, ``DURATION``, ``CLAIM`` and ``HARD_FACT`` feed
       the repair cycle: the position that produced them is re-composed once.
     - ``COVERAGE`` is the one content kind repair cannot fix. A missing
       bullet is not a wrongly-written one, and asking the composer again for
@@ -38,6 +38,7 @@ class ViolationKind(StrEnum):
     NUMBER = "number"
     TERM = "term"
     DURATION = "duration"
+    CLAIM = "claim"
     HARD_FACT = "hard_fact"
     COVERAGE = "coverage"
 
