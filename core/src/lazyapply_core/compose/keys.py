@@ -48,7 +48,7 @@ REVISE_PROMPT_VERSION = 1
 ``PROMPT_VERSION``: retuning how a bullet is shortened must not repay every
 composed position."""
 
-TEMPLATE_VERSION = 6
+TEMPLATE_VERSION = 7
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 
