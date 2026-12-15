@@ -255,6 +255,28 @@ def test_a_full_page_gives_up_a_bullet_to_keep_the_line(content_fixtures) -> Non
     assert fitted.rendered.page_count == 1
 
 
+def test_a_project_trimmed_off_a_full_page_keeps_its_name(content_fixtures) -> None:
+    """Catches a line that only reservation can make room for. No project was
+    waiting when the line was reserved, so none was; the trim then removed a
+    project, and the full page had no row left to name it in."""
+    profile = content_fixtures["profile"].model_copy(update={"hobbies": ""})
+    packed = _packed(profile, content_fixtures["content"])
+    weak = CvEntry(
+        label="Orchid",
+        period="2021",
+        detail="",
+        links=(_link("Orchid"),),
+        bullets=(CvBullet(text="Built a small triage bot.", rank=3),),
+    )
+    overfull = packed.content.model_copy(update={"projects": (*packed.content.projects, weak)})
+
+    fitted = render_to_fit(profile, reserve_link_line(profile, overfull, ()))
+
+    assert "Orchid" in [entry.label for entry in fitted.content.more_projects]
+    assert fitted.violations == ()
+    assert fitted.rendered.page_count == 1
+
+
 def test_reserving_with_no_candidates_changes_nothing(content_fixtures) -> None:
     """Catches a reserved row for a line that will be empty: a page would lose
     a bullet to whitespace."""

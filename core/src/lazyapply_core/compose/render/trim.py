@@ -14,12 +14,20 @@ requirement earned in the FitReport:
 
 Code drops from the bottom. What survives is exactly the evidence that
 justifies the verdict.
+
+A project that loses its last line moves to the link line rather than off the
+page. It used to be deleted, on the reasoning that ``compose.link_line``
+would name it afterwards -- but that line is reserved before the trim, from the
+projects not on the page *then*, so a project the trim removed had no row
+reserved, and on the full page the trim leaves behind no row could be added.
+A real CV lost a project entirely that way. Moving it here puts the line on the
+page while the loop is still measuring, so the loop pays for it with a bullet.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from lazyapply_core.compose.ceiling import NEWEST_JOB_FLOOR
 from lazyapply_core.domain import CvBullet, CvContent, CvEntry
@@ -34,7 +42,10 @@ that.
 
 
 def trim_once(
-    content: CvContent, covers: Mapping[str, frozenset[str]] | None = None
+    content: CvContent,
+    covers: Mapping[str, frozenset[str]] | None = None,
+    *,
+    linked: Collection[str] = frozenset(),
 ) -> CvContent | None:
     """Remove the single least important bullet.
 
@@ -42,6 +53,8 @@ def trim_once(
         content: the page.
         covers: the must-haves each line shows, by its text. A line holding
             the only showing of one stays.
+        linked: the URLs the header carries. A removed project with one of
+            them is not named on the link line, as in ``link_entries``.
 
     Returns:
         The content with one bullet gone, or ``None`` when there are no
@@ -51,12 +64,29 @@ def trim_once(
     if victim is None:
         return None
 
+    emptied = tuple(
+        _named(entry)
+        for entry in content.projects
+        if len(entry.bullets) == 1 and entry.bullets[0] is victim
+        if not any(str(link.url) in linked for link in entry.links)
+    )
+
     return content.model_copy(
         update={
             "experience": _without(content.experience, victim),
             "projects": _without(content.projects, victim),
+            "more_projects": (*emptied, *content.more_projects),
         }
     )
+
+
+def _named(entry: CvEntry) -> CvEntry:
+    """A project as the link line names it: its name and links, nothing more.
+
+    First on the line, because it ranked above everything already there --
+    that is why it had an entry.
+    """
+    return CvEntry(label=entry.label, period="", detail="", links=entry.links)
 
 
 def _weakest(content: CvContent, covers: Mapping[str, frozenset[str]]) -> CvBullet | None:
@@ -126,8 +156,9 @@ def _without(entries: tuple[CvEntry, ...], victim: CvBullet) -> tuple[CvEntry, .
     """Drop ``victim`` and any entry it leaves empty.
 
     A project heading with no bullets under it is a formatting bug, not a CV
-    entry, so the project goes with its last bullet. ``_weakest`` never picks a
-    job's last one.
+    entry, so the heading goes with its last bullet and ``trim_once`` names
+    the project on the link line instead. ``_weakest`` never picks a job's
+    last one.
     """
     kept: list[CvEntry] = []
     for entry in entries:
