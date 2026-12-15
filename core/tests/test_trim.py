@@ -7,7 +7,7 @@ content that justifies the verdict.
 """
 
 from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_once
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry
+from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link
 
 
 def entry(label: str, *ranks: int, period: str = "2022 - present") -> CvEntry:
@@ -135,6 +135,33 @@ class TestEmptying:
         """A project heading with nothing under it is a formatting bug."""
         trimmed = trim_once(projects(entry("Northwind", 0), entry("Orchid", 1)))
         assert [e.label for e in trimmed.projects] == ["Northwind"]
+
+    def test_a_project_losing_its_last_line_moves_to_the_link_line(self) -> None:
+        """Catches deleting the entry outright. On a full page no line was
+        reserved for it, nothing after the trim could fit one, and a real CV
+        lost a project entirely -- the case the link line exists for."""
+        link = Link(label="Code", url="https://example.com/orchid")
+        orchid = entry("Orchid", 1).model_copy(update={"links": (link,)})
+        named = CvEntry(label="Acme", period="", detail="")
+        page = projects(entry("Northwind", 0), orchid).model_copy(
+            update={"more_projects": (named,)}
+        )
+
+        trimmed = trim_once(page)
+
+        assert [e.label for e in trimmed.more_projects] == ["Orchid", "Acme"]
+        moved = trimmed.more_projects[0]
+        assert (moved.links, moved.bullets, moved.period) == ((link,), (), "")
+
+    def test_a_project_the_header_links_is_not_moved(self) -> None:
+        """Catches naming a project the reader already reaches from the top of
+        the page, which ``link_entries`` leaves out for the same reason."""
+        url = "https://example.com/orchid"
+        orchid = entry("Orchid", 1).model_copy(update={"links": (Link(label="Code", url=url),)})
+
+        trimmed = trim_once(projects(entry("Northwind", 0), orchid), linked=frozenset({url}))
+
+        assert trimmed.more_projects == ()
 
     def test_returns_none_when_nothing_is_left_to_drop(self) -> None:
         assert trim_once(content()) is None

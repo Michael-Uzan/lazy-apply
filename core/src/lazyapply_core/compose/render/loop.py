@@ -102,7 +102,7 @@ def render_to_fit(
         if trims >= TRIM_LIMIT:
             return FitResult(rendered, content, trims, violations, profile, html)
 
-        smaller = trim_once(content, covers)
+        smaller = trim_once(content, covers, linked={str(link.url) for link in profile.links})
         if smaller is None:
             return FitResult(rendered, content, trims, violations, profile, html)
         content = smaller
