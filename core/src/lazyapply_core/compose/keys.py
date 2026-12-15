@@ -32,21 +32,14 @@ from __future__ import annotations
 import re
 
 from lazyapply_core.compose.base import ProjectDigest
+from lazyapply_core.compose.fingerprints import (
+    COMPOSE_PROMPTS,
+    PICK_PROMPTS,
+    RANK_PROMPTS,
+    REVISE_PROMPTS,
+)
 from lazyapply_core.domain import Evidence, EvidenceKind, Move, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
-
-PROMPT_VERSION = 4
-"""Bumped whenever a compose prompt changes. In the key because the same
-inputs through a different prompt are different output."""
-
-PROJECT_RANK_PROMPT_VERSION = 1
-"""Bumped whenever the ranking prompt changes. Separate from ``PROMPT_VERSION``:
-retuning how projects are ranked must not repay every composed bullet."""
-
-REVISE_PROMPT_VERSION = 1
-"""Bumped whenever a revision prompt or its brief changes. Separate from
-``PROMPT_VERSION``: retuning how a bullet is shortened must not repay every
-composed position."""
 
 TEMPLATE_VERSION = 6
 """Bumped whenever the CV template, or what the render loop removes to fit it,
@@ -75,7 +68,7 @@ def position_key(
     *,
     by_id: dict[str, Evidence],
     model_id: str,
-    prompt_version: int = PROMPT_VERSION,
+    prompts: str = COMPOSE_PROMPTS,
 ) -> str:
     """Identify one position's composed bullets.
 
@@ -89,7 +82,7 @@ def position_key(
     for entry in sorted(position.entries, key=lambda e: e.requirement_id):
         parts.append(normalize_requirement(entry.requirement_id))
         parts.extend(sorted(f"{eid}:{by_id[eid].content_hash}" for eid in entry.evidence_ids))
-    parts.extend([model_id, str(prompt_version)])
+    parts.extend([model_id, prompts])
     return content_hash("|".join(parts))
 
 
@@ -98,14 +91,14 @@ def pick_key(
     titles: tuple[str, ...],
     *,
     model_id: str,
-    prompt_version: int = PROMPT_VERSION,
+    prompts: str = PICK_PROMPTS,
 ) -> str:
     """Identify which title was picked for a posting.
 
     Titles in order, because the cached answer is a position in the list. The
     years are left out: they change what is printed, not which entry fits.
     """
-    parts = [role_id, *titles, model_id, str(prompt_version)]
+    parts = [role_id, *titles, model_id, prompts]
 
     return content_hash("|".join(parts))
 
@@ -115,7 +108,7 @@ def ranking_key(
     candidates: tuple[ProjectDigest, ...],
     *,
     model_id: str,
-    prompt_version: int = PROJECT_RANK_PROMPT_VERSION,
+    prompts: str = RANK_PROMPTS,
 ) -> str:
     """Identify one ranking of projects for a posting.
 
@@ -127,7 +120,7 @@ def ranking_key(
     for digest in sorted(candidates, key=lambda candidate: candidate.position_id):
         parts.append(digest.position_id)
         parts.extend(digest.blocks)
-    parts.extend([model_id, str(prompt_version)])
+    parts.extend([model_id, prompts])
 
     return content_hash("|".join(parts))
 
@@ -145,7 +138,7 @@ def plan_key(
     *,
     by_id: dict[str, Evidence],
     model_id: str,
-    prompt_version: int = PROMPT_VERSION,
+    prompts: str = COMPOSE_PROMPTS,
     template_version: int = TEMPLATE_VERSION,
 ) -> str:
     """Identify a whole CV.
@@ -168,7 +161,7 @@ def plan_key(
     keys = sorted(
         "|".join(
             (
-                position_key(p, by_id=by_id, model_id=model_id, prompt_version=prompt_version),
+                position_key(p, by_id=by_id, model_id=model_id, prompts=prompts),
                 *_heading_facts(p),
             )
         )
@@ -193,7 +186,7 @@ def bullet_revision_key(
     move: Move,
     term: str | None,
     model_id: str,
-    prompt_version: int = REVISE_PROMPT_VERSION,
+    prompts: str = REVISE_PROMPTS,
 ) -> str:
     """Identify one revised bullet, so repeating a move is free.
 
@@ -206,7 +199,7 @@ def bullet_revision_key(
     """
     blocks = sorted(f"{block.evidence_id}:{block.content_hash}" for block in cited)
     parts = [role_id, requirement_id, text, *blocks, move.value, term or "", model_id]
-    parts.append(str(prompt_version))
+    parts.append(prompts)
 
     return content_hash("|".join(parts))
 
@@ -220,11 +213,11 @@ def summary_revision_key(
     move: Move,
     term: str | None,
     model_id: str,
-    prompt_version: int = REVISE_PROMPT_VERSION,
+    prompts: str = REVISE_PROMPTS,
 ) -> str:
     """Identify one revised summary: the same idea, with the page's lines in
     place of the cited blocks, because the summary is written from them."""
     parts = [role_id, opening, text, *bullets, move.value, term or "", model_id]
-    parts.append(str(prompt_version))
+    parts.append(prompts)
 
     return content_hash("|".join(parts))
