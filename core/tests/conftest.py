@@ -236,7 +236,7 @@ def plan_fixtures(fit_fixtures_strong: dict[str, Any]) -> dict[str, Any]:
         unrelated: by_id[unrelated].model_copy(update={"content_hash": "ffffffffffffffff"}),
     }
 
-    key_args = {"by_id": by_id, "model_id": "claude-haiku-4-5", "prompt_version": 1}
+    key_args = {"by_id": by_id, "model_id": "claude-haiku-4-5", "prompts": "test-prompts"}
     plan_key_args = {**key_args, "template_version": 1}
 
     return {

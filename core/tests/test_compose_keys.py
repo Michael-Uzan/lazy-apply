@@ -67,6 +67,14 @@ class TestPositionKey:
         assert position_key(plan_fixtures["position"], **args) != before
 
 
+    def test_changes_when_the_prompts_change(self, plan_fixtures) -> None:
+        """Catches a key that drops the prompt fingerprint -- the hole a
+        hand-bumped version number left open, when a branch changed both
+        compose prompts and stored bullets would have been reused."""
+        before = position_key(plan_fixtures["position"], **plan_fixtures["key_args"])
+        args = {**plan_fixtures["key_args"], "prompts": "other-prompts"}
+        assert position_key(plan_fixtures["position"], **args) != before
+
 class TestPlanKey:
     def test_changes_when_the_profile_changes(self, plan_fixtures) -> None:
         """Catches an implementation that omits ``profile_version`` -- it

@@ -100,8 +100,9 @@ class TestCorruption:
         the model wrote nothing for.
 
         Schema drift is handled a level up instead, by invalidation rather
-        than validation: ``position_key`` folds in ``PROMPT_VERSION``, so a
-        changed output schema bumps that and no old file is ever looked up.
+        than validation: ``position_key`` folds in the compose prompts'
+        fingerprint, so a changed output schema -- which changes what the
+        prompt asks for -- changes the key and no old file is ever looked up.
         This test exists to say so, and to fail loudly if someone later
         decides an empty read should be a miss without changing the key.
         """

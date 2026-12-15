@@ -26,8 +26,11 @@
 - Only one module cares → a module constant beside it, with a docstring.
 - It is a published fact that can go stale (a price, a model id) → `telemetry/pricing.py`, with
   the date it was checked. An unrecognised model raises rather than costing nothing.
-- It identifies a cached artefact → `compose/keys.py`, and bump the version constant when the
-  thing it identifies changes shape.
+- It identifies a cached artefact → `compose/keys.py`. Prompt text is hashed into the keys by
+  `compose/fingerprints.py`, so a new prompt constant goes in one of its groups (a test fails
+  until it does). Bump by hand only what cannot be hashed: `BRIEF_VERSION` /
+  `REVISE_BRIEF_VERSION` when a brief's layout changes, `TEMPLATE_VERSION` when the template or
+  the trim does.
 - Never inside a prompt string.
 
 ## Schemas vs domain types
