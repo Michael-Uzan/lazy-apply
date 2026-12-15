@@ -131,6 +131,32 @@ class TestTerms:
         "React-Native" for someone who has only claimed React."""
         assert ViolationKind.TERM in check("Built a React-Native triage app.")
 
+    @pytest.mark.parametrize(
+        ("written", "stated"), [("Pokédex", "Pokedex"), ("Pokedex", "Pokédex")]
+    )
+    def test_a_name_spelled_with_or_without_its_accent_passes(
+        self, written: str, stated: str
+    ) -> None:
+        """Catches folding only one side. A real CV was rejected for "Pokédex"
+        beside evidence saying "Pokedex", and the evidence was reworded to
+        match rather than the check fixed."""
+        block = evidence("app", f"Shipped a {stated} app.")
+
+        assert ViolationKind.TERM not in check(
+            f"Shipped the {written} app.", ids=[block.evidence_id], pack=(block,)
+        )
+
+    def test_a_count_joined_to_a_plain_word_is_not_a_technology(self) -> None:
+        """Catches reading "4-team" as one unknown name because it holds a
+        digit. A real CV was rejected for "21-requirement" beside evidence
+        saying "21 requirements". The figure is the number check's to verify."""
+        assert ViolationKind.TERM not in check("Cut manual triage 60% for a 4-team rota.")
+
+    def test_a_count_joined_to_an_unclaimed_name_is_a_violation(self) -> None:
+        """Catches forgiving every word that opens with a numeral, which would
+        let any invented technology through behind a count."""
+        assert ViolationKind.TERM in check("Cut manual triage 60% on a 4-RabbitMQ pool.")
+
     def test_an_empty_vocabulary_disables_the_check(self) -> None:
         """The citation and coverage tests pass one, and a caller that forgot
         to build it should get nothing rather than a violation per token.

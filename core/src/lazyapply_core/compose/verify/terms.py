@@ -8,13 +8,19 @@ and LLM.
 Both allowances are narrow on purpose, so that anything unforeseen is still
 rejected. Stripping any trailing "s" would read "Rails" as "rail", and
 splitting at any hyphen would read "React-Native" as React.
+
+A count joined to a word -- "21-requirement", "4-team" -- is split at its
+hyphen, and the word is held to the shape test on its own. The digit made the
+whole thing look like a name, so "21-requirement" was rejected beside
+evidence saying "21 requirements". The figure is not lost: the number check
+verifies it against the cited blocks.
 """
 
 from __future__ import annotations
 
 import re
 
-from lazyapply_core.compose.vocab import tokenize
+from lazyapply_core.compose.vocab import fold, tokenize
 
 _TECH_SHAPED = re.compile(r"[A-Z0-9].*[A-Za-z]|.*[0-9+#.].*")
 """Which tokens are even candidates for the term check.
@@ -38,6 +44,9 @@ plural rule needs to see which letters were capitals."""
 
 _ACRONYM_PLURAL = re.compile(r"([A-Z0-9]{2,})s")
 """Capitals then one "s". Only an acronym pluralises this way."""
+
+_COUNTED = re.compile(r"(\d+(?:[.,]\d+)*)-(.+)")
+"""A numeral, a hyphen, then a word: "21-requirement", "4-RabbitMQ"."""
 
 _MODIFIER = re.compile(
     r"-(?:assisted|backed|based|built|driven|enabled|facing|generated|powered|side)$"
@@ -86,11 +95,18 @@ def _candidates(text: str) -> frozenset[str]:
     way round for a check whose value depends on being believed.
     """
     candidates: set[str] = set()
-    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+    for sentence in re.split(r"(?<=[.!?])\s+", fold(text).strip()):
         for word in sentence.split()[1:]:
-            token = word.strip(_EDGES)
+            token = _uncounted(word.strip(_EDGES))
             if token and _TECH_SHAPED.fullmatch(token):
                 pieces = (piece.strip(_EDGES) for piece in _SEPARATORS.split(token))
                 candidates.update(piece for piece in pieces if piece)
 
     return frozenset(candidates)
+
+
+def _uncounted(token: str) -> str:
+    """``token`` without a leading count: "4-RabbitMQ" is "RabbitMQ"."""
+    counted = _COUNTED.fullmatch(token)
+
+    return counted.group(2) if counted else token
