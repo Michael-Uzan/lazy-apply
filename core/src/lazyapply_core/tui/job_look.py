@@ -37,12 +37,14 @@ MODE_STYLES: dict[Mode, str] = {
 }
 """Quick stands out: it is the one that writes to ``out/`` without a review."""
 
-UNNAMED: dict[JobState, str] = {
-    JobState.QUEUED: "(in the queue)",
-    JobState.RUNNING: "(reading the posting…)",
-}
-"""The title column before extraction has named the role. A queued job is not
-being read, so it does not say it is -- that would lie while the queue is paused."""
+
+def headline(posting: str) -> str | None:
+    """The posting's first non-blank line, spaces collapsed: how a job is
+    named until extraction reads its title. A LinkedIn copy usually opens
+    with the title, and whatever it opens with tells two postings apart."""
+    lines = (" ".join(line.split()) for line in posting.splitlines())
+
+    return next((line for line in lines if line), None)
 
 
 def status_markup(job: Job, stage: Stage | None) -> str:
@@ -71,8 +73,11 @@ def _not_fitting(job: Job) -> str:
     return f"[{PALETTE['muted']}]✕ doesn't fit{count}[/]"
 
 
-def job_row(job: Job, stage: Stage | None) -> Table:
-    """One dashboard line: title, company, status, mode, paste time."""
+def job_row(job: Job, stage: Stage | None, preview: str | None = None) -> Table:
+    """One dashboard line: title, company, status, mode, paste time.
+
+    ``preview`` (see ``headline``) stands in, greyed, until the title is known.
+    """
     grid = Table.grid(padding=(0, 3), expand=True)  # expand: rows share column widths
     grid.add_column(ratio=3, no_wrap=True, overflow="ellipsis")
     grid.add_column(ratio=2, no_wrap=True, overflow="ellipsis")
@@ -84,7 +89,7 @@ def job_row(job: Job, stage: Stage | None) -> Table:
     if job.title:
         title.append(job.title, style=f"bold {PALETTE['role']}")
     else:
-        title.append(UNNAMED.get(job.state, "(posting not read)"), style=PALETTE["muted"])
+        title.append(preview or "(empty posting)", style=f"italic {PALETTE['muted']}")
     company = Text(job.company or "", style=PALETTE["company"])
     grid.add_row(
         title,

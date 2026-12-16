@@ -138,10 +138,23 @@ class DashboardScreen(Screen[None]):
             return
         for job in self._jobs:
             listing.add_option(
-                Option(job_look.job_row(job, self._queue.stage_of(job.job_id)), id=job.job_id)
+                Option(
+                    job_look.job_row(job, self._queue.stage_of(job.job_id), self._preview(job)),
+                    id=job.job_id,
+                )
             )
         ids = [job.job_id for job in self._jobs]
         listing.highlighted = self._index_of(kept.job_id) if kept and kept.job_id in ids else 0
+
+    def _preview(self, job: Job) -> str | None:
+        """The first line of an untitled job's posting; read from disk, so an
+        edit shows at once. A folder gone missing just has no preview."""
+        if job.title:
+            return None
+        try:
+            return job_look.headline(self._session.jobs.posting(job.job_id))
+        except OSError:
+            return None
 
     def _selected(self) -> Job | None:
         option = self.query_one("#jobs", OptionList).highlighted_option
