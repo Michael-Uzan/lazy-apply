@@ -10,8 +10,8 @@ a tailored one-page CV when you do. When you don't, it says so instead.
 - **Code owns the verdict.** The model judges each requirement. A pure function decides, so
   the verdict is reproducible, testable offline, and explainable.
 
-> **Status:** the fit engine (Phase 1) and the CV composer (Phase 2) are built. The API and web
-> app are next.
+> **Status:** the fit engine and the CV composer are built, and run on your Claude Code
+> subscription. A terminal UI is next.
 
 ## How it works
 
@@ -60,10 +60,10 @@ page, and trims it to exactly one.
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/) and Docker. On macOS, also `brew install pango gdk-pixbuf libffi` for the PDF renderer.
+Needs [uv](https://docs.astral.sh/uv/), Docker, and [Claude Code](https://claude.com/claude-code) logged in: every model call runs through `claude -p` on your subscription. On macOS, also `brew install pango gdk-pixbuf libffi` for the PDF renderer.
 
 ```bash
-cp .env.example .env      # add ANTHROPIC_API_KEY and VOYAGE_API_KEY
+cp .env.example .env      # add VOYAGE_API_KEY; or MODEL_BACKEND=api plus ANTHROPIC_API_KEY
 docker compose up -d      # Qdrant on http://localhost:6333/dashboard
 uv sync
 cd core
