@@ -184,6 +184,11 @@ class Settings(BaseSettings):
     in one place -- and the one place is gitignored, because they carry real
     contact details."""
 
+    jobs_dir: Path = REPO_ROOT / "jobs"
+    """The TUI's queue: one folder per pasted posting. Beside ``out/`` and
+    gitignored for the same reason -- a posting pasted for a real application
+    is the owner's business."""
+
     thresholds: Thresholds = Thresholds()
 
     @property
