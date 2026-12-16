@@ -21,6 +21,7 @@ from lazyapply_core.service import (
     Moves,
     available_moves,
     generate_cv,
+    redo_cv,
     revise_cv,
     undo_cv,
 )
@@ -48,6 +49,9 @@ class Started:
 
     def undo(self):
         return undo_cv(self.key, deps=self.deps)
+
+    def redo(self):
+        return redo_cv(self.key, deps=self.deps)
 
     def moves(self) -> Moves:
         return available_moves(
@@ -336,3 +340,69 @@ def test_a_trim_that_costs_the_page_a_must_have_is_refused(
         started.revise(started.bullet(Move.SHORTER))
 
     assert started.deps.cvs.versions(started.key) == (1,)
+
+
+def test_redo_goes_forward_to_the_version_undone(started: Started) -> None:
+    """Catches a redo that re-renders or re-composes: like undo, redo that
+    hands back a different file is not redo."""
+    revised = started.revise(started.bullet(Move.SHORTER))
+    started.undo()
+
+    started.redo()
+
+    assert started.current() == 2
+    stored = started.deps.cvs.get(started.key)
+    assert stored is not None
+    assert stored.pdf == revised.pdf
+
+
+def test_redo_after_a_branch_takes_the_newest_branch(started: Started) -> None:
+    """Catches redo as 'current plus one', the mirror of the undo test above.
+    After v1 -> v2, undo, v3, undo, plus one is v2: the revision the user
+    abandoned when they made v3."""
+    started.revise(started.bullet(Move.SHORTER))
+    started.undo()
+    started.revise(started.bullet(Move.REGENERATE))
+    started.undo()
+
+    started.redo()
+
+    assert started.current() == 3
+
+
+def test_redo_walks_a_chain_one_step_at_a_time(started: Started) -> None:
+    """Catches a redo that jumps to the newest version anywhere in the tree
+    instead of the newest child of the live one: from v1 in v1 -> v2 -> v3,
+    one redo is v2, not v3."""
+    started.revise(started.bullet(Move.SHORTER))
+    started.revise(started.bullet(Move.REGENERATE))
+    started.undo()
+    started.undo()
+
+    started.redo()
+    assert started.current() == 2
+    started.redo()
+    assert started.current() == 3
+
+
+def test_redo_at_the_newest_version_is_refused(started: Started) -> None:
+    """Catches a redo with nothing ahead of it that crashes on a missing
+    version or silently succeeds, so the key would look broken."""
+    started.revise(started.bullet(Move.SHORTER))
+
+    with pytest.raises(RevisionRefused, match="nothing to redo"):
+        started.redo()
+
+    assert started.current() == 2
+
+
+def test_redo_makes_no_model_call(started: Started) -> None:
+    """Catches a redo implemented as 'revise again': the TUI promises redo
+    is instant, and it is read from the manifests, so it survives a restart."""
+    started.revise(started.bullet(Move.SHORTER))
+    started.undo()
+    calls = started.calls()
+
+    started.redo()
+
+    assert started.calls() == calls

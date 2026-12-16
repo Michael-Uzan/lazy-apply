@@ -17,7 +17,7 @@ from lazyapply_core.service.fit import FitCheck, check_fit
 from lazyapply_core.service.generate import generate_cv
 from lazyapply_core.service.moves import Moves, TargetMoves, available_moves
 from lazyapply_core.service.plan import CvPlan, plan_cv
-from lazyapply_core.service.revise import RevisedCv, revise_cv, undo_cv
+from lazyapply_core.service.revise import RevisedCv, redo_cv, revise_cv, undo_cv
 
 __all__ = [
     "USER_ERRORS",
@@ -35,6 +35,7 @@ __all__ = [
     "generate_cv",
     "pdf_file_name",
     "plan_cv",
+    "redo_cv",
     "revise_cv",
     "undo_cv",
 ]
