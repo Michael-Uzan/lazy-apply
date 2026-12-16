@@ -110,6 +110,16 @@ class TestArgv:
 
         assert runner.calls[0].timeout_s == 42.0
 
+    def test_thinking_is_switched_off(self) -> None:
+        """Catches the CLI's default left in place: ``claude -p`` thinks before
+        every answer, and the SDK path never does. Measured on the first real
+        CV run: 34,290 output tokens over 12 calls and 265 s. It also breaks the
+        promise that both backends answer one cached question the same way."""
+        runner = FakeRunner([ok(STRUCTURED)])
+        _parse(_client(runner))
+
+        assert runner.calls[0].env["MAX_THINKING_TOKENS"] == "0"
+
 
 class TestResponse:
     def test_structured_output_becomes_a_validated_model(self) -> None:

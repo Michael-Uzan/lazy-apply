@@ -8,7 +8,7 @@ trimmed to the fields the client reads.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +20,7 @@ class Call:
     argv: list[str]
     stdin: str
     timeout_s: float
+    env: dict[str, str]
 
 
 @dataclass
@@ -27,8 +28,10 @@ class FakeRunner:
     outcomes: list[RunResult | BaseException]
     calls: list[Call] = field(default_factory=list)
 
-    def __call__(self, argv: Sequence[str], *, stdin: str, timeout_s: float) -> RunResult:
-        self.calls.append(Call(argv=list(argv), stdin=stdin, timeout_s=timeout_s))
+    def __call__(
+        self, argv: Sequence[str], *, stdin: str, timeout_s: float, env: Mapping[str, str]
+    ) -> RunResult:
+        self.calls.append(Call(argv=list(argv), stdin=stdin, timeout_s=timeout_s, env=dict(env)))
         outcome = self.outcomes.pop(0)
         if isinstance(outcome, BaseException):
             raise outcome

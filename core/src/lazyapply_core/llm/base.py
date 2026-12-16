@@ -8,7 +8,7 @@ no ``claude`` installed and no login.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -30,8 +30,11 @@ class RunResult:
 
 
 class Runner(Protocol):
-    def __call__(self, argv: Sequence[str], *, stdin: str, timeout_s: float) -> RunResult:
-        """Run ``argv`` with ``stdin`` and wait for it.
+    def __call__(
+        self, argv: Sequence[str], *, stdin: str, timeout_s: float, env: Mapping[str, str]
+    ) -> RunResult:
+        """Run ``argv`` with ``stdin`` and wait for it, with ``env`` added to
+        the inherited environment.
 
         Raises ``FileNotFoundError`` when the binary is missing and
         ``TimeoutError`` when it outlives ``timeout_s``.

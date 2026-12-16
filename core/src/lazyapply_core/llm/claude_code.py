@@ -28,15 +28,21 @@ Why each flag:
 
 Each call runs in a fresh temporary directory, so no project ``CLAUDE.md`` is
 discovered on the way.
+
+Thinking is switched off through the environment, because the CLI has no flag
+for it. Left on -- the CLI's default -- the first real CV run wrote 34,290
+output tokens over 12 calls and took 265 s, and the two backends no longer
+answered one cached question the same way: the SDK path never thinks.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -50,12 +56,18 @@ RETRY_BACKOFF_S = 2.0
 about half a second, but each ``claude`` start already costs a second or two,
 so a shorter wait buys nothing."""
 
+CLI_ENV: Mapping[str, str] = {"MAX_THINKING_TOKENS": "0"}
+"""Added to the environment of every ``claude`` run: no extended thinking,
+matching the SDK path, which never asks for it."""
+
 TRANSIENT_STATUSES = frozenset({429})
 """API statuses worth another try, besides any 5xx: rate limits recover. A
 login or a bad model id will not, and retrying them only delays the message."""
 
 
-def subprocess_runner(argv: Sequence[str], *, stdin: str, timeout_s: float) -> RunResult:
+def subprocess_runner(
+    argv: Sequence[str], *, stdin: str, timeout_s: float, env: Mapping[str, str]
+) -> RunResult:
     """The real runner: one ``claude`` process in an empty temporary directory."""
     with tempfile.TemporaryDirectory(prefix="lazyapply-") as workdir:
         try:
@@ -66,6 +78,7 @@ def subprocess_runner(argv: Sequence[str], *, stdin: str, timeout_s: float) -> R
                 text=True,
                 timeout=timeout_s,
                 cwd=workdir,
+                env={**os.environ, **env},
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -158,7 +171,7 @@ class _Messages:
     def _run(self, argv: list[str], stdin: str) -> dict[str, Any]:
         """One attempt: the CLI's result object, or a typed failure."""
         try:
-            result = self.runner(argv, stdin=stdin, timeout_s=self.timeout_s)
+            result = self.runner(argv, stdin=stdin, timeout_s=self.timeout_s, env=CLI_ENV)
         except FileNotFoundError as exc:
             raise ClaudeCodeError(
                 f"{self.binary!r} not found: install Claude Code and log in, "
