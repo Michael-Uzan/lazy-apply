@@ -32,6 +32,7 @@ from lazyapply_core.domain.plan import (
     SelectionPlan,
 )
 from lazyapply_core.domain.profile import Education, Position, Profile, TargetRole
+from lazyapply_core.domain.progress import Progress, Stage, no_progress
 from lazyapply_core.domain.revision import ALLOWED_MOVES, Move, Revision, Target, TargetKind
 from lazyapply_core.domain.role import (
     Requirement,
@@ -65,6 +66,7 @@ __all__ = [
     "PositionCut",
     "PositionPlan",
     "Profile",
+    "Progress",
     "Requirement",
     "RequirementCategory",
     "RequirementEvidence",
@@ -74,6 +76,7 @@ __all__ = [
     "Role",
     "ScoredEvidence",
     "SelectionPlan",
+    "Stage",
     "Target",
     "TargetKind",
     "TargetRole",
@@ -82,4 +85,5 @@ __all__ = [
     "ViolationKind",
     "YearMonth",
     "make_evidence_id",
+    "no_progress",
 ]

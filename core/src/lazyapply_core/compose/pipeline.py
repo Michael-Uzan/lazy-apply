@@ -41,9 +41,12 @@ from lazyapply_core.domain import (
     Evidence,
     FitReport,
     Profile,
+    Progress,
     Role,
     SelectionPlan,
+    Stage,
     Verdict,
+    no_progress,
 )
 from lazyapply_core.telemetry import Run
 
@@ -157,6 +160,7 @@ def compose_cv(
     titles: TitleCache | None = None,
     ranks: ProjectRankCache | None = None,
     run: Run | None = None,
+    progress: Progress = no_progress,
 ) -> ComposeResult:
     """Run the composer graph over a GENERATE verdict.
 
@@ -172,6 +176,8 @@ def compose_cv(
         titles: earlier title picks to reuse and to add to.
         ranks: earlier project rankings to reuse and to add to.
         run: where to log the calls the two caches avoid. ``None`` logs none.
+        progress: told each stage as it starts. A reused CV reports only
+            planning, because nothing is written.
 
     Raises:
         CompositionError: if the verdict is not GENERATE, if the run would
@@ -185,6 +191,7 @@ def compose_cv(
             f"run `lazyapply fit` to see which must-haves are unmet"
         )
 
+    progress(Stage.PLANNING)
     # Planned here rather than left to the graph's ``select`` node, because
     # pricing the run needs the plan and refusing it has to happen before the
     # first call. ``select`` skips a plan already in state, so this is built
@@ -226,7 +233,7 @@ def compose_cv(
             f"({estimate.calls} calls), over the --max-spend of ${max_spend:.4f}"
         )
 
-    final = build_graph(composer).invoke(
+    final = build_graph(composer, progress).invoke(
         {
             "report": report,
             "role": role,

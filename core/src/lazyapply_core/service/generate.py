@@ -8,12 +8,18 @@ run's cache hits are worth logging.
 from __future__ import annotations
 
 from lazyapply_core.compose.pipeline import ComposeResult, compose_cv
+from lazyapply_core.domain import Progress, no_progress
 from lazyapply_core.service.deps import Deps
 from lazyapply_core.service.fit import FitCheck
 
 
 def generate_cv(
-    fit: FitCheck, *, deps: Deps, now: str, max_spend: float | None = None
+    fit: FitCheck,
+    *,
+    deps: Deps,
+    now: str,
+    max_spend: float | None = None,
+    progress: Progress = no_progress,
 ) -> ComposeResult:
     """Compose, verify and render the CV for a fit check, or reuse the stored
     one for the same plan.
@@ -37,4 +43,5 @@ def generate_cv(
         store=deps.cvs,
         titles=deps.titles,
         ranks=deps.ranks,
+        progress=progress,
     )

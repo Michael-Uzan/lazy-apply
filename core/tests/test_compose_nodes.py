@@ -44,10 +44,12 @@ class TestTheSplit:
     def test_graph_py_stays_wiring(self) -> None:
         """The reason for the split, asserted rather than hoped for. Catches a
         later change that moves a node body back into graph.py, which is how
-        it reached 315 lines in the first place."""
+        it reached 315 lines in the first place. 130, not the 120 it was:
+        the progress callback added a node table and a loop, and the
+        wrapper itself lives in ``stages.py``."""
         source = Path(graph_module.__file__ or "").read_text()
 
-        assert len(source.splitlines()) <= 120
+        assert len(source.splitlines()) <= 130
 
     def test_the_state_type_and_the_bound_are_re_exported(self) -> None:
         """``ComposeState`` and ``REPAIR_LIMIT`` move to nodes.py so the import

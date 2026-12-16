@@ -46,12 +46,16 @@ from lazyapply_core.compose.nodes import (
     summarize_node,
     verify,
 )
+from lazyapply_core.compose.stages import announcing
+from lazyapply_core.domain import Progress, no_progress
 
 __all__ = ["REPAIR_LIMIT", "ComposeState", "build_graph"]
 
 
-def build_graph(composer: Composer) -> Any:
+def build_graph(composer: Composer, progress: Progress = no_progress) -> Any:
     """Compile the graph. ``composer`` is closed over, not held in state.
+
+    ``progress`` is told each node's stage before it runs (``stages.py``).
 
     A Composer in the state would be a live object inside a value LangGraph
     checkpoints and serialises. It is a dependency, not data.
@@ -66,16 +70,20 @@ def build_graph(composer: Composer) -> Any:
     """
     graph: Any = StateGraph(ComposeState)
 
-    graph.add_node("select", select)
-    graph.add_node("compose", compose_node(composer))
-    graph.add_node("summarize", summarize_node(composer))
-    graph.add_node("assemble", assemble)
-    graph.add_node("verify", verify)
-    graph.add_node("repair", repair)
-    graph.add_node("render", render)
-    graph.add_node("fill", fill_node(composer))
-    graph.add_node("coverage", recheck_coverage)
-    graph.add_node("persist", persist)
+    nodes = {
+        "select": select,
+        "compose": compose_node(composer),
+        "summarize": summarize_node(composer),
+        "assemble": assemble,
+        "verify": verify,
+        "repair": repair,
+        "render": render,
+        "fill": fill_node(composer),
+        "coverage": recheck_coverage,
+        "persist": persist,
+    }
+    for name, node in nodes.items():
+        graph.add_node(name, announcing(name, node, progress))
 
     graph.add_edge(START, "select")
     graph.add_edge("select", "compose")
