@@ -18,6 +18,10 @@ from lazyapply_core.telemetry.base import Telemetry, Usage
 
 ANTHROPIC = "anthropic"
 VOYAGE = "voyage"
+CLAUDE_CODE = "claude-code"
+"""Calls answered by ``claude -p`` on the user's subscription. Priced at list
+like any Anthropic call, so the report can say how much of the subscription a
+run used, but labelled apart because none of it is billed."""
 
 
 def elapsed_ms(started: float) -> int:

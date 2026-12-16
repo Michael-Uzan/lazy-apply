@@ -1,0 +1,222 @@
+"""The SDK's ``messages.parse`` call, answered by ``claude -p``.
+
+Why this exists: the owner runs the pipeline daily, and anyone who clones the
+repo already has Claude Code. Paying per token through an API key for either
+was the wrong default. ``claude -p`` answers on the user's own subscription.
+
+Why a drop-in client rather than three new extractor, judge and composer
+classes: those three already share their retry, telemetry and refusal check
+through one ``client.messages.parse`` call, and the composer's ``_call`` was
+written to stop that logic being copied. Imitating that one call keeps every
+line of it where it is; the backend becomes invisible above this module.
+
+Why each flag:
+
+- The prompt goes on **stdin**. On argv it is readable by every user of the
+  machine through ``ps``, and the prompt carries the evidence.
+- ``--system-prompt`` *replaces* Claude Code's agent prompt rather than
+  appending to it, so the model reads the same instructions on both backends
+  and a cached answer means the same thing whichever backend wrote it.
+- ``--tools ""``: one structured answer, no agent loop.
+- ``--setting-sources ""``: the user's hooks, memory and output styles stay
+  out. Measured on the owner's machine, they added ~1,300 input tokens of
+  instructions to a bare call -- instructions that would reach CV prose.
+- ``--no-session-persistence``: no transcript of the evidence is left in
+  ``~/.claude``.
+- Not ``--bare``, which would skip all of the above in one flag but refuses
+  the OAuth login, and that login *is* the subscription.
+
+Each call runs in a fresh temporary directory, so no project ``CLAUDE.md`` is
+discovered on the way.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import tempfile
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+from lazyapply_core.llm.base import ClaudeCodeError, Runner, RunResult
+from lazyapply_core.telemetry.providers import CLAUDE_CODE
+
+RETRY_BACKOFF_S = 2.0
+"""Seconds before the first retry, growing linearly. The SDK backs off from
+about half a second, but each ``claude`` start already costs a second or two,
+so a shorter wait buys nothing."""
+
+TRANSIENT_STATUSES = frozenset({429})
+"""API statuses worth another try, besides any 5xx: rate limits recover. A
+login or a bad model id will not, and retrying them only delays the message."""
+
+
+def subprocess_runner(argv: Sequence[str], *, stdin: str, timeout_s: float) -> RunResult:
+    """The real runner: one ``claude`` process in an empty temporary directory."""
+    with tempfile.TemporaryDirectory(prefix="lazyapply-") as workdir:
+        try:
+            done = subprocess.run(
+                list(argv),
+                input=stdin,
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+                cwd=workdir,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise TimeoutError(f"claude took longer than {timeout_s:.0f}s") from exc
+
+    return RunResult(stdout=done.stdout, exit_code=done.returncode)
+
+
+@dataclass(frozen=True)
+class ClaudeCodeUsage:
+    """Token counts as the CLI reports them, under the SDK's attribute names."""
+
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True)
+class ClaudeCodeResponse:
+    """The parts of an SDK ``ParsedMessage`` the three callers read."""
+
+    parsed_output: BaseModel | None
+    usage: ClaudeCodeUsage
+    provider: str = CLAUDE_CODE
+
+
+class _Transient(ClaudeCodeError):
+    """A failure another try might not repeat."""
+
+
+@dataclass
+class _Messages:
+    runner: Runner
+    max_retries: int
+    timeout_s: float
+    binary: str
+    sleep: Callable[[float], None]
+
+    def parse(
+        self,
+        *,
+        model: str,
+        max_tokens: int,
+        system: str,
+        messages: list[dict[str, str]],
+        output_format: type[BaseModel],
+    ) -> ClaudeCodeResponse:
+        """One structured answer, retried on transient failure.
+
+        ``max_tokens`` is accepted for the SDK's signature and ignored: the CLI
+        has no flag for it.
+        """
+        if len(messages) != 1 or messages[0].get("role") != "user":
+            raise ClaudeCodeError("claude -p takes exactly one user message")
+
+        argv = self._argv(model=model, system=system, output_format=output_format)
+        stdin = messages[0]["content"]
+
+        for attempt in range(self.max_retries + 1):
+            try:
+                body = self._run(argv, stdin)
+                break
+            except _Transient:
+                if attempt == self.max_retries:
+                    raise
+                self.sleep(RETRY_BACKOFF_S * (attempt + 1))
+
+        return _response(body, output_format)
+
+    def _argv(self, *, model: str, system: str, output_format: type[BaseModel]) -> list[str]:
+        schema = json.dumps(output_format.model_json_schema())
+
+        return [
+            self.binary,
+            "-p",
+            "--model",
+            model,
+            "--output-format",
+            "json",
+            "--json-schema",
+            schema,
+            "--system-prompt",
+            system,
+            "--tools",
+            "",
+            "--setting-sources",
+            "",
+            "--no-session-persistence",
+        ]
+
+    def _run(self, argv: list[str], stdin: str) -> dict[str, Any]:
+        """One attempt: the CLI's result object, or a typed failure."""
+        try:
+            result = self.runner(argv, stdin=stdin, timeout_s=self.timeout_s)
+        except FileNotFoundError as exc:
+            raise ClaudeCodeError(
+                f"{self.binary!r} not found: install Claude Code and log in, "
+                "or set MODEL_BACKEND=api"
+            ) from exc
+        except TimeoutError as exc:
+            raise _Transient(str(exc)) from exc
+
+        try:
+            body = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise ClaudeCodeError(
+                f"claude exited {result.exit_code} without a result: {result.stdout[:200]!r}"
+            ) from exc
+
+        if not isinstance(body, dict):
+            raise ClaudeCodeError(f"claude exited {result.exit_code} without a result")
+        if body.get("is_error"):
+            message = f"claude: {body.get('result') or 'unknown error'}"
+            status = body.get("api_error_status")
+            transient = isinstance(status, int) and (status in TRANSIENT_STATUSES or status >= 500)
+            raise _Transient(message) if transient else ClaudeCodeError(message)
+
+        return body
+
+
+def _response(body: dict[str, Any], output_format: type[BaseModel]) -> ClaudeCodeResponse:
+    """Validate the structured output; a mismatch is ``None``, as the SDK gives."""
+    try:
+        parsed: BaseModel | None = output_format.model_validate(body.get("structured_output"))
+    except ValidationError:
+        parsed = None
+
+    usage = body.get("usage") or {}
+    counts = ClaudeCodeUsage(
+        input_tokens=int(usage.get("input_tokens") or 0),
+        output_tokens=int(usage.get("output_tokens") or 0),
+    )
+
+    return ClaudeCodeResponse(parsed_output=parsed, usage=counts)
+
+
+@dataclass
+class ClaudeCodeClient:
+    """Stands in for ``anthropic.Anthropic`` wherever only ``messages.parse`` is used."""
+
+    max_retries: int
+    timeout_s: float
+    runner: Runner = subprocess_runner
+    binary: str = "claude"
+    sleep: Callable[[float], None] = time.sleep
+    messages: _Messages = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.messages = _Messages(
+            runner=self.runner,
+            max_retries=self.max_retries,
+            timeout_s=self.timeout_s,
+            binary=self.binary,
+            sleep=self.sleep,
+        )
