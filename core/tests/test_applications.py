@@ -181,3 +181,18 @@ def test_export_after_cv_uses_the_folder_cv_made(tmp_path: Path, started: Starte
 
     assert exported == made
     assert len(list(out.iterdir())) == 1
+
+
+def test_export_records_the_postings_link_and_keeps_it(tmp_path: Path, started: Started) -> None:
+    """Catches the link missing from ``role.json`` (the folder is where the
+    owner looks back at what they applied to, outside the TUI), or lost by a
+    later export that was not given it again."""
+    out = tmp_path / "out"
+    stored = _live(started)
+    link = "https://www.linkedin.com/jobs/view/4012345678/"
+
+    path = export_cv(stored, profile_name="Dana Levi", out_dir=out, url=link)
+    export_cv(stored, profile_name="Dana Levi", out_dir=out)
+
+    written = json.loads((path.parent / RECORD_FILE).read_text())
+    assert written["url"] == link

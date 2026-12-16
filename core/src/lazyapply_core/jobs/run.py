@@ -19,6 +19,7 @@ Failures split three ways, and the split is the point:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -35,10 +36,14 @@ from lazyapply_core.domain import (
     Verdict,
     no_progress,
 )
-from lazyapply_core.jobs.states import IllegalTransition, advance
+from lazyapply_core.jobs.states import IllegalTransition, advance, annotate
 from lazyapply_core.llm.base import ClaudeCodeError, UsageLimitError
 from lazyapply_core.service import USER_ERRORS, Deps, check_fit, generate_cv
 from lazyapply_core.service.stored import current_cv
+
+
+def _unnoticed(job: Job) -> None:
+    """The default ``named``: nobody is listening."""
 
 
 class UsageLimitReached(Exception):
@@ -56,31 +61,37 @@ def run_job(
     out_dir: Path,
     now: datetime,
     progress: Progress = no_progress,
+    named: Callable[[Job], None] = _unnoticed,
 ) -> Job:
     """Run a ``running`` job to DOESNT_FIT, READY, EXPORTED or FAILED.
+
+    ``named`` gets the still-running job with its title and company as soon
+    as the fit check has read them, before the minute of writing a CV, so a
+    caller can save it and show which role is being worked on.
 
     Raises:
         UsageLimitReached: the limit was hit; ``job`` is left for the caller
             to put back in the queue.
     """
-    named: dict[str, Any] = {}
+    known: dict[str, Any] = {}
     try:
         check = check_fit(
             posting, profile=profile, evidence=evidence, deps=deps, top_k=top_k, progress=progress
         )
         report = check.report
-        named = {
+        known = {
             "title": check.role.title,
             "company": check.role.company,
             "verdict": report.verdict.value,
             "gaps": report.gaps,
         }
+        named(annotate(job, title=check.role.title, company=check.role.company))
         if report.verdict is not Verdict.GENERATE:
-            return advance(job, JobState.DOESNT_FIT, finished_at=_stamp(), **named)
+            return advance(job, JobState.DOESNT_FIT, finished_at=_stamp(), **known)
 
         result = generate_cv(check, deps=deps, now=f"{now:%Y-%m}", progress=progress)
         ready = advance(
-            job, JobState.READY, plan_key=result.plan_key, finished_at=_stamp(), **named
+            job, JobState.READY, plan_key=result.plan_key, finished_at=_stamp(), **known
         )
         if job.mode is Mode.DEEP:
             return ready
@@ -90,7 +101,7 @@ def run_job(
         limit = _usage_limit(exc)
         if limit is not None:
             raise UsageLimitReached(str(limit)) from exc
-        failed = advance(job, JobState.FAILED, error=_one_line(exc), finished_at=_stamp(), **named)
+        failed = advance(job, JobState.FAILED, error=_one_line(exc), finished_at=_stamp(), **known)
 
         return failed
 
@@ -108,7 +119,7 @@ def export_job(
         raise IllegalTransition(f"job {job.job_id} has no CV to export")
     progress(Stage.EXPORTING)
     stored = current_cv(job.plan_key, deps=deps)
-    path = export_cv(stored, profile_name=profile.name, out_dir=out_dir)
+    path = export_cv(stored, profile_name=profile.name, out_dir=out_dir, url=job.url)
     exported = advance(
         job, JobState.EXPORTED, exported_version=stored.version, exported_path=str(path)
     )

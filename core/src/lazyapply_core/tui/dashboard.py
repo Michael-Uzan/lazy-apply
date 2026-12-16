@@ -23,18 +23,20 @@ from textual.screen import Screen
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
-from lazyapply_core.domain import Job, JobState, Mode
+from lazyapply_core.domain import Job, JobState
 from lazyapply_core.jobs.states import IllegalTransition, advance
 from lazyapply_core.tui import job_look
 from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.fit_result import FitResultScreen
-from lazyapply_core.tui.paste import PasteScreen
+from lazyapply_core.tui.paste import Pasted, PasteScreen
 from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
-from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.session import Session, open_posting
 from lazyapply_core.tui.theme import PALETTE
 
-KEY_HELP = "n paste a posting   enter open   r retry   D remove   p pause/resume   q quit"
+KEY_HELP = (
+    "n paste a posting   enter open   l open posting   r retry   D remove   p pause/resume   q quit"
+)
 
 
 class DashboardScreen(Screen[None]):
@@ -57,6 +59,7 @@ class DashboardScreen(Screen[None]):
         Binding("j", "cursor(1)", show=False),
         Binding("k", "cursor(-1)", show=False),
         Binding("n", "paste", show=False),
+        Binding("l", "posting", show=False),
         Binding("r", "retry", show=False),
         Binding("D", "remove", show=False),
         Binding("p", "pause", show=False),
@@ -142,16 +145,25 @@ class DashboardScreen(Screen[None]):
         listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
 
     def action_paste(self) -> None:
-        def pasted(result: tuple[str, Mode] | None) -> None:
+        def pasted(result: Pasted | None) -> None:
             if result is None:
                 return
-            posting, mode = result
-            profile_id = self._session.profile.profile_id
-            self._session.jobs.add(posting, profile_id=profile_id, mode=mode, now=datetime.now())
+            self._session.jobs.add(
+                result.posting,
+                profile_id=self._session.profile.profile_id,
+                mode=result.mode,
+                now=datetime.now(),
+                url=result.url,
+            )
             self.refresh_jobs()
             self._queue.kick()
 
         self.app.push_screen(PasteScreen(), pasted)
+
+    def action_posting(self) -> None:
+        job = self._selected()
+        if job is not None:
+            open_posting(self, job, self._session.opener)
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         job = self._selected()

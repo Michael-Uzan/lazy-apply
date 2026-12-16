@@ -106,6 +106,10 @@ class QueueRunner:
             self._stages[job.job_id] = stage
             self._app.post_message(QueueChanged())
 
+        def named(known: Job) -> None:
+            jobs.save(known)
+            self._app.post_message(QueueChanged())
+
         try:
             done = run_job(
                 running,
@@ -117,6 +121,7 @@ class QueueRunner:
                 out_dir=self._session.settings.out_dir,
                 now=datetime.now(),
                 progress=progress,
+                named=named,
             )
         except UsageLimitReached as exc:
             done = advance(running, JobState.QUEUED, started_at=None)

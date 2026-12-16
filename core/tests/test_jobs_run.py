@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import dataclasses
+import json
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -17,6 +20,7 @@ from lazyapply_core.domain import (
     Move,
     Profile,
     Revision,
+    Stage,
     Target,
     TargetKind,
 )
@@ -43,9 +47,24 @@ class World:
     jobs: JobStore
     out: Path
 
-    def run(self, role: str, mode: Mode = Mode.DEEP) -> Job:
+    def run(
+        self,
+        role: str,
+        mode: Mode = Mode.DEEP,
+        *,
+        url: str | None = None,
+        named: Callable[[Job], None] | None = None,
+        progress: Callable[[Stage], None] | None = None,
+    ) -> Job:
         posting = (EXAMPLE / "roles" / role).read_text()
-        job = self.jobs.add(posting, profile_id=self.profile.profile_id, mode=mode, now=NOW)
+        job = self.jobs.add(
+            posting, profile_id=self.profile.profile_id, mode=mode, now=NOW, url=url
+        )
+        hooks: dict[str, Any] = {}
+        if named is not None:
+            hooks["named"] = named
+        if progress is not None:
+            hooks["progress"] = progress
 
         return run_job(
             advance(job, JobState.RUNNING),
@@ -56,6 +75,7 @@ class World:
             top_k=5,
             out_dir=self.out,
             now=NOW,
+            **hooks,
         )
 
 
@@ -184,3 +204,34 @@ def test_export_after_a_revision_exports_the_live_version(world: World) -> None:
     assert exported.exported_version == live.version == 2
     assert exported.exported_path is not None
     assert Path(exported.exported_path).read_bytes() == live.pdf
+
+
+def test_the_role_is_named_before_the_cv_is_written(world: World) -> None:
+    """Catches title and company reaching the job only when it finishes: the
+    dashboard would say "reading the posting" through a minute of writing."""
+    seen: list[Stage] = []
+    named: list[tuple[Job, list[Stage]]] = []
+
+    world.run(
+        "strong-match.txt",
+        named=lambda job: named.append((job, list(seen))),
+        progress=seen.append,
+    )
+
+    ((job, stages_so_far),) = named
+    assert job.state is JobState.RUNNING
+    assert job.title and job.company
+    assert Stage.JUDGING in stages_so_far
+    assert Stage.PLANNING not in stages_so_far
+
+
+def test_a_quick_export_records_the_postings_link(world: World) -> None:
+    """Catches the link kept in ``job.json`` but never handed to the export,
+    so ``role.json`` in ``out/`` has no way back to the post."""
+    link = "https://www.linkedin.com/jobs/view/4012345678/"
+
+    job = world.run("strong-match.txt", Mode.QUICK, url=link)
+
+    assert job.exported_path is not None
+    record = json.loads((Path(job.exported_path).parent / "role.json").read_text())
+    assert record["url"] == link

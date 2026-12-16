@@ -41,8 +41,16 @@ class JobStore:
     def __init__(self, directory: Path) -> None:
         self._directory = directory
 
-    def add(self, posting: str, *, profile_id: str, mode: Mode, now: datetime) -> Job:
-        """Keep ``posting`` as a new queued job."""
+    def add(
+        self,
+        posting: str,
+        *,
+        profile_id: str,
+        mode: Mode,
+        now: datetime,
+        url: str | None = None,
+    ) -> Job:
+        """Keep ``posting`` as a new queued job, with its link if it has one."""
         folder = self._claim(now)
         job = Job(
             job_id=folder.name,
@@ -50,6 +58,7 @@ class JobStore:
             mode=mode,
             state=JobState.QUEUED,
             created_at=now.isoformat(timespec="seconds"),
+            url=url,
         )
         write_text_atomic(folder / POSTING_FILE, posting)
         self.save(job)

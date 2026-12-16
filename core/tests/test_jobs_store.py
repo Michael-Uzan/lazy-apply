@@ -122,3 +122,15 @@ def test_a_corrupt_job_file_is_skipped_not_deleted(tmp_path: Path) -> None:
 
     assert store.jobs("dana") == ()
     assert (folder / "posting.txt").read_text() == "one"
+
+
+def test_a_posting_keeps_its_link(tmp_path: Path) -> None:
+    """Catches the link dropped between the paste box and ``job.json``: the
+    owner pastes the text, and the link is the only way back to the post."""
+    store = JobStore(tmp_path / "jobs")
+    link = "https://www.linkedin.com/jobs/view/4012345678/"
+
+    job = store.add("posting", profile_id="dana", mode=Mode.DEEP, now=NOW, url=link)
+
+    assert store.get(job.job_id) == job
+    assert job.url == link

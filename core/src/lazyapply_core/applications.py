@@ -104,6 +104,7 @@ def save_application(
         role_id=role.role_id,
         posting_file=posting_file,
         created=earlier.created if earlier else date.today().isoformat(),
+        url=earlier.url if earlier else None,  # a cv re-run keeps the TUI's link
     )
 
     return write_application(
@@ -115,11 +116,14 @@ def save_application(
     )
 
 
-def export_cv(stored: StoredCv, *, profile_name: str, out_dir: Path) -> Path:
+def export_cv(
+    stored: StoredCv, *, profile_name: str, out_dir: Path, url: str | None = None
+) -> Path:
     """Write ``stored``'s PDF into its posting's folder. Returns the PDF's path.
 
     The same folder ``save_application`` claims for the same posting, found by
-    ``role_id``, so a re-export replaces the PDF in place.
+    ``role_id``, so a re-export replaces the PDF in place. ``url`` is the
+    posting's link; an export without one keeps the link already recorded.
     """
     role = stored.manifest.role
     folder = claim_folder(out_dir, folder_name(role, Path(POSTING_FILE).stem), role.role_id)
@@ -132,6 +136,7 @@ def export_cv(stored: StoredCv, *, profile_name: str, out_dir: Path) -> Path:
         role_id=role.role_id,
         posting_file=earlier.posting_file if earlier else POSTING_FILE,
         created=earlier.created if earlier else date.today().isoformat(),
+        url=url or (earlier.url if earlier else None),
     )
 
     return write_application(

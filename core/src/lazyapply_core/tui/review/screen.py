@@ -47,12 +47,12 @@ from lazyapply_core.tui.review import look
 from lazyapply_core.tui.review.detail import MOVE_KEYS, detail_markup, move_label
 from lazyapply_core.tui.review.rows import Row, build_rows
 from lazyapply_core.tui.review.terms import TermPicker
-from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.session import Session, open_posting
 from lazyapply_core.tui.theme import PALETTE
 
 KEY_HELP = (
     "s shorter  e emphasize  d other example  r regenerate  x drop  u undo  U redo\n"
-    "p export  o open PDF  f open folder  1-9 links  esc back"
+    "p export  o open PDF  f open folder  l open posting  1-9 links  esc back"
 )
 
 
@@ -79,6 +79,7 @@ class ReviewScreen(Screen[None]):
         Binding("p", "export", show=False),
         Binding("o", "open_pdf", show=False),
         Binding("f", "folder", show=False),
+        Binding("l", "posting", show=False),
         Binding("R", "retry", show=False),
         Binding("escape", "back", show=False),
         *(Binding(str(n), f"link({n})", show=False) for n in range(1, 10)),
@@ -306,6 +307,9 @@ class ReviewScreen(Screen[None]):
             self.notify("not exported yet, so there is no folder — press p to export")
             return
         self._session.opener.reveal(Path(self._job.exported_path))
+
+    def action_posting(self) -> None:
+        open_posting(self, self._job, self._session.opener)
 
     def action_link(self, number: int) -> None:
         selected = self._selected()

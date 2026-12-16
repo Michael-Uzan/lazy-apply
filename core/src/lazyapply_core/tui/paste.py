@@ -7,19 +7,27 @@ once instead of waiting a minute for the pipeline.
 
 A blank paste is refused here, with a notice: queued, it would fail
 extraction a minute later with a far less useful message.
+
+The link field fills itself with the first web link in the pasted text
+(``jobs/link.py``) until the owner types in it; what they type wins. A link
+that is not a web address is refused here too, because ``l`` hands it to the
+browser long after this box is gone.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import ClassVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Vertical
+from textual.events import Click
 from textual.screen import ModalScreen
-from textual.widgets import Static, TextArea
+from textual.widgets import Input, Static, TextArea
 
 from lazyapply_core.domain import Mode
+from lazyapply_core.jobs.link import find_url, is_link
 from lazyapply_core.tui.theme import PALETTE
 
 MODE_WORDS: dict[Mode, str] = {
@@ -28,7 +36,14 @@ MODE_WORDS: dict[Mode, str] = {
 }
 
 
-class PasteScreen(ModalScreen[tuple[str, Mode] | None]):
+@dataclass(frozen=True)
+class Pasted:
+    posting: str
+    mode: Mode
+    url: str | None
+
+
+class PasteScreen(ModalScreen[Pasted | None]):
     DEFAULT_CSS = """
     PasteScreen { align: center middle; }
     #paste-box {
@@ -36,6 +51,7 @@ class PasteScreen(ModalScreen[tuple[str, Mode] | None]):
         border: round $c-accent; background: $c-side-panel;
     }
     #paste-box > TextArea { height: 1fr; margin: 1 0; }
+    #paste-box > Input { margin-bottom: 1; }
     #paste-mode, #paste-keys { height: auto; }
     #paste-keys { color: $c-muted; }
     """
@@ -48,12 +64,15 @@ class PasteScreen(ModalScreen[tuple[str, Mode] | None]):
     def __init__(self) -> None:
         super().__init__()
         self.mode = Mode.DEEP
+        self._filled = ""
+        """The link this box filled in itself, so a typed one is never overwritten."""
 
     def compose(self) -> ComposeResult:
         with Vertical(id="paste-box") as box:
             box.border_title = "paste a posting"
             yield Static(id="paste-mode")
             yield TextArea(id="paste-text")
+            yield Input(placeholder="link to the posting (optional)", id="paste-url")
             yield Static(
                 "ctrl+s add to the queue   ctrl+t deep / quick   esc cancel", id="paste-keys"
             )
@@ -63,19 +82,34 @@ class PasteScreen(ModalScreen[tuple[str, Mode] | None]):
         self.query_one(TextArea).focus()
 
     def _show_mode(self) -> None:
-        line = f"mode: [b {PALETTE['accent']}]{MODE_WORDS[self.mode]}[/]"
+        hint = f"[{PALETTE['muted']}]   ctrl+t or click to switch[/]"
+        line = f"mode: [b {PALETTE['accent']}]{MODE_WORDS[self.mode]}[/]{hint}"
         self.query_one("#paste-mode", Static).update(line)
+
+    def on_click(self, event: Click) -> None:
+        if event.widget is not None and event.widget.id == "paste-mode":
+            self.action_toggle_mode()
 
     def action_toggle_mode(self) -> None:
         self.mode = Mode.QUICK if self.mode is Mode.DEEP else Mode.DEEP
         self._show_mode()
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        field = self.query_one(Input)
+        if field.value.strip() in ("", self._filled):
+            self._filled = find_url(event.text_area.text) or ""
+            field.value = self._filled
 
     def action_submit(self) -> None:
         text = self.query_one(TextArea).text
         if not text.strip():
             self.notify("nothing pasted yet", severity="warning")
             return
-        self.dismiss((text, self.mode))
+        url = self.query_one(Input).value.strip() or find_url(text)
+        if url and not is_link(url):
+            self.notify("the link must start with http:// or https://", severity="warning")
+            return
+        self.dismiss(Pasted(posting=text, mode=self.mode, url=url or None))
 
     def action_cancel(self) -> None:
         self.dismiss(None)

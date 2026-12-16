@@ -46,6 +46,8 @@ class Job(BaseModel):
     mode: Mode
     state: JobState
     created_at: str
+    url: str | None = None
+    """Where the posting lives online, when the owner gave or pasted one."""
     started_at: str | None = None
     finished_at: str | None = None
     title: str | None = None

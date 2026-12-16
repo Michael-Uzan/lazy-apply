@@ -73,11 +73,12 @@ def job_row(job: Job, stage: Stage | None) -> Table:
     grid.add_column(width=26, no_wrap=True)
     grid.add_column(width=5)
     grid.add_column(width=5)
-    title = (
-        Text(job.title, style=f"bold {PALETTE['role']}")
-        if job.title
-        else Text(UNNAMED.get(job.state, "(posting not read)"), style=PALETTE["muted"])
-    )
+    # ↗ leads the title: a long title is cut at its end, so the mark always shows
+    title = Text("↗ " if job.url else "  ", style=f"bold {PALETTE['link']}")
+    if job.title:
+        title.append(job.title, style=f"bold {PALETTE['role']}")
+    else:
+        title.append(UNNAMED.get(job.state, "(posting not read)"), style=PALETTE["muted"])
     company = Text(job.company or "", style=PALETTE["company"])
     grid.add_row(
         title,

@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from textual.screen import Screen
+
 from lazyapply_core.config import Settings
-from lazyapply_core.domain import Evidence, Profile
+from lazyapply_core.domain import Evidence, Job, Profile
 from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import Deps
 
@@ -39,3 +41,11 @@ class Session:
     jobs: JobStore
     top_k: int
     opener: Opener
+
+
+def open_posting(screen: Screen[None], job: Job, opener: Opener) -> None:
+    """``l`` on any screen: the posting's link in the browser, or say there is none."""
+    if job.url is None:
+        screen.notify("no link was saved with this posting")
+        return
+    opener.url(job.url)

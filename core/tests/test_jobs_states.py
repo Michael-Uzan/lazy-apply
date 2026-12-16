@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from lazyapply_core.domain import Job, JobState, Mode
-from lazyapply_core.jobs.states import TRANSITIONS, IllegalTransition, advance
+from lazyapply_core.jobs.states import TRANSITIONS, IllegalTransition, advance, annotate
 
 SPEC_ARROWS = {
     (JobState.QUEUED, JobState.RUNNING),
@@ -62,3 +62,19 @@ def test_advance_sets_the_given_fields() -> None:
 
     assert job.plan_key == "315b85fe3b0edf16"
     assert job.state is JobState.READY
+
+
+def test_annotate_changes_fields_but_never_the_state() -> None:
+    """Catches a side door round the table: naming a running job must not
+    be able to move it, or a job could reach any state with no arrow."""
+    running = _job(JobState.RUNNING)
+
+    named = annotate(running, title="Backend Engineer", company="Acme")
+
+    assert (named.state, named.title, named.company) == (
+        JobState.RUNNING,
+        "Backend Engineer",
+        "Acme",
+    )
+    with pytest.raises(IllegalTransition):
+        annotate(running, state=JobState.READY)

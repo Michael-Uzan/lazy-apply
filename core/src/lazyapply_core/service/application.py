@@ -69,3 +69,7 @@ class ApplicationRecord(BaseModel):
     posting_file: str
     created: str
     """ISO date the folder was first written."""
+
+    url: str | None = None
+    """The posting online, when the TUI was given one. ``lazyapply cv`` reads
+    a file and has none."""

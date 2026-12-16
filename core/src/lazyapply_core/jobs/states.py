@@ -45,3 +45,21 @@ def advance(job: Job, to: JobState, **changes: Any) -> Job:
     moved = job.model_copy(update={**changes, "state": to})
 
     return moved
+
+
+def annotate(job: Job, **changes: Any) -> Job:
+    """``job`` with ``changes`` applied and its state unchanged.
+
+    For what is learnt mid-state, like a running job's title once the posting
+    is read. Kept apart from ``advance`` so the table stays the only way to
+    move a job, and the table keeps no ``running -> running`` arrow the spec
+    does not draw.
+
+    Raises:
+        IllegalTransition: ``changes`` tries to set the state.
+    """
+    if "state" in changes:
+        raise IllegalTransition("annotate never moves a job; use advance")
+    noted = job.model_copy(update=changes)
+
+    return noted

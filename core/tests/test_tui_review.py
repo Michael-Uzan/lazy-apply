@@ -20,9 +20,14 @@ from tui_fixtures import RecordingOpener, drive, make_session
 NOW = datetime(2026, 12, 16, 20, 53)
 
 
-def _ready(session: Session) -> Job:
+LINK = "https://www.linkedin.com/jobs/view/4012345678/"
+
+
+def _ready(session: Session, url: str | None = None) -> Job:
     posting = (EXAMPLE / "roles" / "strong-match.txt").read_text()
-    job = session.jobs.add(posting, profile_id=session.profile.profile_id, mode=Mode.DEEP, now=NOW)
+    job = session.jobs.add(
+        posting, profile_id=session.profile.profile_id, mode=Mode.DEEP, now=NOW, url=url
+    )
     done = run_job(
         advance(job, JobState.RUNNING),
         posting,
@@ -42,10 +47,10 @@ def _ready(session: Session) -> Job:
 class Harness:
     """A session with a READY job, and helpers to read the screen."""
 
-    def __init__(self, cache: Path) -> None:
+    def __init__(self, cache: Path, url: str | None = None) -> None:
         self.opener = RecordingOpener()
         self.session = make_session(cache, opener=self.opener)
-        self.job = _ready(self.session)
+        self.job = _ready(self.session, url)
         self.app = LazyApplyApp(self.session)
         self.screen = ReviewScreen(self.session, self.job)
 
@@ -189,3 +194,20 @@ def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
     assert job.state is JobState.READY
     assert job.plan_key is not None
     assert current_cv(job.plan_key, deps=harness.session.deps).version == 1
+
+
+def test_l_opens_the_postings_link_and_says_when_there_is_none(seeded_cache: Path) -> None:
+    """Catches ``l`` opening a row's link (that is ``1``-``9``) instead of the
+    posting's, or opening something when no link was given."""
+    with_link, without = Harness(seeded_cache, url=LINK), Harness(seeded_cache)
+
+    async def scenario(harness: Harness) -> None:
+        async with harness.app.run_test() as pilot:
+            await harness.app.push_screen(harness.screen)
+            await pilot.press("l")
+            await _settle(harness, pilot)
+
+    drive(lambda: scenario(with_link))
+    drive(lambda: scenario(without))
+    assert with_link.opener.calls == [("url", LINK)]
+    assert without.opener.calls == []
