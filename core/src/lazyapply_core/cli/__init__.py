@@ -18,6 +18,7 @@ from lazyapply_core.cli import ingest as ingest_cmd
 from lazyapply_core.cli import pack as pack_cmd
 from lazyapply_core.cli import requirements as requirements_cmd
 from lazyapply_core.cli import revise as revise_cmd
+from lazyapply_core.cli import tui as tui_cmd
 
 app = typer.Typer(
     help="Lazy Apply — grounded RAG fit engine.",
@@ -40,5 +41,6 @@ app.command("moves")(revise_cmd.moves)
 app.command("revise")(revise_cmd.revise)
 app.command("eval")(eval_cmd.eval_)
 app.command("cost")(cost_cmd.cost)
+app.command("tui")(tui_cmd.tui)
 
 __all__ = ["app"]
