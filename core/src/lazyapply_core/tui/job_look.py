@@ -1,0 +1,110 @@
+"""How a job looks on the dashboard: one row, its status, the queue line.
+
+Pure, like ``review/look.py``, so the wording is one table a test can read
+without a terminal. The stage a running job is in comes from the queue, not
+from the job record: it is live and never persisted (spec, "Jobs on disk").
+
+"Doesn't fit" and "borderline" are told apart here already: a borderline
+verdict says the gaps are arguable, and calling it a rejection would hide the
+one posting worth a second look.
+"""
+
+from __future__ import annotations
+
+from rich.markup import escape
+from rich.table import Table
+from rich.text import Text
+
+from lazyapply_core.domain import Job, JobState, Stage, Verdict
+from lazyapply_core.tui.theme import PALETTE
+
+STAGE_LABELS: dict[Stage, str] = {
+    Stage.EXTRACTING: "reading the posting",
+    Stage.RETRIEVING: "finding evidence",
+    Stage.JUDGING: "judging",
+    Stage.PLANNING: "planning the CV",
+    Stage.WRITING: "writing bullets",
+    Stage.VERIFYING: "verifying",
+    Stage.FITTING: "fitting the page",
+    Stage.SAVING: "saving",
+    Stage.EXPORTING: "exporting",
+}
+"""What the dashboard says a running job is doing."""
+
+UNNAMED: dict[JobState, str] = {
+    JobState.QUEUED: "(in the queue)",
+    JobState.RUNNING: "(reading the posting…)",
+}
+"""The title column before extraction has named the role. A queued job is not
+being read, so it does not say it is -- that would lie while the queue is paused."""
+
+
+def status_markup(job: Job, stage: Stage | None) -> str:
+    """The status column: a mark, a colour and a few words."""
+    if job.state is JobState.QUEUED:
+        return f"[{PALETTE['muted']}]○ queued[/]"
+    if job.state is JobState.RUNNING:
+        doing = STAGE_LABELS[stage] if stage else "starting"
+        return f"[{PALETTE['accent']}]◐ {doing}[/]"
+    if job.state is JobState.READY:
+        return f"[{PALETTE['accent']}]● ready to review[/]"
+    if job.state is JobState.EXPORTED:
+        return f"[{PALETTE['fit']}]✓ exported[/]"
+    if job.state is JobState.FAILED:
+        return f"[{PALETTE['move-drop']}]✕ failed[/]"
+
+    return _not_fitting(job)
+
+
+def _not_fitting(job: Job) -> str:
+    gaps = len(job.gaps)
+    count = f" · {gaps} gap{'s' if gaps != 1 else ''}" if gaps else ""
+    if job.verdict == Verdict.BORDERLINE.value:
+        return f"[{PALETTE['warning']}]◑ borderline{count}[/]"
+
+    return f"[{PALETTE['muted']}]✕ doesn't fit{count}[/]"
+
+
+def job_row(job: Job, stage: Stage | None) -> Table:
+    """One dashboard line: title, company, status, mode, paste time."""
+    grid = Table.grid(padding=(0, 3), expand=True)  # expand: rows share column widths
+    grid.add_column(ratio=3, no_wrap=True, overflow="ellipsis")
+    grid.add_column(ratio=2, no_wrap=True, overflow="ellipsis")
+    grid.add_column(width=26, no_wrap=True)
+    grid.add_column(width=5)
+    grid.add_column(width=5)
+    title = (
+        Text(job.title, style=f"bold {PALETTE['role']}")
+        if job.title
+        else Text(UNNAMED.get(job.state, "(posting not read)"), style=PALETTE["muted"])
+    )
+    company = Text(job.company or "", style=PALETTE["company"])
+    grid.add_row(
+        title,
+        company,
+        Text.from_markup(status_markup(job, stage)),
+        Text(job.mode.value, style=PALETTE["muted"]),
+        Text(_clock(job.created_at), style=PALETTE["dates"]),
+    )
+
+    return grid
+
+
+def queue_line(jobs: tuple[Job, ...], *, paused: bool) -> str:
+    """The header's right side: ``queue: running 1 · waiting 2``."""
+    running = sum(job.state is JobState.RUNNING for job in jobs)
+    waiting = sum(job.state is JobState.QUEUED for job in jobs)
+    if not running and not waiting:
+        return f"[{PALETTE['muted']}]queue: empty[/]"
+    state = f"[{PALETTE['warning']}]paused[/] · " if paused else ""
+
+    return f"[{PALETTE['muted']}]queue:[/] {state}running {running} · waiting {waiting}"
+
+
+def banner_markup(reason: str) -> str:
+    return f"[b {PALETTE['warning']}]⏸ {escape(reason)}[/]   [{PALETTE['muted']}]p resume[/]"
+
+
+def _clock(stamp: str) -> str:
+    """``HH:MM`` from an ISO timestamp."""
+    return stamp[11:16]

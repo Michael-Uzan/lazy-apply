@@ -2,7 +2,7 @@
 
 A command like the others -- options, loading, one call -- so the TUI is a
 caller of the same service. Jobs left ``running`` by a process that died are
-put back in the queue before the first screen draws (spec, "Jobs on disk").
+put back in the queue by the app itself, before its queue first looks.
 """
 
 from __future__ import annotations
@@ -54,14 +54,12 @@ def tui(
     except USER_ERRORS as exc:
         raise abort(str(exc)) from exc
 
-    jobs = JobStore(settings.jobs_dir)
-    jobs.requeue_running(profile.profile_id)
     session = Session(
         settings=settings,
         profile=profile,
         evidence=evidence,
         deps=deps,
-        jobs=jobs,
+        jobs=JobStore(settings.jobs_dir),
         top_k=top_k or settings.top_k,
         opener=SystemOpener(),
     )

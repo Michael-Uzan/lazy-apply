@@ -1,21 +1,204 @@
-"""The first screen. A placeholder listing job titles until the queue lands."""
+"""The first screen: every pasted posting, what became of it, and the queue.
+
+A list over the job folders, newest first, redrawn whenever the queue says a
+job moved. The screen decides nothing about a job: what ``enter`` opens
+follows from its state, retry and removal go through the state table and the
+store, and a refusal from either is shown as its own sentence.
+
+``enter`` on a queued or running job opens nothing -- there is nothing to
+show yet, and saying so beats an empty screen. A failed job shows its error
+as a notice until it gets a screen of its own.
+"""
 
 from __future__ import annotations
 
-from textual.app import ComposeResult
-from textual.screen import Screen
-from textual.widgets import Static
+from datetime import datetime
+from typing import ClassVar
 
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.binding import Binding, BindingType
+from textual.containers import Horizontal
+from textual.screen import Screen
+from textual.widgets import OptionList, Static
+from textual.widgets.option_list import Option
+
+from lazyapply_core.domain import Job, JobState, Mode
+from lazyapply_core.jobs.states import IllegalTransition, advance
+from lazyapply_core.tui import job_look
+from lazyapply_core.tui.confirm import Confirm
+from lazyapply_core.tui.fit_result import FitResultScreen
+from lazyapply_core.tui.paste import PasteScreen
+from lazyapply_core.tui.queue import QueueRunner
+from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.theme import PALETTE
+
+KEY_HELP = "n paste a posting   enter open   r retry   D remove   p pause/resume   q quit"
 
 
 class DashboardScreen(Screen[None]):
-    def __init__(self, session: Session) -> None:
+    DEFAULT_CSS = """
+    DashboardScreen { background: $c-background; padding: 1 2; }
+    #header { height: auto; background: $c-bars; padding: 1 2; }
+    #who { width: 1fr; }
+    #queue { width: auto; }
+    #banner { height: auto; background: $c-bars; padding: 0 2 1 2; display: none; }
+    #banner.paused { display: block; }
+    #jobs {
+        height: 1fr; margin-top: 1; padding: 1 2;
+        border: round $c-bars; background: $c-background; border-title-color: $c-muted;
+    }
+    #jobs > .option-list--option-highlighted { background: $c-selection; }
+    #empty { color: $c-muted; padding: 1 2; height: auto; }
+    #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
+    """
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("j", "cursor(1)", show=False),
+        Binding("k", "cursor(-1)", show=False),
+        Binding("n", "paste", show=False),
+        Binding("r", "retry", show=False),
+        Binding("D", "remove", show=False),
+        Binding("p", "pause", show=False),
+        Binding("q", "quit", show=False),
+    ]
+
+    def __init__(self, session: Session, queue: QueueRunner) -> None:
         super().__init__()
         self._session = session
+        self._queue = queue
+        self._jobs: tuple[Job, ...] = ()
 
     def compose(self) -> ComposeResult:
-        jobs = self._session.jobs.jobs(self._session.profile.profile_id)
-        lines = [f"lazy apply · {self._session.profile.name}", ""]
-        lines += [job.title or job.job_id for job in jobs] or ["no postings yet"]
-        yield Static("\n".join(lines), id="placeholder")
+        with Horizontal(id="header"):
+            who = f"[b {PALETTE['accent']}]lazy apply[/] · {self._session.profile.name}"
+            yield Static(who, id="who")
+            yield Static(id="queue")
+        yield Static(id="banner")
+        jobs = OptionList(id="jobs")
+        jobs.border_title = "postings, newest first"
+        yield jobs
+        yield Static(KEY_HELP, id="keys")
+
+    def on_mount(self) -> None:
+        self.refresh_jobs()
+
+    def on_screen_resume(self) -> None:
+        self.refresh_jobs()
+
+    # -- reading -----------------------------------------------------------
+
+    def status_of(self, job_id: str) -> str:
+        """A job's status column as plain text. What the tests read."""
+        job = next(job for job in self._jobs if job.job_id == job_id)
+
+        return Text.from_markup(job_look.status_markup(job, self._queue.stage_of(job_id))).plain
+
+    def banner_text(self) -> str:
+        reason = self._queue.paused_reason
+
+        return Text.from_markup(job_look.banner_markup(reason)).plain if reason else ""
+
+    def select(self, job_id: str) -> None:
+        self.query_one("#jobs", OptionList).highlighted = self._index_of(job_id)
+
+    def refresh_jobs(self) -> None:
+        """Reread the job folders and redraw, keeping the cursor on its job."""
+        self._jobs = self._session.jobs.jobs(self._session.profile.profile_id)
+        paused = self._queue.paused_reason
+        self.query_one("#queue", Static).update(
+            job_look.queue_line(self._jobs, paused=bool(paused))
+        )
+        banner = self.query_one("#banner", Static)
+        banner.set_class(paused is not None, "paused")
+        banner.update(job_look.banner_markup(paused) if paused else "")
+        listing = self.query_one("#jobs", OptionList)
+        kept = self._selected()
+        listing.clear_options()
+        if not self._jobs:
+            listing.add_option(Option("no postings yet — press n to paste one", disabled=True))
+            return
+        for job in self._jobs:
+            listing.add_option(
+                Option(job_look.job_row(job, self._queue.stage_of(job.job_id)), id=job.job_id)
+            )
+        ids = [job.job_id for job in self._jobs]
+        listing.highlighted = self._index_of(kept.job_id) if kept and kept.job_id in ids else 0
+
+    def _selected(self) -> Job | None:
+        option = self.query_one("#jobs", OptionList).highlighted_option
+        if option is None or option.id is None:
+            return None
+
+        return next((job for job in self._jobs if job.job_id == option.id), None)
+
+    def _index_of(self, job_id: str) -> int:
+        return self.query_one("#jobs", OptionList).get_option_index(job_id)
+
+    # -- keys --------------------------------------------------------------
+
+    def action_cursor(self, step: int) -> None:
+        listing = self.query_one("#jobs", OptionList)
+        listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
+
+    def action_paste(self) -> None:
+        def pasted(result: tuple[str, Mode] | None) -> None:
+            if result is None:
+                return
+            posting, mode = result
+            profile_id = self._session.profile.profile_id
+            self._session.jobs.add(posting, profile_id=profile_id, mode=mode, now=datetime.now())
+            self.refresh_jobs()
+            self._queue.kick()
+
+        self.app.push_screen(PasteScreen(), pasted)
+
+    def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
+        job = self._selected()
+        if job is None:
+            return
+        if job.state in (JobState.READY, JobState.EXPORTED):
+            self.app.push_screen(ReviewScreen(self._session, job))
+        elif job.state is JobState.DOESNT_FIT:
+            self.app.push_screen(FitResultScreen(self._session, job))
+        elif job.state is JobState.FAILED:
+            self.notify(job.error or "failed, no reason kept", severity="error")
+        else:
+            self.notify("nothing to open yet — it is still in the queue")
+
+    def action_retry(self) -> None:
+        job = self._selected()
+        if job is None or job.state is not JobState.FAILED:
+            self.notify("only a failed posting can be retried")
+            return
+        self._session.jobs.save(advance(job, JobState.QUEUED, error=None, started_at=None))
+        self.refresh_jobs()
+        self._queue.kick()
+
+    def action_remove(self) -> None:
+        job = self._selected()
+        if job is None:
+            return
+
+        def answered(yes: bool | None) -> None:
+            if not yes:
+                return
+            try:
+                self._session.jobs.remove(job.job_id)
+            except IllegalTransition as exc:
+                self.notify(str(exc), severity="warning")
+                return
+            self.refresh_jobs()
+
+        name = job.title or "this posting"
+        question = f"Remove {name}? The pasted posting goes; out/ and .cache/ stay."
+        self.app.push_screen(Confirm(question), answered)
+
+    def action_pause(self) -> None:
+        if self._queue.paused_reason is None:
+            self._queue.pause()
+        else:
+            self._queue.resume()
+
+    def action_quit(self) -> None:
+        self.app.exit()

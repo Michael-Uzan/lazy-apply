@@ -9,6 +9,7 @@ from pathlib import Path
 from lazyapply_core.domain import Job, JobState, Mode, Move
 from lazyapply_core.jobs.run import run_job
 from lazyapply_core.jobs.states import advance
+from lazyapply_core.service.stored import current_cv
 from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.review.rows import RowKind
 from lazyapply_core.tui.review.screen import ReviewScreen
@@ -168,7 +169,8 @@ def test_folder_before_export_says_there_is_none(seeded_cache: Path) -> None:
 def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
     """Review Focus 5. Catches a traceback when the stored CV was deleted
     from ``.cache/``: the screen must show the service's refusal and let
-    ``R`` put the posting back in the queue."""
+    ``R`` put the posting back in the queue -- which, with the app's queue
+    live, runs it again and stores a CV to review."""
     harness = Harness(seeded_cache)
     shutil.rmtree(harness.session.settings.cache_dir / "cvs")
 
@@ -179,8 +181,11 @@ def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
             await pilot.press("s")
             await pilot.press("R")
             await _settle(harness, pilot)
+            await _settle(harness, pilot)
 
     drive(scenario)
     job = harness.session.jobs.get(harness.job.job_id)
     assert job is not None
-    assert job.state is JobState.QUEUED
+    assert job.state is JobState.READY
+    assert job.plan_key is not None
+    assert current_cv(job.plan_key, deps=harness.session.deps).version == 1
