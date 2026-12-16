@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from claude_code_fixtures import FakeRunner, ok
 from lazyapply_core.domain import (
     Evidence,
     EvidencePack,
@@ -23,6 +24,7 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.evaluate.claude import ClaudeEvaluator
 from lazyapply_core.evaluate.schema import Judgment
+from lazyapply_core.llm.claude_code import ClaudeCodeClient
 from lazyapply_core.retrieve.base import ExtractionError
 from lazyapply_core.retrieve.claude import ClaudeExtractor
 from lazyapply_core.retrieve.schema import ExtractedRequirement, ExtractedRole
@@ -135,6 +137,18 @@ class TestExtractor:
         assert event.model == "claude-opus-5"
         assert event.command == "requirements"
         assert event.provider == "anthropic"
+
+    def test_a_claude_code_response_is_recorded_under_its_own_provider(
+        self, telemetry: RecordingTelemetry
+    ) -> None:
+        """Catches every call labelled ``anthropic`` whatever answered it, so
+        the cost report could not tell subscription use from billed spend."""
+        runner = FakeRunner([ok(EXTRACTION.model_dump(mode="json"))])
+        client = ClaudeCodeClient(runner=runner, max_retries=0, timeout_s=1.0)
+
+        ClaudeExtractor(client=client, telemetry=telemetry).extract("A job.")
+
+        assert telemetry.events[0].provider == "claude-code"
 
     def test_records_latency(self, telemetry: RecordingTelemetry) -> None:
         client = StubClient(StubMessages(parsed=EXTRACTION))

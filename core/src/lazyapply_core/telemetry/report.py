@@ -20,6 +20,7 @@ from statistics import median
 
 from lazyapply_core.telemetry.base import Usage
 from lazyapply_core.telemetry.pricing import cost_usd
+from lazyapply_core.telemetry.providers import CLAUDE_CODE
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,11 @@ class Summary:
     first: datetime | None
     last: datetime | None
 
+    subscription_usd: float = 0.0
+    """The part of ``total_usd`` answered by ``claude -p``: list-price
+    equivalent, not billed. Kept inside the total because ``--max-spend``
+    gates on the total, and on a subscription that is the only brake."""
+
 
 def summarise(events: Sequence[Usage]) -> Summary:
     """Turn a usage log into a report."""
@@ -95,6 +101,7 @@ def summarise(events: Sequence[Usage]) -> Summary:
         by_model=_group(billed or events, lambda e: e.model),
         first=min(e.at for e in events),
         last=max(e.at for e in events),
+        subscription_usd=sum(e.cost_usd for e in billed if e.provider == CLAUDE_CODE),
     )
 
 

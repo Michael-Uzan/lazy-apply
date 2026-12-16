@@ -38,12 +38,17 @@ def record_anthropic(
     model: str,
     started: float,
 ) -> None:
-    """Record one Messages API call."""
+    """Record one Messages API call, or one ``claude -p`` call standing in for it.
+
+    The provider is read off the response: a ``ClaudeCodeResponse`` names
+    itself, and the SDK's ``ParsedMessage`` has no such attribute, so it falls
+    back to ``anthropic``. The callers never learn which backend answered.
+    """
     usage = getattr(response, "usage", None)
     telemetry.record(
         Usage(
             command=command,
-            provider=ANTHROPIC,
+            provider=getattr(response, "provider", ANTHROPIC),
             model=model,
             input_tokens=getattr(usage, "input_tokens", 0) or 0,
             output_tokens=getattr(usage, "output_tokens", 0) or 0,

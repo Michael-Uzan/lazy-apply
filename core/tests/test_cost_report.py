@@ -165,3 +165,24 @@ class TestLatency:
             )
         )
         assert summary.by_model[0].median_latency_ms == 8500
+
+
+class TestSubscription:
+    def test_subscription_spend_is_summed_apart_from_billed_spend(self) -> None:
+        """Catches a report that folds ``claude -p`` calls into the bill, or
+        drops them: both make "how much of my subscription did this use"
+        unanswerable. The total keeps both, because ``--max-spend`` gates on
+        it and is the only brake a subscription run has."""
+        billed = usage()
+        subscription = usage(provider="claude-code")
+
+        summary = summarise((billed, subscription))
+
+        assert summary.subscription_usd == pytest.approx(subscription.cost_usd)
+        assert summary.total_usd == pytest.approx(billed.cost_usd + subscription.cost_usd)
+
+    def test_a_cached_subscription_call_adds_nothing(self) -> None:
+        """Catches a cache hit counted as subscription use: no request was made."""
+        summary = summarise((usage(provider="claude-code", cached=True),))
+
+        assert summary.subscription_usd == 0.0
