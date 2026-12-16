@@ -23,6 +23,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from lazyapply_core.atomic import write_text_atomic
 from lazyapply_core.domain import EvidencePack, Profile
 from lazyapply_core.embed.tokens import estimate_tokens, schema_text
 from lazyapply_core.evaluate.base import Evaluator
@@ -64,8 +65,7 @@ class CachingEvaluator:
             return stored
 
         judgment = verify(self._inner.judge(pack, profile), pack)
-        self._directory.mkdir(parents=True, exist_ok=True)
-        path.write_text(judgment.model_dump_json(indent=2))
+        write_text_atomic(path, judgment.model_dump_json(indent=2))
 
         return judgment
 

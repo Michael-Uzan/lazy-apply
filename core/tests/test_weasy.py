@@ -6,6 +6,9 @@ These tests run offline -- WeasyPrint is a pure-Python renderer, no browser.
 import tomllib
 from typing import Any
 
+import pytest
+
+from lazyapply_core.compose.render import weasy
 from lazyapply_core.compose.render.weasy import assert_fonts_available, render_pdf
 from lazyapply_core.config import REPO_ROOT
 
@@ -70,6 +73,31 @@ class TestMeasurement:
     def test_unmarked_elements_are_not_measured(self) -> None:
         html = MINIMAL.replace(' data-budget="summary"', "")
         assert render_pdf(html).boxes == ()
+
+
+class TestRenderLock:
+    def test_render_holds_the_lock(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Catches a render reached with no lock held. A revision and a queued
+        job can render at once in the TUI, and WeasyPrint does not document
+        itself as thread-safe; an unguarded call is a crash or a mis-measured
+        page that only shows up under that race."""
+        held: list[bool] = []
+        real = weasy.HTML
+
+        class Recording:
+            def __init__(self, **kwargs: Any) -> None:
+                self._inner = real(**kwargs)
+
+            def render(self, **kwargs: Any) -> Any:
+                held.append(weasy.RENDER_LOCK.locked())
+                return self._inner.render(**kwargs)
+
+        monkeypatch.setattr(weasy, "HTML", Recording)
+        render_pdf(MINIMAL)
+        assert_fonts_available()
+
+        assert held
+        assert all(held)
 
 
 class TestFonts:
