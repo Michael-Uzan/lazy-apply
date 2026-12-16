@@ -224,10 +224,6 @@ class TestFailures:
         with pytest.raises(CompositionError, match="no structured output"):
             composer(client).write_position(EMPLOYER, evidence=BY_ID, profile=PROFILE, role=ROLE)
 
-    def test_a_missing_api_key_is_reported_before_any_call(self) -> None:
-        with pytest.raises(CompositionError, match="ANTHROPIC_API_KEY"):
-            ClaudeComposer(api_key="")
-
 
 class TestTelemetry:
     def test_every_call_is_recorded(self) -> None:

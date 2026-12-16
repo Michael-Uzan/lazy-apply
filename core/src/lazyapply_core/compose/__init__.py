@@ -32,13 +32,12 @@ def build_composer(settings: Settings, *, fake: bool = False, run: Run | None = 
         return FakeComposer()
 
     from lazyapply_core.compose.claude import ClaudeComposer
+    from lazyapply_core.llm import build_client
 
     context = run or Run.off("cv")
     return ClaudeComposer(
-        api_key=settings.anthropic_api_key,
+        client=build_client(settings),
         model=settings.composition_model,
-        max_retries=settings.max_retries,
-        request_timeout_s=settings.request_timeout_s,
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,

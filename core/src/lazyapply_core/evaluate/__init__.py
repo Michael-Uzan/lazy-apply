@@ -42,13 +42,12 @@ def build_evaluator(
         return OverlapEvaluator()
 
     from lazyapply_core.evaluate.claude import ClaudeEvaluator
+    from lazyapply_core.llm import build_client
 
     context = run or Run.off()
     judge = ClaudeEvaluator(
-        api_key=settings.anthropic_api_key,
+        client=build_client(settings),
         model=settings.judgment_model,
-        max_retries=settings.max_retries,
-        request_timeout_s=settings.request_timeout_s,
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,

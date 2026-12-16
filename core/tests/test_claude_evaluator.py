@@ -149,10 +149,6 @@ class TestFailures:
             judge(stub)
         assert info.value.__cause__ is original
 
-    def test_a_missing_api_key_is_reported_clearly(self) -> None:
-        with pytest.raises(EvaluationError, match="ANTHROPIC_API_KEY"):
-            ClaudeEvaluator(api_key="")
-
     def test_a_refusal_is_reported_rather_than_returning_none(self, stub: StubClient) -> None:
         stub.messages.parse = lambda **kw: type("R", (), {"parsed_output": None})()
         with pytest.raises(EvaluationError, match="no structured output"):

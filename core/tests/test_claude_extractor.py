@@ -83,10 +83,6 @@ class TestFailures:
             ClaudeExtractor(client=stub).extract("A posting.")
         assert info.value.__cause__ is original
 
-    def test_a_missing_api_key_is_reported_clearly(self) -> None:
-        with pytest.raises(ExtractionError, match="ANTHROPIC_API_KEY"):
-            ClaudeExtractor(api_key="")
-
     def test_a_refusal_is_reported_rather_than_returning_none(self, stub: StubClient) -> None:
         """Opus 5 can decline; parsed_output is then None and must not be
         passed on as if it were a role."""

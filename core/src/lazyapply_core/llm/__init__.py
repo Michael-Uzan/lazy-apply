@@ -7,3 +7,35 @@ so those three modules never learn which backend they are talking to.
 """
 
 from __future__ import annotations
+
+from typing import Any
+
+from lazyapply_core.config import Settings
+
+
+def build_client(settings: Settings) -> Any:
+    """The client every Claude module calls ``messages.parse`` on.
+
+    Raises ``ValueError`` -- a user error, printed as one line -- when the API
+    backend is chosen with no key. Both imports are local so the offline and
+    Claude Code paths never load the SDK.
+    """
+    if settings.model_backend == "claude-code":
+        from lazyapply_core.llm.claude_code import ClaudeCodeClient
+
+        return ClaudeCodeClient(
+            max_retries=settings.max_retries, timeout_s=settings.request_timeout_s
+        )
+
+    if not settings.anthropic_api_key:
+        raise ValueError(
+            "ANTHROPIC_API_KEY is not set; add it to .env, or set MODEL_BACKEND=claude-code"
+        )
+
+    import anthropic
+
+    return anthropic.Anthropic(
+        api_key=settings.anthropic_api_key,
+        max_retries=settings.max_retries,
+        timeout=settings.request_timeout_s,
+    )

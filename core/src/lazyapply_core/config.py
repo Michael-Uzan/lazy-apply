@@ -8,6 +8,7 @@ cannot be swept against the golden set, and cannot be explained to a user.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -95,7 +96,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    model_backend: Literal["claude-code", "api"] = "claude-code"
+    """Who answers model calls: ``claude -p`` on the user's Claude Code
+    subscription, or the Anthropic API with ``anthropic_api_key``.
+
+    Claude Code by default, because the person running this tool -- the owner
+    daily, or anyone who clones it -- already has Claude Code and is not paying
+    per token for it. The API stays one setting away. ``--fake`` overrides
+    both; cache keys name the model, not the backend, so either reuses what
+    the other stored.
+    """
+
     anthropic_api_key: str = ""
+    """Read only when ``model_backend`` is ``api``."""
     voyage_api_key: str = ""
 
     qdrant_url: str = "http://localhost:6333"
