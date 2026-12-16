@@ -10,7 +10,6 @@ from __future__ import annotations
 from time import perf_counter
 from typing import Any
 
-from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.embed.tokens import estimate_tokens, schema_text
 from lazyapply_core.retrieve.base import ExtractionError
 from lazyapply_core.retrieve.prompts import EXTRACTION_SYSTEM, EXTRACTION_USER
@@ -31,28 +30,21 @@ class ClaudeExtractor:
     def __init__(
         self,
         *,
-        api_key: str | None = None,
         model: str = DEFAULT_MODEL,
-        client: Any | None = None,
+        client: Any,
         telemetry: Telemetry | None = None,
         command: str = "extraction",
-        max_retries: int = DEFAULT_MAX_RETRIES,
-        request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S,
         run: str = "",
     ) -> None:
         """
         Args:
-            client: Pre-built SDK client. Injected by tests so the request
-                shape is verified with no key and no network.
+            client: Anything with the SDK's ``messages.parse`` -- the
+                Anthropic client or a ``ClaudeCodeClient``, from
+                ``llm.build_client``. Tests inject a stub, so the request shape
+                is verified with no key and no network.
         """
         self._model = model
-        self._client = (
-            client
-            if client is not None
-            else _build_client(
-                api_key, max_retries=max_retries, request_timeout_s=request_timeout_s
-            )
-        )
+        self._client = client
         self._telemetry = telemetry or NullTelemetry()
         self._command = command
         self._run = run
@@ -98,12 +90,3 @@ class ClaudeExtractor:
             # None onward would surface far away as an unrelated error.
             raise ExtractionError(f"{self._model} returned no structured output")
         return parsed
-
-
-def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
-    if not api_key:
-        raise ExtractionError("ANTHROPIC_API_KEY is not set; add it to .env")
-
-    import anthropic
-
-    return anthropic.Anthropic(api_key=api_key, max_retries=max_retries, timeout=request_timeout_s)

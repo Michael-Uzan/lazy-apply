@@ -10,6 +10,9 @@ cost something.
 The SDKs keep owning the backoff. Both do exponential backoff with jitter and
 honour ``Retry-After``; reimplementing that here would be more code doing the
 same job slightly worse.
+
+The Claude half moved to ``test_llm_build_client.py`` when the three Claude
+modules' copies became one ``llm.build_client``.
 """
 
 from __future__ import annotations
@@ -20,11 +23,8 @@ from typing import Any
 
 import pytest
 
-from lazyapply_core.compose import claude as compose_claude
 from lazyapply_core.config import Settings
 from lazyapply_core.embed import voyage
-from lazyapply_core.evaluate import claude as evaluate_claude
-from lazyapply_core.retrieve import claude as retrieve_claude
 
 
 class Spy:
@@ -41,12 +41,9 @@ class Spy:
 @pytest.mark.parametrize(
     ("module", "sdk_module", "sdk_attr"),
     [
-        (compose_claude, "anthropic", "Anthropic"),
-        (evaluate_claude, "anthropic", "Anthropic"),
-        (retrieve_claude, "anthropic", "Anthropic"),
         (voyage, "voyageai", "Client"),
     ],
-    ids=["compose", "evaluate", "retrieve", "embed"],
+    ids=["embed"],
 )
 def test_the_client_is_built_with_retries_and_a_timeout(
     module: Any, sdk_module: str, sdk_attr: str, monkeypatch: pytest.MonkeyPatch
@@ -67,8 +64,8 @@ def test_the_client_is_built_with_retries_and_a_timeout(
 
 @pytest.mark.parametrize(
     "module",
-    [compose_claude, evaluate_claude, retrieve_claude, voyage],
-    ids=["compose", "evaluate", "retrieve", "embed"],
+    [voyage],
+    ids=["embed"],
 )
 def test_a_missing_key_still_fails_before_the_sdk_is_touched(module: Any) -> None:
     """The new parameters must not reorder the key check. Catches a

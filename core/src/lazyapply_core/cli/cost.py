@@ -39,6 +39,12 @@ def _print_totals(summary: Summary, log: str | object) -> None:
         f"{summary.calls} call(s), {summary.input_tokens:,} in / {summary.output_tokens:,} out"
     )
 
+    if summary.subscription_usd:
+        typer.echo(
+            f"${summary.subscription_usd:.4f} of that on your Claude Code subscription "
+            "(list-price equivalent, not billed)"
+        )
+
     if summary.cached_calls:
         typer.echo(
             f"{summary.cached_calls} served from cache — about ${summary.saved_usd:.4f} saved"

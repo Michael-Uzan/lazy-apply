@@ -76,3 +76,23 @@ class TestOutput:
     def test_names_the_log_it_read(self, tmp_path: Path) -> None:
         log(tmp_path / "usage.jsonl", event())
         assert "usage.jsonl" in run(cache=tmp_path).output
+
+
+class TestSubscription:
+    def test_says_subscription_calls_are_not_billed(self, tmp_path: Path) -> None:
+        """Catches a report that prints a dollar total for a run nobody was
+        charged for, with nothing to say so."""
+        log(tmp_path / "usage.jsonl", event(provider="claude-code"))
+
+        result = run(cache=tmp_path)
+
+        assert result.exit_code == 0, result.output
+        assert "on your Claude Code subscription" in result.output
+        assert "not billed" in result.output
+
+    def test_an_api_only_log_has_no_subscription_line(self, tmp_path: Path) -> None:
+        """Catches the line printed unconditionally, which would tell an API
+        user part of their bill was free."""
+        log(tmp_path / "usage.jsonl", event())
+
+        assert "Claude Code subscription" not in run(cache=tmp_path).output

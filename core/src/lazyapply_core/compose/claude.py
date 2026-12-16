@@ -54,7 +54,6 @@ from lazyapply_core.compose.schema import (
     PositionBullets,
     RankedProjects,
 )
-from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.domain import Evidence, Move, PositionPlan, Profile, Role
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
@@ -84,28 +83,21 @@ class ClaudeComposer:
     def __init__(
         self,
         *,
-        api_key: str | None = None,
         model: str = DEFAULT_MODEL,
-        client: Any | None = None,
+        client: Any,
         telemetry: Telemetry | None = None,
         command: str = "composition",
-        max_retries: int = DEFAULT_MAX_RETRIES,
-        request_timeout_s: float = DEFAULT_REQUEST_TIMEOUT_S,
         run: str = "",
     ) -> None:
         """
         Args:
-            client: Pre-built SDK client. Injected by tests so the request
-                shape is verified with no key and no network.
+            client: Anything with the SDK's ``messages.parse`` -- the
+                Anthropic client or a ``ClaudeCodeClient``, from
+                ``llm.build_client``. Tests inject a stub, so the request shape
+                is verified with no key and no network.
         """
         self._model = model
-        self._client = (
-            client
-            if client is not None
-            else _build_client(
-                api_key, max_retries=max_retries, request_timeout_s=request_timeout_s
-            )
-        )
+        self._client = client
         self._telemetry = telemetry or NullTelemetry()
         self._command = command
         self._run = run
@@ -297,12 +289,3 @@ def _require_prompt(table: Mapping[Move, str], move: Move) -> None:
     built; raising says so, where a KeyError would say only the word."""
     if move not in table:
         raise CompositionError(f"{move.value} has no prompt: it asks nothing of a model")
-
-
-def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
-    if not api_key:
-        raise CompositionError("ANTHROPIC_API_KEY is not set; add it to .env")
-
-    import anthropic
-
-    return anthropic.Anthropic(api_key=api_key, max_retries=max_retries, timeout=request_timeout_s)

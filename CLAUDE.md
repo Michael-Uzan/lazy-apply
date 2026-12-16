@@ -10,13 +10,15 @@ reproducible, unit-testable with zero API calls, and explainable to the user. Th
 runs through CV composition: **the model writes prose, code owns every fact and the whole
 layout.**
 
-Phase 1 (fit engine) and Phase 2 (CV composer) are built. `api/` is Phase 3, `web/` is Phase 4.
+Phase 1 (fit engine) and Phase 2 (CV composer) are built. The project is local-first: it runs on
+the user's own Claude Code subscription, and a TUI is next. There is no API and no web app.
 
 ## Stack
 
 Python 3.12 · uv workspace · pydantic v2 + pydantic-settings · LangGraph · typer ·
 Qdrant (vectors) · Voyage `voyage-3-lite` (embeddings) · Claude (`claude-opus-5` extraction,
-`claude-haiku-4-5` judgment and composition) · WeasyPrint (PDF) · pytest · ruff · mypy (strict)
+`claude-haiku-4-5` judgment and composition), called through `claude -p` by default or the
+Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · pytest · ruff · mypy (strict)
 
 ## Structure
 
@@ -26,6 +28,8 @@ core/src/lazyapply_core/
   hashing.py      the two hashes: evidence content, and role identity
   domain/         pure types. Imports no sibling package, touches no network
   ingest/         evidence markdown -> blocks -> Evidence, profile loading
+  llm/            who answers a model call: build_client picks claude -p (ClaudeCodeClient,
+                  isolated from the user's Claude Code settings, thinking off) or the SDK
   embed/          Embedder protocol, Voyage client, content-hash cache
   store/          VectorStore protocol, Qdrant, in-memory. Every call is scoped to one profile_id
   retrieve/       role -> Requirement[] (cached), per-requirement search -> EvidencePack
@@ -91,14 +95,14 @@ before every commit.
 - [Testing](.claude/rules/testing.md)
 - [README](.claude/rules/readme.md)
 
-## api/ — Phase 3
+## Roadmap
 
-Not scaffolded yet; it appears when its phase does. It joins the uv workspace as a sibling of
-`core/` and declares `core` as a dependency, so nothing in Phase 1-2 moves. FastAPI conventions
-go here when it lands.
+Local-first, decided 2026-12-16: the owner uses it daily on a personal Claude Code subscription,
+and anyone who clones it does the same. A hosted API and web app were dropped. Each step gets its
+own spec and gates:
 
-## web/ — Phase 4
-
-Not scaffolded yet. The frontend conventions in `../portfolio/.claude/rules/` — `react-ui.md`,
-and the `src/consts/` + `src/types/` + file-suffix layout in its `naming-structure.md` — port
-across almost unchanged, and should be, so the two repos read the same way.
+1. Claude Code backend — built (`llm/`)
+2. TUI (Textual): the CV, the revision moves, undo, open the PDF, next posting
+3. `~/LazyApply` home folder, `lazyapply init`, Qdrant local mode, `uv tool install` from GitHub
+4. Inbox batch run: postings pasted into `inbox/` → fit each → CV where it fits → `out/<date>/`
+5. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)
