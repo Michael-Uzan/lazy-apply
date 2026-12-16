@@ -62,12 +62,17 @@ def run_job(
     now: datetime,
     progress: Progress = no_progress,
     named: Callable[[Job], None] = _unnoticed,
+    mode_now: Callable[[], Mode] | None = None,
 ) -> Job:
     """Run a ``running`` job to DOESNT_FIT, READY, EXPORTED or FAILED.
 
     ``named`` gets the still-running job with its title and company as soon
     as the fit check has read them, before the minute of writing a CV, so a
     caller can save it and show which role is being worked on.
+
+    ``mode_now`` is asked for the mode once the CV exists, which is the only
+    moment the mode decides anything; the owner may switch a running posting
+    between deep and quick. Without it, the job's own mode is used.
 
     Raises:
         UsageLimitReached: the limit was hit; ``job`` is left for the caller
@@ -90,10 +95,16 @@ def run_job(
             return advance(job, JobState.DOESNT_FIT, finished_at=_stamp(), **known)
 
         result = generate_cv(check, deps=deps, now=f"{now:%Y-%m}", progress=progress)
+        mode = mode_now() if mode_now is not None else job.mode
         ready = advance(
-            job, JobState.READY, plan_key=result.plan_key, finished_at=_stamp(), **known
+            job,
+            JobState.READY,
+            plan_key=result.plan_key,
+            finished_at=_stamp(),
+            mode=mode,
+            **known,
         )
-        if job.mode is Mode.DEEP:
+        if mode is Mode.DEEP:
             return ready
 
         return export_job(ready, profile=profile, deps=deps, out_dir=out_dir, progress=progress)

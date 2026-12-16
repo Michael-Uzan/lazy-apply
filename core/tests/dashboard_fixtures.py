@@ -97,3 +97,24 @@ async def paste(pilot: Any, text: str, link: str | None = None) -> None:
         pilot.app.screen.query_one(Input).value = link
     await pilot.press("ctrl+s")
     await pilot.pause()
+
+
+class Held:
+    """Stands in for ``run_job``: holds the job mid-run until released."""
+
+    def __init__(self) -> None:
+        self.started = threading.Event()
+        self.release = threading.Event()
+
+    def __call__(self, job: Job, posting: str, **kwargs: Any) -> Job:
+        self.started.set()
+        self.release.wait(5)
+        real: Callable[..., Job] = jobs_run.run_job
+        return real(job, posting, **kwargs)
+
+    async def wait_started(self, pilot: Any) -> None:
+        for _ in range(100):
+            await pilot.pause()
+            if self.started.is_set():
+                return
+        raise AssertionError("the job never started")

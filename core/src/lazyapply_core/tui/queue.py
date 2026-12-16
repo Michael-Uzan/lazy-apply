@@ -21,18 +21,27 @@ is live is decided in one thread. A paste that lands just as the worker finds
 the queue empty is therefore not stranded: the finish handler kicks again.
 The worker talks to the screens only through ``QueueChanged`` messages, which
 Textual lets any thread post.
+
+Two writers, one file. The owner may switch a job's mode (``t``) or edit a
+waiting posting (``e``) while the worker saves the same ``job.json``. Every
+read-then-write of a job goes through one lock, the worker's saves keep a
+mode switched meanwhile, and the mode is read when the CV is done -- the only
+moment it decides anything -- so a switch mid-run still counts. Taking a job
+off the queue and reading its posting happen under the lock too, so an edit
+lands wholly before the run or is refused.
 """
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 from textual.message import Message
 
-from lazyapply_core.domain import Job, JobState, Stage
+from lazyapply_core.domain import Job, JobState, Mode, Stage
 from lazyapply_core.jobs.run import UsageLimitReached, run_job
-from lazyapply_core.jobs.states import advance
+from lazyapply_core.jobs.states import advance, annotate
 from lazyapply_core.tui.session import Session
 
 if TYPE_CHECKING:
@@ -59,6 +68,8 @@ class QueueRunner:
         self.paused_reason: str | None = None
         self.busy = False
         self._stages: dict[str, Stage] = {}
+        self._lock = threading.Lock()
+        """Held for every read-then-write of a job.json, by the worker and the screens."""
 
     def stage_of(self, job_id: str) -> Stage | None:
         return self._stages.get(job_id)
@@ -86,34 +97,80 @@ class QueueRunner:
         self.busy = False
         self.kick()
 
+    def set_mode(self, job_id: str, mode: Mode) -> Job | None:
+        """Switch a job that has not finished. None once it has: the mode is
+        read when the CV is done, and after that it decides nothing."""
+        with self._lock:
+            job = self._session.jobs.get(job_id)
+            if job is None or job.state not in (JobState.QUEUED, JobState.RUNNING):
+                return None
+            switched = annotate(job, mode=mode)
+            self._session.jobs.save(switched)
+        self._app.post_message(QueueChanged())
+
+        return switched
+
+    def edit(self, job_id: str, posting: str, url: str | None) -> bool:
+        """Replace a queued job's posting and link. False if it has started:
+        the run would no longer match the text on disk."""
+        with self._lock:
+            job = self._session.jobs.get(job_id)
+            if job is None or job.state is not JobState.QUEUED:
+                return False
+            self._session.jobs.replace_posting(job_id, posting)
+            self._session.jobs.save(annotate(job, url=url))
+        self._app.post_message(QueueChanged())
+
+        return True
+
     def _drain(self) -> None:
         try:
             while self.paused_reason is None:
-                job = self._session.jobs.next_queued(self._session.profile.profile_id)
-                if job is None:
+                started = self._start_next()
+                if started is None:
                     return
-                self._run_one(job)
+                self._run_one(*started)
         finally:
             self._app.post_message(QueueFinished())
 
-    def _run_one(self, job: Job) -> None:
+    def _start_next(self) -> tuple[Job, str] | None:
+        """Take the oldest queued job, mark it running and read its posting,
+        all under the lock, so an edit lands either wholly before or not at all."""
         jobs = self._session.jobs
-        running = advance(job, JobState.RUNNING, started_at=_stamp())
-        jobs.save(running)
+        with self._lock:
+            job = jobs.next_queued(self._session.profile.profile_id)
+            if job is None:
+                return None
+            running = advance(job, JobState.RUNNING, started_at=_stamp())
+            jobs.save(running)
+            try:
+                posting = jobs.posting(job.job_id)
+            except OSError as exc:  # the job folder went while it waited
+                posting = ""
+                running = advance(running, JobState.FAILED, error=f"posting unreadable: {exc}")
+                jobs.save(running)
         self._app.post_message(QueueChanged())
 
+        return running, posting
+
+    def _run_one(self, running: Job, posting: str) -> None:
+        if running.state is not JobState.RUNNING:
+            return
+        job_id = running.job_id
+
         def progress(stage: Stage) -> None:
-            self._stages[job.job_id] = stage
+            self._stages[job_id] = stage
             self._app.post_message(QueueChanged())
 
-        def named(known: Job) -> None:
-            jobs.save(known)
-            self._app.post_message(QueueChanged())
+        def mode_now() -> Mode:
+            latest = self._session.jobs.get(job_id)
+
+            return latest.mode if latest is not None else running.mode
 
         try:
             done = run_job(
                 running,
-                jobs.posting(job.job_id),
+                posting,
                 profile=self._session.profile,
                 evidence=self._session.evidence,
                 deps=self._session.deps,
@@ -121,16 +178,23 @@ class QueueRunner:
                 out_dir=self._session.settings.out_dir,
                 now=datetime.now(),
                 progress=progress,
-                named=named,
+                named=self._save,
+                mode_now=mode_now,
             )
         except UsageLimitReached as exc:
             done = advance(running, JobState.QUEUED, started_at=None)
             self.paused_reason = f"usage limit reached ({exc}) — resume once it resets"
-        except OSError as exc:  # the job folder went while it waited
-            done = advance(running, JobState.FAILED, error=f"posting unreadable: {exc}")
         finally:
-            self._stages.pop(job.job_id, None)
-        jobs.save(done)
+            self._stages.pop(job_id, None)
+        self._save(done)
+
+    def _save(self, job: Job) -> None:
+        """Save the worker's record without undoing a mode switched meanwhile."""
+        with self._lock:
+            latest = self._session.jobs.get(job.job_id)
+            if latest is not None and latest.mode is not job.mode:
+                job = annotate(job, mode=latest.mode)
+            self._session.jobs.save(job)
         self._app.post_message(QueueChanged())
 
 

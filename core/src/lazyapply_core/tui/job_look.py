@@ -15,7 +15,7 @@ from rich.markup import escape
 from rich.table import Table
 from rich.text import Text
 
-from lazyapply_core.domain import Job, JobState, Stage, Verdict
+from lazyapply_core.domain import Job, JobState, Mode, Stage, Verdict
 from lazyapply_core.tui.theme import PALETTE
 
 STAGE_LABELS: dict[Stage, str] = {
@@ -30,6 +30,12 @@ STAGE_LABELS: dict[Stage, str] = {
     Stage.EXPORTING: "exporting",
 }
 """What the dashboard says a running job is doing."""
+
+MODE_STYLES: dict[Mode, str] = {
+    Mode.QUICK: f"bold {PALETTE['warning']}",
+    Mode.DEEP: PALETTE["accent"],
+}
+"""Quick stands out: it is the one that writes to ``out/`` without a review."""
 
 UNNAMED: dict[JobState, str] = {
     JobState.QUEUED: "(in the queue)",
@@ -84,7 +90,7 @@ def job_row(job: Job, stage: Stage | None) -> Table:
         title,
         company,
         Text.from_markup(status_markup(job, stage)),
-        Text(job.mode.value, style=PALETTE["muted"]),
+        Text(job.mode.value, style=MODE_STYLES[job.mode]),
         Text(_clock(job.created_at), style=PALETTE["dates"]),
     )
 

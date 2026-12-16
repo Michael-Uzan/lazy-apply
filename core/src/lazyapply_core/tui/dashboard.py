@@ -8,6 +8,11 @@ store, and a refusal from either is shown as its own sentence.
 ``enter`` on a queued or running job opens nothing -- there is nothing to
 show yet, and saying so beats an empty screen. A failed job shows its error
 as a notice until it gets a screen of its own.
+
+``t`` and ``e`` change a job the worker may be saving at the same moment, so
+both go through the queue (``set_mode``, ``edit``), which holds the one lock
+on ``job.json``. ``e`` edits only a waiting posting; on one that has run it
+shows the text read-only, because its CV was made from exactly that text.
 """
 
 from __future__ import annotations
@@ -23,19 +28,21 @@ from textual.screen import Screen
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
-from lazyapply_core.domain import Job, JobState
+from lazyapply_core.domain import Job, JobState, Mode
 from lazyapply_core.jobs.states import IllegalTransition, advance
 from lazyapply_core.tui import job_look
 from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.fit_result import FitResultScreen
 from lazyapply_core.tui.paste import Pasted, PasteScreen
+from lazyapply_core.tui.posting_view import PostingView
 from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.session import Session, open_posting
 from lazyapply_core.tui.theme import PALETTE
 
 KEY_HELP = (
-    "n paste a posting   enter open   l open posting   r retry   D remove   p pause/resume   q quit"
+    "n paste a posting   e edit / view   t deep / quick   enter open   l open posting\n"
+    "r retry   D remove   p pause / resume   q quit"
 )
 
 
@@ -60,6 +67,8 @@ class DashboardScreen(Screen[None]):
         Binding("k", "cursor(-1)", show=False),
         Binding("n", "paste", show=False),
         Binding("l", "posting", show=False),
+        Binding("e", "edit", show=False),
+        Binding("t", "mode", show=False),
         Binding("r", "retry", show=False),
         Binding("D", "remove", show=False),
         Binding("p", "pause", show=False),
@@ -101,6 +110,12 @@ class DashboardScreen(Screen[None]):
         reason = self._queue.paused_reason
 
         return Text.from_markup(job_look.banner_markup(reason)).plain if reason else ""
+
+    def mode_of(self, job_id: str) -> str:
+        """A job's mode as the list shows it. What the tests read."""
+        job = next(job for job in self._jobs if job.job_id == job_id)
+
+        return job.mode.value
 
     def select(self, job_id: str) -> None:
         self.query_one("#jobs", OptionList).highlighted = self._index_of(job_id)
@@ -159,6 +174,40 @@ class DashboardScreen(Screen[None]):
             self._queue.kick()
 
         self.app.push_screen(PasteScreen(), pasted)
+
+    def action_mode(self) -> None:
+        job = self._selected()
+        if job is None:
+            return
+        other = Mode.QUICK if job.mode is Mode.DEEP else Mode.DEEP
+        if self._queue.set_mode(job.job_id, other) is None:
+            self.notify("it has finished, so the mode no longer decides anything")
+            return
+        self.refresh_jobs()
+
+    def action_edit(self) -> None:
+        job = self._selected()
+        if job is None:
+            return
+        posting = self._session.jobs.posting(job.job_id)
+        if job.state is not JobState.QUEUED:
+            self.app.push_screen(PostingView(job, posting, self._session.opener))
+            return
+        current = Pasted(posting=posting, mode=job.mode, url=job.url)
+
+        def edited(result: Pasted | None) -> None:
+            if result is None:
+                return
+            if not self._queue.edit(job.job_id, result.posting, result.url):
+                self.notify(
+                    "it started while you were editing, so nothing was saved", severity="warning"
+                )
+                return
+            if result.mode is not job.mode:
+                self._queue.set_mode(job.job_id, result.mode)
+            self.refresh_jobs()
+
+        self.app.push_screen(PasteScreen(current), edited)
 
     def action_posting(self) -> None:
         job = self._selected()

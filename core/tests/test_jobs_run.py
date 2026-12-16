@@ -55,6 +55,7 @@ class World:
         url: str | None = None,
         named: Callable[[Job], None] | None = None,
         progress: Callable[[Stage], None] | None = None,
+        mode_now: Callable[[], Mode] | None = None,
     ) -> Job:
         posting = (EXAMPLE / "roles" / role).read_text()
         job = self.jobs.add(
@@ -65,6 +66,8 @@ class World:
             hooks["named"] = named
         if progress is not None:
             hooks["progress"] = progress
+        if mode_now is not None:
+            hooks["mode_now"] = mode_now
 
         return run_job(
             advance(job, JobState.RUNNING),
@@ -235,3 +238,11 @@ def test_a_quick_export_records_the_postings_link(world: World) -> None:
     assert job.exported_path is not None
     record = json.loads((Path(job.exported_path).parent / "role.json").read_text())
     assert record["url"] == link
+
+
+def test_the_mode_is_read_when_the_cv_is_done(world: World) -> None:
+    """Catches the export decided by the mode the job started with: the
+    owner may switch a running posting to quick, and the switch must count."""
+    job = world.run("strong-match.txt", Mode.DEEP, mode_now=lambda: Mode.QUICK)
+
+    assert (job.state, job.mode) == (JobState.EXPORTED, Mode.QUICK)

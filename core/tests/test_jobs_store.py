@@ -134,3 +134,14 @@ def test_a_posting_keeps_its_link(tmp_path: Path) -> None:
 
     assert store.get(job.job_id) == job
     assert job.url == link
+
+
+def test_an_edited_posting_replaces_the_old_text_exactly(tmp_path: Path) -> None:
+    """Catches an edit appended to, or re-encoded from, the original: the
+    queue extracts requirements from exactly this text."""
+    store = JobStore(tmp_path / "jobs")
+    job = store.add("old text", profile_id="dana", mode=Mode.DEEP, now=NOW)
+
+    store.replace_posting(job.job_id, "new — text  \n")
+
+    assert store.posting(job.job_id) == "new — text  \n"

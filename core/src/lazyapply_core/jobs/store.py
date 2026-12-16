@@ -92,6 +92,11 @@ class JobStore:
         """The posting as pasted. Raises ``OSError`` when the folder is gone."""
         return (self._directory / job_id / POSTING_FILE).read_text(encoding="utf-8")
 
+    def replace_posting(self, job_id: str, posting: str) -> None:
+        """Overwrite the pasted text. Whether the job may still change is the
+        caller's check: only a queued job has not been read yet."""
+        write_text_atomic(self._directory / job_id / POSTING_FILE, posting)
+
     def save(self, job: Job) -> None:
         write_text_atomic(self._directory / job.job_id / JOB_FILE, job.model_dump_json(indent=2))
 

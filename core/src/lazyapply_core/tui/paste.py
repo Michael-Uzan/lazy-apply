@@ -12,6 +12,10 @@ The link field fills itself with the first web link in the pasted text
 (``jobs/link.py``) until the owner types in it; what they type wins. A link
 that is not a web address is refused here too, because ``l`` hands it to the
 browser long after this box is gone.
+
+The same box edits a waiting posting (``e``), opened with its text, link and
+mode. One that has run is shown by ``posting_view.py`` instead, with no field
+to type into.
 """
 
 from __future__ import annotations
@@ -61,23 +65,32 @@ class PasteScreen(ModalScreen[Pasted | None]):
         Binding("escape", "cancel", show=False),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, initial: Pasted | None = None) -> None:
         super().__init__()
-        self.mode = Mode.DEEP
+        self._initial = initial
+        self.mode = initial.mode if initial else Mode.DEEP
         self._filled = ""
         """The link this box filled in itself, so a typed one is never overwritten."""
 
     def compose(self) -> ComposeResult:
+        if self._initial is not None:
+            title, keys = "edit the posting", "ctrl+s save   ctrl+t deep / quick   esc cancel"
+        else:
+            title, keys = (
+                "paste a posting",
+                "ctrl+s add to the queue   ctrl+t deep / quick   esc cancel",
+            )
         with Vertical(id="paste-box") as box:
-            box.border_title = "paste a posting"
+            box.border_title = title
             yield Static(id="paste-mode")
             yield TextArea(id="paste-text")
             yield Input(placeholder="link to the posting (optional)", id="paste-url")
-            yield Static(
-                "ctrl+s add to the queue   ctrl+t deep / quick   esc cancel", id="paste-keys"
-            )
+            yield Static(keys, id="paste-keys")
 
     def on_mount(self) -> None:
+        if self._initial is not None:
+            self.query_one(TextArea).text = self._initial.posting
+            self.query_one(Input).value = self._initial.url or ""
         self._show_mode()
         self.query_one(TextArea).focus()
 
