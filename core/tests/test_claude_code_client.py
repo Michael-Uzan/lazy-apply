@@ -9,7 +9,7 @@ import pytest
 from claude_code_fixtures import FakeRunner, failed, ok
 from lazyapply_core.domain import RequirementCategory, RequirementKind
 from lazyapply_core.llm.base import ClaudeCodeError, RunResult
-from lazyapply_core.llm.claude_code import ClaudeCodeClient, ClaudeCodeResponse
+from lazyapply_core.llm.claude_code import ClaudeCodeClient, ClaudeCodeResponse, subprocess_runner
 from lazyapply_core.retrieve.schema import ExtractedRequirement, ExtractedRole
 
 RESULT = ExtractedRole(
@@ -176,6 +176,15 @@ class TestFailure:
         with pytest.raises(ClaudeCodeError, match="139"):
             _parse(_client(runner))
 
+    def test_a_crash_before_the_result_shows_stderr(self) -> None:
+        """Catches stderr thrown away: when the CLI dies before writing its
+        result -- an old version rejecting a flag, a Node crash -- stdout is
+        empty and stderr is the only place the cause is written."""
+        crash = RunResult(stdout="", exit_code=1, stderr="error: unknown option '--tools'")
+
+        with pytest.raises(ClaudeCodeError, match="unknown option '--tools'"):
+            _parse(_client(FakeRunner([crash])))
+
     def test_transient_failures_are_retried_up_to_max_retries(self) -> None:
         """Catches a client that gives up on the first overload or timeout,
         where the SDK path would have retried with backoff."""
@@ -195,3 +204,30 @@ class TestFailure:
         with pytest.raises(ClaudeCodeError, match="boom"):
             _parse(_client(runner, max_retries=1))
         assert len(runner.calls) == 2
+
+
+class TestSubprocessRunner:
+    """The real runner, run against ``/usr/bin/env`` -- a local process, no
+    ``claude`` and no network -- to see the environment the child gets."""
+
+    def test_an_exported_api_key_never_reaches_claude(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Catches the parent environment passed through whole. Claude Code
+        prefers an exported ``ANTHROPIC_API_KEY`` over its own login, so a user
+        with the key in their shell would be billed per token while the cost
+        report said the run was on their subscription and not billed."""
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-not-leak")
+        monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "tok-should-not-leak")
+
+        result = subprocess_runner(["/usr/bin/env"], stdin="", timeout_s=10.0, env={})
+
+        assert "should-not-leak" not in result.stdout
+
+    def test_the_added_environment_reaches_the_child(self) -> None:
+        """Catches ``env`` accepted and dropped, which would leave thinking on."""
+        result = subprocess_runner(
+            ["/usr/bin/env"], stdin="", timeout_s=10.0, env={"MAX_THINKING_TOKENS": "0"}
+        )
+
+        assert "MAX_THINKING_TOKENS=0" in result.stdout

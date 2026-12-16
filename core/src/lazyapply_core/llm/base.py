@@ -27,6 +27,8 @@ class RunResult:
 
     stdout: str
     exit_code: int
+    stderr: str = ""
+    """Where the CLI explains a failure that came before its JSON result."""
 
 
 class Runner(Protocol):

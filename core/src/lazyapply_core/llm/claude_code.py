@@ -60,6 +60,15 @@ CLI_ENV: Mapping[str, str] = {"MAX_THINKING_TOKENS": "0"}
 """Added to the environment of every ``claude`` run: no extended thinking,
 matching the SDK path, which never asks for it."""
 
+STRIPPED_ENV = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
+"""Removed from the environment ``claude`` inherits. Claude Code prefers an
+exported key over its own login, so a key in the user's shell would bill every
+call per token while the cost report called it subscription use."""
+
+STDERR_TAIL = 300
+"""Characters of stderr shown when the CLI fails before its result: enough for
+the error line, short enough to stay one line on a terminal."""
+
 TRANSIENT_STATUSES = frozenset({429})
 """API statuses worth another try, besides any 5xx: rate limits recover. A
 login or a bad model id will not, and retrying them only delays the message."""
@@ -78,13 +87,20 @@ def subprocess_runner(
                 text=True,
                 timeout=timeout_s,
                 cwd=workdir,
-                env={**os.environ, **env},
+                env=_child_env(env),
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
             raise TimeoutError(f"claude took longer than {timeout_s:.0f}s") from exc
 
-    return RunResult(stdout=done.stdout, exit_code=done.returncode)
+    return RunResult(stdout=done.stdout, exit_code=done.returncode, stderr=done.stderr)
+
+
+def _child_env(added: Mapping[str, str]) -> dict[str, str]:
+    """The parent's environment without any Anthropic credential, plus ``added``."""
+    inherited = {name: value for name, value in os.environ.items() if name not in STRIPPED_ENV}
+
+    return {**inherited, **added}
 
 
 @dataclass(frozen=True)
@@ -183,8 +199,9 @@ class _Messages:
         try:
             body = json.loads(result.stdout)
         except json.JSONDecodeError as exc:
+            said = (result.stderr.strip() or result.stdout.strip())[-STDERR_TAIL:]
             raise ClaudeCodeError(
-                f"claude exited {result.exit_code} without a result: {result.stdout[:200]!r}"
+                f"claude exited {result.exit_code} without a result: {said!r}"
             ) from exc
 
         if not isinstance(body, dict):
