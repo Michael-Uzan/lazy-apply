@@ -2,8 +2,14 @@
 
 ``service/application.py`` decides what a folder is called. Deciding whether
 that name is free means looking at ``out/``, and ``service/`` reads no paths,
-so the looking lives here beside ``_shared.py`` with the other things only
-commands need.
+so the looking lives here. It sat in ``cli/`` until the TUI's queue needed it
+too: ``jobs/`` exports, and nothing outside ``cli/`` may import from it.
+
+``export_cv`` builds its record from a stored CV alone. A deep-mode job is
+exported after review, often in a later session, when no fit check is in
+memory; the manifest carries the role, so nothing else is needed. Its
+``posting_file`` is ``posting.txt`` because there was never a file, only a
+paste.
 
 A folder is identified by the ``role_id`` in its ``role.json``, not by its
 name. Two postings can slug to the same name (the same company hiring the same
@@ -21,6 +27,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from lazyapply_core.compose.store import StoredCv
+from lazyapply_core.domain import Verdict
 from lazyapply_core.service import ApplicationRecord, FitCheck, folder_name, pdf_file_name
 
 RECORD_FILE = "role.json"
@@ -102,6 +110,34 @@ def save_application(
         folder,
         pdf=pdf,
         pdf_name=pdf_file_name(check.profile.name),
+        posting=role.raw_text,
+        record=record,
+    )
+
+
+def export_cv(stored: StoredCv, *, profile_name: str, out_dir: Path) -> Path:
+    """Write ``stored``'s PDF into its posting's folder. Returns the PDF's path.
+
+    The same folder ``save_application`` claims for the same posting, found by
+    ``role_id``, so a re-export replaces the PDF in place.
+    """
+    role = stored.manifest.role
+    folder = claim_folder(out_dir, folder_name(role, Path(POSTING_FILE).stem), role.role_id)
+    earlier = _read_record(folder)
+    record = ApplicationRecord(
+        title=role.title,
+        company=role.company,
+        verdict=Verdict.GENERATE.value,
+        plan_key=stored.manifest.plan_key,
+        role_id=role.role_id,
+        posting_file=earlier.posting_file if earlier else POSTING_FILE,
+        created=earlier.created if earlier else date.today().isoformat(),
+    )
+
+    return write_application(
+        folder,
+        pdf=stored.pdf,
+        pdf_name=pdf_file_name(profile_name),
         posting=role.raw_text,
         record=record,
     )
