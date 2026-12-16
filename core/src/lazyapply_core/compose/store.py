@@ -99,6 +99,10 @@ class CvStore:
 
         return number
 
+    def pdf_path(self, plan_key: str, version: int) -> Path:
+        """Where version ``version``'s PDF lives, for a viewer to open in place."""
+        return self._directory / plan_key / f"v{version}" / _PDF
+
     def versions(self, plan_key: str) -> tuple[int, ...]:
         """The complete versions of ``plan_key``, oldest first."""
         folder = self._directory / plan_key
