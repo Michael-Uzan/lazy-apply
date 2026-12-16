@@ -8,7 +8,7 @@ import pytest
 
 from claude_code_fixtures import FakeRunner, failed, ok
 from lazyapply_core.domain import RequirementCategory, RequirementKind
-from lazyapply_core.llm.base import ClaudeCodeError, RunResult
+from lazyapply_core.llm.base import ClaudeCodeError, RunResult, UsageLimitError
 from lazyapply_core.llm.claude_code import ClaudeCodeClient, ClaudeCodeResponse, subprocess_runner
 from lazyapply_core.retrieve.schema import ExtractedRequirement, ExtractedRole
 
@@ -204,6 +204,23 @@ class TestFailure:
         with pytest.raises(ClaudeCodeError, match="boom"):
             _parse(_client(runner, max_retries=1))
         assert len(runner.calls) == 2
+
+    def test_the_usage_limit_is_its_own_error(self) -> None:
+        """Catches the subscription limit retried as transient: it arrives as a
+        429, so five queued jobs would each hang through every backoff, and the
+        queue could never tell it apart from a failure and pause."""
+        runner = FakeRunner([failed("Claude AI usage limit reached|1765900800", status=429)])
+
+        with pytest.raises(UsageLimitError):
+            _parse(_client(runner, max_retries=3))
+        assert len(runner.calls) == 1
+
+    def test_a_plain_rate_limit_is_still_retried(self) -> None:
+        """Catches the usage-limit check swallowing ordinary 429s, which do
+        recover after a backoff."""
+        runner = FakeRunner([failed("rate limited", status=429), ok(STRUCTURED)])
+
+        assert _parse(_client(runner, max_retries=1)).parsed_output == RESULT
 
 
 class TestSubprocessRunner:

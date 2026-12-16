@@ -21,6 +21,16 @@ class ClaudeCodeError(Exception):
     exception into their own stage error, so a user sees one line."""
 
 
+class UsageLimitError(ClaudeCodeError):
+    """The subscription's usage limit is reached; nothing will answer until it
+    resets.
+
+    A subclass, so every existing ``except ClaudeCodeError`` still catches it,
+    and its own type so the queue can pause instead of failing every waiting
+    job. The stage errors wrap it, so a caller looks for it along the
+    exception's ``__cause__`` chain."""
+
+
 @dataclass(frozen=True)
 class RunResult:
     """What one finished run of the binary printed, and how it exited."""

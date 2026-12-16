@@ -48,7 +48,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from lazyapply_core.llm.base import ClaudeCodeError, Runner, RunResult
+from lazyapply_core.llm.base import ClaudeCodeError, Runner, RunResult, UsageLimitError
 from lazyapply_core.telemetry.providers import CLAUDE_CODE
 
 RETRY_BACKOFF_S = 2.0
@@ -68,6 +68,12 @@ call per token while the cost report called it subscription use."""
 STDERR_TAIL = 300
 """Characters of stderr shown when the CLI fails before its result: enough for
 the error line, short enough to stay one line on a terminal."""
+
+USAGE_LIMIT_MARKERS: tuple[str, ...] = ("usage limit", "limit reached", "hit your limit")
+"""Phrases, matched case-insensitively in an error result's text, that mean the
+subscription limit rather than a rate limit. Both arrive as a 429, and only the
+rate limit recovers on a retry. These are the CLI's wording as far as is known,
+unconfirmed against a live limit: when one is seen, add its exact text here."""
 
 TRANSIENT_STATUSES = frozenset({429})
 """API statuses worth another try, besides any 5xx: rate limits recover. A
@@ -208,6 +214,8 @@ class _Messages:
             raise ClaudeCodeError(f"claude exited {result.exit_code} without a result")
         if body.get("is_error"):
             message = f"claude: {body.get('result') or 'unknown error'}"
+            if any(marker in message.lower() for marker in USAGE_LIMIT_MARKERS):
+                raise UsageLimitError(message)
             status = body.get("api_error_status")
             transient = isinstance(status, int) and (status in TRANSIENT_STATUSES or status >= 500)
             raise _Transient(message) if transient else ClaudeCodeError(message)
