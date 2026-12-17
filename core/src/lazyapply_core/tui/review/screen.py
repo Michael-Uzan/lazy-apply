@@ -14,6 +14,10 @@ touch only the disk and run at once.
 If the stored CV is gone from ``.cache/``, the screen shows the refusal and
 ``R`` puts the job back in the queue (spec, "Jobs on disk"). ``r`` stays
 "regenerate", and with no CV on screen no move key does anything.
+
+A CV that is there but cites evidence since renamed or removed is another
+case: it cannot be revised, but it is finished, so it is shown, opened and
+exported as usual, with the reason in the bar and the same ``R``.
 """
 
 from __future__ import annotations
@@ -69,7 +73,7 @@ class ReviewScreen(Screen[None]):
     }
     #cv > .option-list--option-highlighted { background: $c-selection; }
     #side { width: 2fr; padding: 1 2; border: round $c-bars; background: $c-side-panel; }
-    #cv, #side { border-title-color: $c-muted; }
+    #side { border-title-color: $c-muted; }
     #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
@@ -96,15 +100,14 @@ class ReviewScreen(Screen[None]):
         self._moves = Moves(targets=(), suggestions=())
         self.rows: tuple[Row, ...] = ()
         self.refusal: str | None = None
+        """Why this CV cannot be revised; with ``_stored`` None, why there is none."""
         self._held: int | None = None
         """The version the file in ``out/`` holds, read at each reload."""
 
     def compose(self) -> ComposeResult:
         yield Static(id="bar")
         with Horizontal(id="body"):
-            cv = OptionList(id="cv")
-            cv.border_title = "CV, in PDF order"
-            yield cv
+            yield OptionList(id="cv")
             with VerticalScroll(id="side") as side:
                 side.border_title = "selected line"
                 yield Static(id="detail")
@@ -137,6 +140,11 @@ class ReviewScreen(Screen[None]):
             if self._job.plan_key is None:
                 raise ValueError("this job has no CV yet")
             self._stored = current_cv(self._job.plan_key, deps=self._session.deps)
+        except USER_ERRORS as exc:
+            self._show_refusal(str(exc))
+            return
+        self.refusal = None
+        try:
             self._moves = available_moves(
                 self._job.plan_key,
                 profile=self._session.profile,
@@ -144,9 +152,8 @@ class ReviewScreen(Screen[None]):
                 deps=self._session.deps,
             )
         except USER_ERRORS as exc:
-            self._show_refusal(str(exc))
-            return
-        self.refusal = None
+            self._moves = Moves(targets=(), suggestions=())
+            self.refusal = str(exc)
         self._held = self._read_held(self._stored)
         self.rows = build_rows(self._stored.content, self._session.profile, self._moves)
         self._fill(keep)
@@ -180,10 +187,12 @@ class ReviewScreen(Screen[None]):
 
     def _fill(self, keep: int | None) -> None:
         assert self._stored is not None
-        lines = (
+        lines = [
             look.role_line(self._job, self._stored),
             look.export_line(self._job, self._stored, self._held),
-        )
+        ]
+        if self.refusal is not None:
+            lines.append(look.stale_line(self.refusal))
         self.query_one("#bar", Static).update(styled("\n".join(lines)))
         cv = self.query_one("#cv", OptionList)
         cv.clear_options()
@@ -244,6 +253,9 @@ class ReviewScreen(Screen[None]):
             return
         if self._busy():
             return
+        if self.refusal is not None:
+            self.notify(self.refusal, severity="warning", markup=False)
+            return
         target = self.target_for(selected[1])
         if target is None or move not in target.moves:
             self.notify(f"{move_label(move)} is not offered on this line", severity="warning")
@@ -297,10 +309,13 @@ class ReviewScreen(Screen[None]):
                 deps=self._session.deps,
                 out_dir=self._session.settings.out_dir,
             )
+            self._session.jobs.save(exported)
         except USER_ERRORS as exc:
             self.notify(str(exc), severity="warning", markup=False)
             return
-        self._session.jobs.save(exported)
+        except OSError as exc:  # a full disk, a read-only folder
+            self.notify(f"not exported: {exc}", severity="error", markup=False)
+            return
         keep = self._selected()
         self._reload(keep[0] if keep else None)
         self.notify(f"exported v{exported.exported_version}")

@@ -8,9 +8,9 @@ store, and a refusal from either is shown as its own sentence.
 ``enter`` on a queued or running job opens nothing -- there is nothing to
 show yet, and saying so beats an empty screen.
 
-``t`` and ``e`` change a job the worker may be saving at the same moment, so
-both go through the queue (``set_mode``, ``edit``), which holds the one lock
-on ``job.json``. ``e`` edits only a waiting posting; on one that has run it
+``t``, ``e`` and ``D`` change a job the worker may be saving at the same
+moment, so they go through the queue (``set_mode``, ``edit``, ``remove``),
+which holds the one lock on ``job.json``. ``e`` edits only a waiting posting; on one that has run it
 shows the text read-only, because its CV was made from exactly that text.
 """
 
@@ -151,7 +151,7 @@ class DashboardScreen(Screen[None]):
 
     def _preview(self, job: Job) -> str | None:
         """The first line of an untitled job's posting; read from disk, so an
-        edit shows at once. A folder gone missing just has no preview."""
+        edit shows at once. A file that cannot be read just has no preview."""
         if job.title:
             return None
         try:
@@ -205,7 +205,11 @@ class DashboardScreen(Screen[None]):
         job = self._selected()
         if job is None:
             return
-        posting = self._session.jobs.posting(job.job_id)
+        try:
+            posting = self._session.jobs.posting(job.job_id)
+        except OSError as exc:
+            self.notify(f"this posting cannot be read: {exc}", severity="warning", markup=False)
+            return
         if job.state is not JobState.QUEUED:
             self.app.push_screen(PostingView(job, posting, self._session.opener))
             return
@@ -259,7 +263,7 @@ class DashboardScreen(Screen[None]):
             if not yes:
                 return
             try:
-                self._session.jobs.remove(job.job_id)
+                self._queue.remove(job.job_id)
             except IllegalTransition as exc:
                 self.notify(str(exc), severity="warning", markup=False)
                 return

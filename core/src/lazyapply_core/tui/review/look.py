@@ -93,6 +93,13 @@ def export_line(job: Job, stored: StoredCv, held: int | None) -> str:
     return f"{stale}   {where} holds {holds}"
 
 
+def stale_line(reason: str) -> str:
+    """Bar three, only when the CV can be read and exported but not revised."""
+    warning = f"[{PALETTE['warning']}]● can't be revised[/]"
+
+    return f"{warning}   {escape(reason)}   [b]R[/] run this posting again"
+
+
 def _short(path: str) -> str:
     """The path from ``out/`` on, when it has one: the rest is the same every time."""
     parts = Path(path).parts
