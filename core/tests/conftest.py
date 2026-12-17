@@ -38,6 +38,16 @@ NOW = "2026-12"
 """The month tests treat as today, so no test depends on the clock."""
 
 
+@pytest.fixture(autouse=True)
+def _own_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A home that does not exist yet, so no test can reach the real one."""
+    home = tmp_path_factory.mktemp("home") / "LazyApply"
+    monkeypatch.setenv("LAZYAPPLY_HOME", str(home))
+    monkeypatch.delenv("QDRANT_URL", raising=False)
+
+    return home
+
+
 @pytest.fixture
 def seeded_cache(tmp_path: Path) -> Path:
     """A cache directory holding the committed real extractions.

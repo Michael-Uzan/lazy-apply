@@ -13,7 +13,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from lazyapply_core.home import env_file, home_dir
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
+"""The clone this code runs from. Only for what exists in a clone alone: the
+golden set, the sample in ``data/example``, and the tests. Installed, it points
+inside uv's tool folder, so nothing the user owns may hang off it."""
 
 DEFAULT_MAX_RETRIES = 5
 """Default for ``Settings.max_retries``, and for a client built without
@@ -90,11 +95,9 @@ class Thresholds(BaseModel):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_file=REPO_ROOT / ".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = SettingsConfigDict(env_file_encoding="utf-8", extra="ignore")
+    """No ``env_file`` here: it would be fixed at import, before anything could
+    move the home folder. ``load_settings`` names it on each call."""
 
     model_backend: Literal["claude-code", "api"] = "claude-code"
     """Who answers model calls: ``claude -p`` on the user's Claude Code
@@ -175,19 +178,24 @@ class Settings(BaseSettings):
     from that data rather than from intuition."""
 
     # --- Paths --------------------------------------------------------------
-    data_dir: Path = REPO_ROOT / "data"
-    cache_dir: Path = REPO_ROOT / ".cache"
+    data_dir: Path = Field(default_factory=lambda: home_dir() / "profiles")
+    """One profile's folder: ``profile.json``, ``evidence/`` and ``roles/``.
 
-    out_dir: Path = REPO_ROOT / "out"
-    """Where each application's folder goes. In the repo, not the working
-    directory, so the command can run from anywhere and the CVs still land
-    in one place -- and the one place is gitignored, because they carry real
+    The default is the folder that holds all of them, which is no profile at
+    all: none is chosen until the command line does it."""
+
+    cache_dir: Path = Field(default_factory=lambda: home_dir() / ".cache")
+
+    out_dir: Path = Field(default_factory=lambda: home_dir() / "out")
+    """Where each application's folder goes. In the home folder, not the
+    working directory, so the command can run from anywhere and the CVs still
+    land in one place -- and the one place is private, because they carry real
     contact details."""
 
-    jobs_dir: Path = REPO_ROOT / "jobs"
+    jobs_dir: Path = Field(default_factory=lambda: home_dir() / "jobs")
     """The TUI's queue: one folder per pasted posting. Beside ``out/`` and
-    gitignored for the same reason -- a posting pasted for a real application
-    is the owner's business."""
+    private for the same reason -- a posting pasted for a real application is
+    the owner's business."""
 
     thresholds: Thresholds = Thresholds()
 
@@ -260,11 +268,14 @@ def load_settings(data_dir: Path | None = None, cache_dir: Path | None = None) -
     "where does derived data go". It was not, once: the usage log resolved
     from the unmodified settings while every other cached artefact honoured
     ``--cache-dir``, and a run pointed at a temporary directory still appended
-    to the repository's real log.
+    to the real log.
     """
     overrides = {
         key: value
         for key, value in (("data_dir", data_dir), ("cache_dir", cache_dir))
         if value is not None
     }
-    return Settings().model_copy(update=overrides) if overrides else Settings()
+    # pydantic-settings accepts _env_file at runtime only, so the type does not know it.
+    settings = Settings(_env_file=env_file())  # type: ignore[call-arg]
+
+    return settings.model_copy(update=overrides) if overrides else settings

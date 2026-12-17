@@ -13,6 +13,7 @@ from typing import Any
 
 from lazyapply_core.config import DEFAULT_MAX_RETRIES, DEFAULT_REQUEST_TIMEOUT_S
 from lazyapply_core.embed.base import EmbeddingError, Vector
+from lazyapply_core.home import env_file, shown
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_voyage
 
@@ -131,7 +132,7 @@ def _batched(texts: Sequence[str], size: int) -> Iterator[Sequence[str]]:
 
 def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
     if not api_key:
-        raise ValueError("VOYAGE_API_KEY is not set; add it to .env")
+        raise ValueError(f"VOYAGE_API_KEY is not set; add it to {shown(env_file())}")
 
     import voyageai
 

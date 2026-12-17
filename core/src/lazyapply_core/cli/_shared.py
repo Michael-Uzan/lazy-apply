@@ -9,13 +9,14 @@ from typing import Annotated
 import typer
 
 from lazyapply_core.config import Settings, load_settings
+from lazyapply_core.home import HomeError, prepare_private
 from lazyapply_core.telemetry import Run
 
 DataDir = Annotated[
     Path | None,
     typer.Option(
         "--data-dir",
-        help="Directory holding evidence/, profile.json and roles/. Defaults to ./data.",
+        help="Directory holding evidence/, profile.json and roles/. Defaults to the home folder.",
         show_default=False,
     ),
 ]
@@ -25,7 +26,7 @@ CacheDir = Annotated[
     Path | None,
     typer.Option(
         "--cache-dir",
-        help="Where embedding vectors are cached. Defaults to ./.cache.",
+        help="Where everything derived is cached. Defaults to .cache/ in the home folder.",
         show_default=False,
     ),
 ]
@@ -61,7 +62,15 @@ def run_for(command: str, settings: Settings, *, no_telemetry: bool = False) -> 
     One id per invocation, shared by every provider call it makes -- that is
     what lets `lazyapply cost` report what a command costs rather than what a
     single API call costs.
+
+    Also the point where a home folder is first created: every command that
+    writes comes through here before it does.
     """
+    try:
+        prepare_private(settings.cache_dir)
+    except HomeError as exc:
+        raise abort(str(exc)) from exc
+
     return Run.for_command(command, settings, enabled=not no_telemetry)
 
 
