@@ -33,7 +33,6 @@ from lazyapply_core.compose.revise.coverage import must_have_ids, require_covere
 from lazyapply_core.compose.revise.refused import RevisionRefused
 from lazyapply_core.compose.revise.run import Materials, revise_content
 from lazyapply_core.compose.store import StoredCv
-from lazyapply_core.config import MAX_REVISIONS_PER_CV
 from lazyapply_core.domain import (
     CvContent,
     CvManifest,
@@ -160,9 +159,10 @@ def redo_cv(plan_key: str, *, deps: Deps, profile_id: str) -> StoredCv:
 
 def _require_room(plan_key: str, deps: Deps) -> None:
     made = len(deps.cvs.versions(plan_key)) - 1
-    if made >= MAX_REVISIONS_PER_CV:
+    allowed = deps.limits.max_revisions
+    if made >= allowed:
         raise RevisionRefused(
-            f"a CV can be revised at most {MAX_REVISIONS_PER_CV} times and this one has been; "
+            f"a CV can be revised at most {allowed} times and this one has been; "
             f"undoing does not count, but the versions already made do -- generate it again"
         )
 

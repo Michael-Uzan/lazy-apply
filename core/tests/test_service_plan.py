@@ -36,12 +36,14 @@ def test_plan_cv_key_equals_the_key_of_the_plan_generate_composes_against(
             evidence=check.evidence,
             now=current_month(),
             opening=opening,
+            limits=deps.limits,
         ),
         role=check.role,
         profile=check.profile,
         evidence=check.evidence,
         composer=deps.composer,
         ranks=deps.ranks,
+        limits=deps.limits,
     )
     assert result.plan_key == plan_key(by_hand, by_id=check.evidence, model_id="m")
 

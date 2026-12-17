@@ -13,6 +13,7 @@ import pytest
 
 from lazyapply_core.compose.render import loop
 from lazyapply_core.compose.revise.refused import RevisionRefused
+from lazyapply_core.config import CvLimits
 from lazyapply_core.domain import Move, Revision, TargetKind, Violation, ViolationKind
 from lazyapply_core.service import revise_cv
 from service_fixtures import Started
@@ -21,6 +22,10 @@ from service_fixtures import Started
 @pytest.fixture
 def started(seeded_cache: Path) -> Started:
     return Started(seeded_cache)
+
+
+def allow_revisions(started: Started, count: int) -> None:
+    started.deps = dataclasses.replace(started.deps, limits=CvLimits(max_revisions=count))
 
 
 def test_a_revision_is_a_new_version_and_the_old_one_stays(started: Started) -> None:
@@ -141,12 +146,10 @@ def test_a_move_that_will_not_fit_the_page_is_refused_and_stores_nothing(
     assert started.deps.cvs.versions(started.key) == (1,)
 
 
-def test_the_cap_refuses_a_revision_but_not_an_undo(
-    started: Started, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_cap_refuses_a_revision_but_not_an_undo(started: Started) -> None:
     """Catches an undo that counts toward the cap, which would lock a user out
     of going back at exactly the moment they most need to."""
-    monkeypatch.setattr("lazyapply_core.service.revise.MAX_REVISIONS_PER_CV", 1)
+    allow_revisions(started, 1)
     started.revise(started.bullet(Move.SHORTER))
 
     with pytest.raises(RevisionRefused, match="at most 1"):
@@ -157,12 +160,10 @@ def test_the_cap_refuses_a_revision_but_not_an_undo(
     assert started.current() == 1
 
 
-def test_the_cap_counts_abandoned_branches(
-    started: Started, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_cap_counts_abandoned_branches(started: Started) -> None:
     """Catches a cap read from the current version number: undoing and
     revising again would then be a way to run past it for ever."""
-    monkeypatch.setattr("lazyapply_core.service.revise.MAX_REVISIONS_PER_CV", 1)
+    allow_revisions(started, 1)
     started.revise(started.bullet(Move.SHORTER))
     started.undo()
 
@@ -216,13 +217,11 @@ def test_available_moves_makes_no_model_call(started: Started) -> None:
     assert kinds == {TargetKind.SUMMARY, TargetKind.BULLET, TargetKind.PROJECT}
 
 
-def test_the_menu_never_offers_a_move_the_service_would_refuse(
-    started: Started, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_menu_never_offers_a_move_the_service_would_refuse(started: Started) -> None:
     """Catches a menu and a service that disagree: a button that only ever
     produces an error. Every offered move is run, and none may be refused.
     The cap is lifted: every run is undone, and undone versions still count."""
-    monkeypatch.setattr("lazyapply_core.service.revise.MAX_REVISIONS_PER_CV", 10_000)
+    allow_revisions(started, 10_000)
     moves = started.moves()
     offered = [
         Revision(
@@ -240,12 +239,10 @@ def test_the_menu_never_offers_a_move_the_service_would_refuse(
         started.undo()
 
 
-def test_every_suggestion_is_a_move_the_service_accepts(
-    started: Started, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_every_suggestion_is_a_move_the_service_accepts(started: Started) -> None:
     """Catches suggestions built apart from the term list: the greyed-out list
     and the button list must not disagree."""
-    monkeypatch.setattr("lazyapply_core.service.revise.MAX_REVISIONS_PER_CV", 10_000)
+    allow_revisions(started, 10_000)
     suggestions = started.moves().suggestions
 
     assert suggestions

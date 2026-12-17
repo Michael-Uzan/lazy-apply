@@ -1,6 +1,7 @@
 """Shared builders for the service-layer tests, built through the real code."""
 
 import dataclasses
+import shutil
 from pathlib import Path
 
 from lazyapply_core.cli._shared import current_month
@@ -23,6 +24,35 @@ from lazyapply_core.service import (
 from lazyapply_core.telemetry import Run
 
 EXAMPLE = REPO_ROOT / "data/example"
+
+_PROJECT = """\
+---
+kind: project
+name: {name}
+links:
+  Code: https://github.com/example/{slug}
+---
+
+## {name} first block
+tags: [python]
+
+Built {name} as a small tool.
+
+## {name} second block
+tags: [python]
+
+Wrote tests for {name}.
+"""
+
+
+def data_with_projects(tmp_path: Path) -> Path:
+    """The example with three more projects, which the posting never asked for."""
+    data = tmp_path / "data"
+    shutil.copytree(EXAMPLE, data)
+    for name in ("Vector Search CLI", "Budget App", "Chess Clock"):
+        slug = name.lower().replace(" ", "-")
+        (data / "evidence" / f"{slug}.md").write_text(_PROJECT.format(name=name, slug=slug))
+    return data
 
 
 class CountingComposer:
@@ -61,7 +91,7 @@ class CountingComposer:
 
 
 def fit_for(
-    data_dir: Path, cache: Path, role: str, *, model_id: str | None = None
+    data_dir: Path, cache: Path, role: str, *, model_id: str | None = None, top_k: int = 5
 ) -> tuple[FitCheck, Deps, CountingComposer]:
     """A fit check on an example posting, with a counting composer in ``Deps``.
 
@@ -78,7 +108,7 @@ def fit_for(
         profile=load_profile(settings.profile_path),
         evidence=evidence,
         deps=deps,
-        top_k=5,
+        top_k=top_k,
     )
     return check, deps, counting
 

@@ -30,7 +30,7 @@ from lazyapply_core.cli._shared import (
 )
 from lazyapply_core.compose.preview import placeholder_content
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.config import MAX_POSITIONS, MAX_YEARS_BACK
+from lazyapply_core.config import CvLimits
 from lazyapply_core.domain import (
     CutReason,
     SelectionPlan,
@@ -223,24 +223,30 @@ def plan(
     if selection.project_order:
         typer.echo(f"\nprojects ranked  {', '.join(selection.project_order)}")
 
-    _print_cuts(selection)
+    _print_cuts(selection, deps.limits)
 
     if selection.summary_opening:
         typer.echo(f"\nsummary opens: {selection.summary_opening}")
     typer.echo(f"\nplan_key  {cv_plan.plan_key}")
 
 
-_CUT_REASONS = {
-    CutReason.TOO_OLD: f"ended over {MAX_YEARS_BACK} years ago",
-    CutReason.TOO_MANY: f"beyond the newest {MAX_POSITIONS} jobs",
-}
+def _cut_reason(reason: CutReason, limits: CvLimits) -> str:
+    """Why a job was cut, with the number that cut it."""
+    if reason is CutReason.TOO_OLD:
+        years = limits.max_years_back
+
+        return f"ended over {f'{years} years' if years > 1 else 'a year'} ago"
+
+    jobs = limits.max_positions
+
+    return f"beyond the newest {f'{jobs} jobs' if jobs > 1 else 'job'}"
 
 
-def _print_cuts(selection: SelectionPlan) -> None:
+def _print_cuts(selection: SelectionPlan, limits: CvLimits) -> None:
     """One line per job left off the page and why, then any must-have that
     job was the only evidence for. Information only: the verdict is about fit,
     and the candidate did the work."""
     for cut in selection.cut:
-        typer.echo(f"cut   {cut.label}  ({cut.period})  {_CUT_REASONS[cut.reason]}")
+        typer.echo(f"cut   {cut.label}  ({cut.period})  {_cut_reason(cut.reason, limits)}")
         for requirement_id in cut.lost_must_haves:
             typer.echo(f"      must-have {requirement_id} is now covered by no job on the page")

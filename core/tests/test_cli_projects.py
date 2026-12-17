@@ -6,44 +6,14 @@ situation the feature exists for: a profile with more projects than the
 posting asked about.
 """
 
-import shutil
 from pathlib import Path
 
 from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
-from lazyapply_core.config import REPO_ROOT
+from service_fixtures import EXAMPLE, data_with_projects
 
 runner = CliRunner()
-EXAMPLE = REPO_ROOT / "data/example"
-
-_PROJECT = """\
----
-kind: project
-name: {name}
-links:
-  Code: https://github.com/example/{slug}
----
-
-## {name} first block
-tags: [python]
-
-Built {name} as a small tool.
-
-## {name} second block
-tags: [python]
-
-Wrote tests for {name}.
-"""
-
-
-def _data_with_projects(tmp_path: Path) -> Path:
-    data = tmp_path / "data"
-    shutil.copytree(EXAMPLE, data)
-    for name in ("Vector Search CLI", "Budget App", "Chess Clock"):
-        slug = name.lower().replace(" ", "-")
-        (data / "evidence" / f"{slug}.md").write_text(_PROJECT.format(name=name, slug=slug))
-    return data
 
 
 # 8 rather than the example's 5: the fake embedder's ranking is noise and the
@@ -69,7 +39,7 @@ def test_plan_shows_the_project_ranking(seeded_cache: Path, tmp_path: Path) -> N
     """Catches a plan command that hides the ranking: the fill and the link
     line follow it, so a user comparing two postings could not see why their
     plan keys differ."""
-    data = _data_with_projects(tmp_path)
+    data = data_with_projects(tmp_path)
 
     result = runner.invoke(app, _args("plan", data, seeded_cache))
 
@@ -81,7 +51,7 @@ def test_plan_shows_the_project_ranking(seeded_cache: Path, tmp_path: Path) -> N
 def test_cv_fills_the_page_with_the_unmatched_projects(seeded_cache: Path, tmp_path: Path) -> None:
     """Catches a command that never passes the ranker and cache through: the
     CV would be the one the posting matched, with the spare room left empty."""
-    data = _data_with_projects(tmp_path)
+    data = data_with_projects(tmp_path)
     out = tmp_path / "cv.pdf"
 
     result = runner.invoke(app, _args("cv", data, seeded_cache, "--out", str(out)))
@@ -95,7 +65,7 @@ def test_cv_fills_the_page_with_the_unmatched_projects(seeded_cache: Path, tmp_p
 def test_the_ranking_is_cached_under_the_cache_dir(seeded_cache: Path, tmp_path: Path) -> None:
     """Catches a ranking cache that ignores ``--cache-dir``: it would write
     into the repository's own cache during a test run."""
-    data = _data_with_projects(tmp_path)
+    data = data_with_projects(tmp_path)
 
     runner.invoke(app, _args("plan", data, seeded_cache))
 
