@@ -12,14 +12,16 @@ from __future__ import annotations
 
 import typer
 
-from lazyapply_core.cli._shared import CacheDir, DataDir, settings_for
+from lazyapply_core.cli._shared import CacheDir, DataDir, ProfileName, settings_for
 from lazyapply_core.telemetry import Summary, read_usage, summarise
 from lazyapply_core.telemetry.report import Group
 
 
-def cost(data_dir: DataDir = None, cache_dir: CacheDir = None) -> None:
+def cost(
+    data_dir: DataDir = None, profile_name: ProfileName = None, cache_dir: CacheDir = None
+) -> None:
     """Report spend from the usage log."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     summary = summarise(read_usage(settings.usage_log))
 
     if summary.calls == 0 and summary.cached_calls == 0:

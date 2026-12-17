@@ -22,6 +22,7 @@ from lazyapply_core.cli._shared import (
     Fake,
     InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -40,6 +41,7 @@ TopK = Annotated[
 
 def tui(
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
@@ -52,7 +54,7 @@ def tui(
     from lazyapply_core.tui.opener import SystemOpener
     from lazyapply_core.tui.session import Session
 
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("tui", settings, no_telemetry=no_telemetry)
     user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
     try:

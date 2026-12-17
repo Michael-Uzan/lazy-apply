@@ -14,6 +14,7 @@ from lazyapply_core.cli._shared import (
     DataDir,
     Fake,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -25,13 +26,14 @@ from lazyapply_core.ingest.parser import ParseError
 
 def embed(
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     dry_run: bool = typer.Option(False, "--dry-run", help="Report cost, embed nothing."),
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Embed every evidence block, skipping anything already cached."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("embed", settings, no_telemetry=no_telemetry)
 
     try:

@@ -23,7 +23,7 @@ from lazyapply_core.cli._shared import current_month
 from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, Move, Profile, Revision, Verdict
-from lazyapply_core.evals.golden import GoldenCvCase
+from lazyapply_core.evals.golden import GoldenCvCase, posting_text
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.service import (
@@ -70,7 +70,7 @@ def measure_revisions(
             master = _master(settings, Path(scratch) / f"master{number}")
             deps = _deps(master)
             check = check_fit(
-                (settings.roles_dir / case.role).read_text(),
+                posting_text(settings.roles_dir, case.role),
                 profile=profile,
                 evidence=evidence,
                 deps=deps,

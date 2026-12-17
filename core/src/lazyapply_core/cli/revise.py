@@ -26,6 +26,7 @@ from lazyapply_core.cli._shared import (
     Fake,
     InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -68,13 +69,14 @@ OutDir = Annotated[
 def moves(
     plan_key: PlanKey,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """List what can be done to a stored CV. No model call."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("moves", settings, no_telemetry=no_telemetry)
 
     try:
@@ -134,6 +136,7 @@ def revise(
     out: Out = None,
     out_dir: OutDir = None,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
@@ -153,7 +156,7 @@ def revise(
     from lazyapply_core.compose.render.weasy import FontUnavailableError, assert_fonts_available
 
     user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("revise", settings, no_telemetry=no_telemetry)
 
     try:

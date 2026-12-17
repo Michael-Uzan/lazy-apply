@@ -19,7 +19,7 @@ from lazyapply_core.compose.base import Composer
 from lazyapply_core.config import Settings
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.evals.cv import CvEvalInput, CvMetrics, run_cv_evals
-from lazyapply_core.evals.golden import GoldenCvCase
+from lazyapply_core.evals.golden import GoldenCvCase, posting_text
 from lazyapply_core.evaluate import build_evaluator, evaluate_fit
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
@@ -65,7 +65,7 @@ def measure_cv(
     inputs: list[CvEvalInput] = []
     for case in cases:
         role = extract_role(
-            (settings.roles_dir / case.role).read_text(),
+            posting_text(settings.roles_dir, case.role),
             extractor=build_extractor(settings, fake=fake, run=fit_run),
             cache_dir=settings.roles_cache,
         )

@@ -32,6 +32,7 @@ from lazyapply_core.cli._shared import (
     Fake,
     InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -41,7 +42,13 @@ from lazyapply_core.config import Settings
 from lazyapply_core.domain import EvidencePack, Profile, Role
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
-from lazyapply_core.evals.golden import DEFAULT_GOLDEN_PATH, GoldenCase, GoldenError, load_golden
+from lazyapply_core.evals.golden import (
+    DEFAULT_GOLDEN_PATH,
+    GoldenCase,
+    GoldenError,
+    load_golden,
+    posting_text,
+)
 from lazyapply_core.evals.runner import (
     LabelDriftError,
     MatchingScore,
@@ -94,13 +101,16 @@ def eval_(
     cv: Cv = False,
     real: Real = False,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Score retrieval and judgment against the hand-labelled golden set."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
+    if golden is None and not DEFAULT_GOLDEN_PATH.is_file():
+        raise abort("eval needs a clone of the repository: the golden set is not installed")
     run = run_for("eval", settings, no_telemetry=no_telemetry)
 
     if cv:
@@ -174,8 +184,9 @@ def _eval_cv(
         revisions = measure_revisions(cv_cases, settings)
     except LabelDriftError as exc:
         raise abort(f"{exc}{_drift_hint(fake)}") from exc
+    except GoldenError as exc:
+        raise abort(str(exc)) from exc
     except (
-        GoldenError,
         ParseError,
         ExtractionError,
         EmbeddingError,
@@ -230,7 +241,7 @@ def _measure(
 
     for case in cases:
         role = extract_role(
-            (settings.roles_dir / case.role).read_text(),
+            posting_text(settings.roles_dir, case.role),
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
         )

@@ -23,6 +23,7 @@ from lazyapply_core.cli._shared import (
     Fake,
     InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     current_month,
     run_for,
@@ -80,6 +81,7 @@ def cv(
     top_k: TopK = 3,
     max_spend: MaxSpend = None,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
@@ -108,7 +110,7 @@ def cv(
         render_pdf,
     )
 
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("cv", settings, no_telemetry=no_telemetry)
     check = None
 
@@ -169,6 +171,7 @@ def plan(
     role_file: RoleFile,
     top_k: TopK = 3,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
@@ -181,7 +184,7 @@ def plan(
     postings that print the same plan_key will produce the same CV, which is
     visible here before any composing happens.
     """
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("plan", settings, no_telemetry=no_telemetry)
 
     if not role_file.is_file():

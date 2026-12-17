@@ -17,6 +17,7 @@ from lazyapply_core.cli._shared import (
     DataDir,
     Fake,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -30,12 +31,13 @@ RoleFile = Annotated[Path, typer.Argument(help="Plain-text job posting.")]
 def requirements(
     role_file: RoleFile,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Extract and print the requirements for a job posting."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("requirements", settings, no_telemetry=no_telemetry)
 
     if not role_file.is_file():

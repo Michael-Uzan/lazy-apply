@@ -18,6 +18,7 @@ from lazyapply_core.cli._shared import (
     Fake,
     InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -40,13 +41,14 @@ def pack(
     role_file: RoleFile,
     top_k: TopK = 3,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Retrieve candidate evidence for every requirement in a posting."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("pack", settings, no_telemetry=no_telemetry)
 
     if not role_file.is_file():

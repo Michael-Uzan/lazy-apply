@@ -1,6 +1,6 @@
-"""`lazyapply profile` — inspect the hard facts.
+"""`lazyapply profile` — the profiles there are, and the hard facts in one.
 
-Everything printed here is injected verbatim into prompts. Seeing it exactly
+Everything ``show`` prints is injected verbatim into prompts. Seeing it exactly
 as the model will is the point of the command.
 """
 
@@ -8,18 +8,26 @@ from __future__ import annotations
 
 import typer
 
-from lazyapply_core.cli._shared import DataDir, abort, settings_for
+from lazyapply_core.cli._shared import DataDir, ProfileName, abort, settings_for
 from lazyapply_core.domain import Profile
+from lazyapply_core.home import (
+    HomeError,
+    default_profile,
+    existing_profiles,
+    set_default_profile,
+)
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.profile import load_profile, profile_version
 
-app = typer.Typer(help="Inspect the hard facts.", no_args_is_help=True)
+app = typer.Typer(
+    help="List profiles, set the default, inspect the hard facts.", no_args_is_help=True
+)
 
 
 @app.command("show")
-def show(data_dir: DataDir = None) -> None:
+def show(data_dir: DataDir = None, profile_name: ProfileName = None) -> None:
     """Print the validated profile and its version."""
-    settings = settings_for(data_dir)
+    settings = settings_for(data_dir, profile_name)
 
     try:
         profile = load_profile(settings.profile_path)
@@ -30,6 +38,30 @@ def show(data_dir: DataDir = None) -> None:
     # Cached fit reports are keyed on this; surfacing it makes a stale cache
     # diagnosable instead of mysterious.
     typer.echo(f"\nversion   {profile_version(profile)}")
+
+
+@app.command("list")
+def list_profiles() -> None:
+    """List the profiles in the home folder. ``*`` marks the default."""
+    try:
+        names = existing_profiles()
+    except HomeError as exc:
+        raise abort(str(exc)) from exc
+
+    default = default_profile()
+    for name in names:
+        typer.echo(f"{'*' if name == default else ' '} {name}")
+
+
+@app.command("use")
+def use(name: str) -> None:
+    """Make a profile the one used when ``--profile`` is not given."""
+    try:
+        set_default_profile(name)
+    except HomeError as exc:
+        raise abort(str(exc)) from exc
+
+    typer.echo(f"default   {name}")
 
 
 def _print(profile: Profile) -> None:

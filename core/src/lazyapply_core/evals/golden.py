@@ -123,6 +123,20 @@ def load_golden(path: Path = DEFAULT_GOLDEN_PATH) -> GoldenSet:
     )
 
 
+def posting_text(roles_dir: Path, role: str) -> str:
+    """The posting a case labels, from the profile's ``roles/``.
+
+    Raises:
+        GoldenError: if it is not there. The golden set labels the example's
+            postings, and a profile of one's own does not hold them.
+    """
+    path = roles_dir / role
+    if not path.is_file():
+        raise GoldenError(f"the golden set labels a posting this profile does not have: {path}")
+
+    return path.read_text()
+
+
 def _case(entry: dict[str, Any]) -> GoldenCase:
     role = str(entry.get("role", "(unnamed)"))
     requirements = tuple(_requirement(r, role) for r in entry.get("requirements") or ())

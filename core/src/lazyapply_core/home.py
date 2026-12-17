@@ -13,12 +13,21 @@ It is read on every call rather than once at import, so a test can move it.
 
 The folder holds contact details and an API key, so it is created readable by
 its owner only, whichever command happens to write to it first.
+
+It also answers which profile a command works on. One person is presented
+differently for different kinds of role, so there are several, and using the
+wrong one sends out the wrong CV. Hence no guessing: a default that names a
+missing folder stops the command, even when a single profile is left to fall
+back to. Names are looked up among the folders that exist and never joined
+into a path, so no name can reach outside ``profiles/``.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+
+from lazyapply_core.atomic import write_text_atomic
 
 HOME_VARIABLE = "LAZYAPPLY_HOME"
 """Moves the home folder. Blank counts as unset: ``Path("")`` is the working
@@ -77,3 +86,104 @@ def prepare_private(path: Path) -> None:
 
     if not os.access(home, os.W_OK | os.X_OK):
         raise HomeError(f"cannot write to {shown(home)}")
+
+
+def profiles_dir() -> Path:
+    """The folder holding one folder per profile."""
+    return home_dir() / "profiles"
+
+
+def profile_names() -> tuple[str, ...]:
+    """Every profile's folder name, sorted. Empty when there is no home.
+
+    Hidden folders are skipped: a copy that was cut off leaves one.
+    """
+    folder = profiles_dir()
+    if not folder.is_dir():
+        return ()
+    names = (
+        entry.name
+        for entry in folder.iterdir()
+        if entry.is_dir() and not entry.name.startswith(".")
+    )
+
+    return tuple(sorted(names))
+
+
+def existing_profiles() -> tuple[str, ...]:
+    """``profile_names``, for a command that cannot go on without one.
+
+    Raises:
+        HomeError: if ``init`` has not been run, or there are no profiles.
+    """
+    if not profiles_dir().is_dir():
+        raise HomeError(f"no home folder at {shown(home_dir())}; run `lazyapply init` first")
+    names = profile_names()
+    if not names:
+        raise HomeError(f"no profiles in {shown(profiles_dir())}; run `lazyapply init` first")
+
+    return names
+
+
+def default_profile() -> str | None:
+    """The profile used when none is named, or ``None`` if that is undecided.
+
+    What ``default-profile`` says, even when no such folder exists: the caller
+    has to report that. With no such file, the only profile there is.
+    """
+    stored = _default_file()
+    named = stored.read_text(errors="replace").strip() if stored.is_file() else ""
+    if named:
+        return named
+    names = profile_names()
+
+    return names[0] if len(names) == 1 else None
+
+
+def set_default_profile(name: str) -> None:
+    """Make ``name`` the default.
+
+    Raises:
+        HomeError: if there is no such profile, or the home is not writable.
+            The stored default is then unchanged.
+    """
+    _require(name, existing_profiles())
+    prepare_private(_default_file())
+    write_text_atomic(_default_file(), f"{name}\n")
+
+
+def choose_profile(name: str | None) -> Path:
+    """The folder of the profile called ``name``, or of the default one.
+
+    Raises:
+        HomeError: if there is no home or no profile, ``name`` or the default
+            does not exist, or there are several and no default.
+    """
+    names = existing_profiles()
+    if name is not None:
+        _require(name, names)
+        return profiles_dir() / name
+
+    default = default_profile()
+    if default is None:
+        raise HomeError(
+            f"several profiles and no default: {', '.join(names)}. "
+            "Pass --profile, or run `lazyapply profile use <name>`"
+        )
+    if default not in names:
+        raise HomeError(
+            f"default-profile names {default!r}, which does not exist; "
+            f"there are: {', '.join(names)}"
+        )
+
+    return profiles_dir() / default
+
+
+def _default_file() -> Path:
+    """A file of its own, so no command ever edits the one holding the key."""
+    return home_dir() / "default-profile"
+
+
+def _require(name: str, names: tuple[str, ...]) -> None:
+    if name not in names:
+        raise HomeError(f"no profile named {name!r}; there are: {', '.join(names)}")

@@ -15,6 +15,7 @@ from lazyapply_core.cli._shared import (
     Fake,
     InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -29,13 +30,14 @@ from lazyapply_core.store import build_store
 
 def ingest(
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Parse, embed and store every evidence block."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("ingest", settings, no_telemetry=no_telemetry)
 
     try:
@@ -56,13 +58,14 @@ def search(
     query: str,
     limit: int = typer.Option(5, "--limit", "-n", help="How many results."),
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
     in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Semantic search over stored evidence."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("search", settings, no_telemetry=no_telemetry)
 
     try:

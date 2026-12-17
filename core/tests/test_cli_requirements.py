@@ -8,11 +8,14 @@ from lazyapply_core.cli import app
 from lazyapply_core.config import REPO_ROOT
 
 runner = CliRunner()
+EXAMPLE = str(REPO_ROOT / "data/example")
 ROLE = str(REPO_ROOT / "data/example/roles/strong-match.txt")
 
 
 def run(*args: str, cache: Path) -> object:
-    return runner.invoke(app, ["requirements", *args, "--cache-dir", str(cache), "--fake"])
+    options = ["--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake"]
+
+    return runner.invoke(app, ["requirements", *args, *options])
 
 
 class TestOutput:
