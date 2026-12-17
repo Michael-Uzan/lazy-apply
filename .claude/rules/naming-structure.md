@@ -7,8 +7,13 @@
   own `base.py` protocol, its real client, its fake, its `prompts.py` and its `schema.py`.
 - `config.py` holds every knob: thresholds, model ids, paths, limits.
 - `service/` imports nothing from `cli/`, prints nothing, and never imports WeasyPrint at module
-  scope. It takes text and loaded objects and returns domain types, so the CLI and the API are
+  scope. It takes text and loaded objects and returns domain types, so the CLI and the TUI are
   both thin callers. A command is option declarations, one service call and printing.
+- `jobs/` follows the same rule: no import from `cli/` or `tui/`, and it prints nothing. `tui/` is
+  a caller like `cli/`. Changing a queued or running job goes through `QueueRunner`'s
+  lock, because the worker saves the same `job.json`.
+- Anything that renders loads WeasyPrint before it starts work or takes the terminal: on Apple
+  Silicon the first import relaunches the process.
 - `telemetry/` is write-only from the rest of the system. Nothing reads it to make a decision,
   which is what lets it be deleted without changing any behaviour.
 
