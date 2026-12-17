@@ -36,7 +36,7 @@ from pydantic import ValidationError
 from lazyapply_core.compose.store import CvStore, StoredCv
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Verdict
-from lazyapply_core.home import prepare_private
+from lazyapply_core.home import prepare_private, require_writable
 from lazyapply_core.service import ApplicationRecord, FitCheck, folder_name, pdf_file_name
 
 RECORD_FILE = "role.json"
@@ -49,14 +49,16 @@ def output_dir(settings: Settings, profile_id: str, explicit: Path | None = None
     ``explicit`` is used exactly as given.
 
     Raises:
-        HomeError: the folder is in a home that cannot be written to. Ask
-            before composing, so nothing is paid for first.
+        HomeError: the folder cannot be written to or created, for example
+            because its drive is not plugged in. Ask before composing, so
+            nothing is paid for first.
     """
     if explicit is not None:
         return explicit
 
     folder = settings.out_dir / profile_id
     prepare_private(folder)
+    require_writable(folder)
 
     return folder
 

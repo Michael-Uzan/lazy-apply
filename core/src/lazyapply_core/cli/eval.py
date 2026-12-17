@@ -105,7 +105,8 @@ def eval_(
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Score retrieval and judgment against the hand-labelled golden set."""
-    settings = settings_for(data_dir, profile_name, cache_dir)
+    # Without settings.json: the numbers measure what ships, so they stay comparable.
+    settings = settings_for(data_dir, profile_name, cache_dir, saved={})
     if golden is None and not DEFAULT_GOLDEN_PATH.is_file():
         raise abort("eval needs a clone of the repository: the golden set is not installed")
     run = run_for("eval", settings, no_telemetry=no_telemetry)
