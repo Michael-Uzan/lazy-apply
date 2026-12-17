@@ -1,33 +1,36 @@
-"""A posting that does not fit: the verdict and its gaps.
+"""A posting that does not fit: the verdict, the gaps, and what did match.
 
-A first cut so the dashboard has somewhere to send ``enter``; the matches
-with their citations come next (plan, Task 11).
+Read-only, and read from the job alone. Running ``check_fit`` again looked
+free because judgments are cached, but every open would cost an embedding
+call, and after an edit to the evidence a model call that could disagree with
+the verdict above it. The matches shown are the ones the verdict came from.
 """
 
 from __future__ import annotations
 
 from typing import ClassVar
 
-from rich.markup import escape
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
+from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Static
 
 from lazyapply_core.domain import Job
-from lazyapply_core.tui.job_look import status_markup
+from lazyapply_core.tui.fit_look import matches_view, summary_line, title_line
 from lazyapply_core.tui.session import Session, open_posting
-from lazyapply_core.tui.theme import PALETTE
 
 
 class FitResultScreen(Screen[None]):
     DEFAULT_CSS = """
     FitResultScreen { background: $c-background; padding: 1 2; }
-    #fit { padding: 1 2; border: round $c-bars; }
+    #bar { height: auto; background: $c-bars; padding: 1 2; margin-bottom: 1; }
+    #result { height: 1fr; padding: 1 2; border: round $c-bars; border-title-color: $c-muted; }
+    #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("escape", "back", show=False),
         Binding("l", "posting", show=False),
+        Binding("escape", "back", show=False),
     ]
 
     def __init__(self, session: Session, job: Job) -> None:
@@ -36,11 +39,14 @@ class FitResultScreen(Screen[None]):
         self._job = job
 
     def compose(self) -> ComposeResult:
-        title = escape(self._job.title or "this posting")
-        lines = [f"[b {PALETTE['role']}]{title}[/]   {status_markup(self._job, None)}", ""]
-        lines += [f"[{PALETTE['bullet']}]•[/] {escape(gap)}" for gap in self._job.gaps]
-        lines += ["", f"[{PALETTE['muted']}]l open posting   esc back[/]"]
-        yield Static("\n".join(lines), id="fit")
+        yield Static(f"{title_line(self._job)}\n{summary_line(self._job)}", id="bar")
+        with VerticalScroll(id="result") as result:
+            result.border_title = "what the posting asks for"
+            yield Static(matches_view(self._job, self._session.evidence), id="matches")
+        yield Static("↑↓ scroll   l open posting   esc back", id="keys")
+
+    def on_mount(self) -> None:
+        self.query_one("#result").focus()
 
     def action_posting(self) -> None:
         open_posting(self, self._job, self._session.opener)

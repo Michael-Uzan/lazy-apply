@@ -21,7 +21,7 @@ from lazyapply_core.domain.fit import (
     RequirementMatch,
     Verdict,
 )
-from lazyapply_core.domain.job import Job, JobState, Mode
+from lazyapply_core.domain.job import Job, JobMatch, JobState, Mode
 from lazyapply_core.domain.links import Link
 from lazyapply_core.domain.manifest import CvManifest, ManifestBullet
 from lazyapply_core.domain.pack import EvidencePack, RequirementEvidence
@@ -59,6 +59,7 @@ __all__ = [
     "EvidencePack",
     "FitReport",
     "Job",
+    "JobMatch",
     "JobState",
     "Link",
     "ManifestBullet",

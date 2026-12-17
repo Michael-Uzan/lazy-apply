@@ -28,6 +28,7 @@ from lazyapply_core.applications import export_cv
 from lazyapply_core.domain import (
     Evidence,
     Job,
+    JobMatch,
     JobState,
     Mode,
     Profile,
@@ -38,7 +39,7 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.jobs.states import IllegalTransition, advance, annotate
 from lazyapply_core.llm.base import ClaudeCodeError, UsageLimitError
-from lazyapply_core.service import USER_ERRORS, Deps, check_fit, generate_cv
+from lazyapply_core.service import USER_ERRORS, Deps, FitCheck, check_fit, generate_cv
 from lazyapply_core.service.stored import current_cv
 
 
@@ -92,7 +93,9 @@ def run_job(
         }
         named(annotate(job, title=check.role.title, company=check.role.company))
         if report.verdict is not Verdict.GENERATE:
-            return advance(job, JobState.DOESNT_FIT, finished_at=_stamp(), **known)
+            return advance(
+                job, JobState.DOESNT_FIT, finished_at=_stamp(), matches=_matches(check), **known
+            )
 
         result = generate_cv(check, deps=deps, now=f"{now:%Y-%m}", progress=progress)
         mode = mode_now() if mode_now is not None else job.mode
@@ -136,6 +139,16 @@ def export_job(
     )
 
     return exported
+
+
+def _matches(check: FitCheck) -> tuple[JobMatch, ...]:
+    """Each requirement beside its judgment; the report is already in role order."""
+    requirements = {item.id: item for item in check.role.requirements}
+
+    return tuple(
+        JobMatch(requirement=requirements[match.requirement_id], match=match)
+        for match in check.report.matches
+    )
 
 
 def _usage_limit(exc: BaseException) -> UsageLimitError | None:

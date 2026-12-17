@@ -133,6 +133,16 @@ def test_a_fitting_posting_in_quick_mode_is_exported(world: World) -> None:
     assert job.exported_version == live.version
 
 
+def test_only_a_posting_that_does_not_fit_keeps_its_matches(world: World) -> None:
+    """Catches matches dropped on a skip, which the fit screen could then only
+    get by judging again, or kept on a CV, whose manifest already has the role."""
+    skipped, fits = world.run("bad-match.txt"), world.run("strong-match.txt")
+
+    assert {m.requirement.id for m in skipped.matches} >= set(skipped.gaps)
+    assert all(m.requirement.id == m.match.requirement_id for m in skipped.matches)
+    assert fits.matches == ()
+
+
 def test_a_posting_that_does_not_fit_keeps_its_gaps(world: World) -> None:
     """Catches a skip recorded without its gaps or its title: the dashboard
     shows "doesn't fit · 3 gaps" and the fit screen lists them, from the job

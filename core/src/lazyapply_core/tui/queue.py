@@ -123,6 +123,21 @@ class QueueRunner:
 
         return True
 
+    def retry(self, job_id: str) -> bool:
+        """Put a failed job back in the queue and wake the worker. False if it
+        is not failed. UI thread only, like ``kick``."""
+        with self._lock:
+            job = self._session.jobs.get(job_id)
+            if job is None or job.state is not JobState.FAILED:
+                return False
+            self._session.jobs.save(
+                advance(job, JobState.QUEUED, error=None, started_at=None, finished_at=None)
+            )
+        self._app.post_message(QueueChanged())
+        self.kick()
+
+        return True
+
     def _drain(self) -> None:
         try:
             while self.paused_reason is None:

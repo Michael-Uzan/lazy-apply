@@ -8,6 +8,11 @@ once a CV exists -- and nothing the stores already own. The stage a running
 job is in is deliberately absent: it is shown live and goes stale the moment
 the process stops.
 
+``matches`` looks like an exception and is not: no store can give a fit result
+back for free. Judging is cached by its exact prompt, so asking again costs an
+embedding call, and after an edit to the evidence a model call too, which
+could answer differently from the verdict shown beside it.
+
 Which state may follow which is ``jobs/states.py``'s business, not this
 type's: a frozen model is changed only through ``advance``.
 """
@@ -17,6 +22,9 @@ from __future__ import annotations
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
+
+from lazyapply_core.domain.fit import RequirementMatch
+from lazyapply_core.domain.role import Requirement
 
 
 class JobState(StrEnum):
@@ -37,6 +45,15 @@ class Mode(StrEnum):
     DEEP = "deep"
 
 
+class JobMatch(BaseModel):
+    """One requirement with its judgment, so showing it needs no role cache."""
+
+    model_config = ConfigDict(frozen=True)
+
+    requirement: Requirement
+    match: RequirementMatch
+
+
 class Job(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -54,6 +71,10 @@ class Job(BaseModel):
     company: str | None = None
     verdict: str | None = None
     gaps: tuple[str, ...] = ()
+    """Ids of the unmet requirements, must-haves first."""
+    matches: tuple[JobMatch, ...] = ()
+    """Every requirement as judged, in posting order. Kept only when the
+    posting does not fit: a CV's manifest already carries its role."""
     plan_key: str | None = None
     exported_version: int | None = None
     """The CV version the file in ``out/`` holds. Behind the live version

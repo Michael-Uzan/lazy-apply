@@ -3,6 +3,11 @@
 A command like the others -- options, loading, one call -- so the TUI is a
 caller of the same service. Jobs left ``running`` by a process that died are
 put back in the queue by the app itself, before its queue first looks.
+
+The PDF renderer loads here, before the app takes the terminal. On Apple
+Silicon its first import relaunches the process (``_dyld_bootstrap``); left to
+the first render, that happened inside the queue's worker, so the app replaced
+itself in the middle of a job and the job ran, and was paid for, twice.
 """
 
 from __future__ import annotations
@@ -41,17 +46,20 @@ def tui(
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Open the dashboard: paste postings, review and export CVs."""
+    from lazyapply_core.compose.render.weasy import FontUnavailableError, assert_fonts_available
     from lazyapply_core.tui.app import LazyApplyApp
     from lazyapply_core.tui.opener import SystemOpener
     from lazyapply_core.tui.session import Session
 
     settings = settings_for(data_dir, cache_dir)
     run = run_for("tui", settings, no_telemetry=no_telemetry)
+    user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
     try:
+        assert_fonts_available()
         profile = load_profile(settings.profile_path)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
         deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
-    except USER_ERRORS as exc:
+    except user_errors as exc:
         raise abort(str(exc)) from exc
 
     session = Session(

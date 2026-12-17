@@ -6,8 +6,7 @@ follows from its state, retry and removal go through the state table and the
 store, and a refusal from either is shown as its own sentence.
 
 ``enter`` on a queued or running job opens nothing -- there is nothing to
-show yet, and saying so beats an empty screen. A failed job shows its error
-as a notice until it gets a screen of its own.
+show yet, and saying so beats an empty screen.
 
 ``t`` and ``e`` change a job the worker may be saving at the same moment, so
 both go through the queue (``set_mode``, ``edit``), which holds the one lock
@@ -29,9 +28,10 @@ from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
 from lazyapply_core.domain import Job, JobState, Mode
-from lazyapply_core.jobs.states import IllegalTransition, advance
+from lazyapply_core.jobs.states import IllegalTransition
 from lazyapply_core.tui import job_look
 from lazyapply_core.tui.confirm import Confirm
+from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_result import FitResultScreen
 from lazyapply_core.tui.paste import Pasted, PasteScreen
 from lazyapply_core.tui.posting_view import PostingView
@@ -236,18 +236,16 @@ class DashboardScreen(Screen[None]):
         elif job.state is JobState.DOESNT_FIT:
             self.app.push_screen(FitResultScreen(self._session, job))
         elif job.state is JobState.FAILED:
-            self.notify(job.error or "failed, no reason kept", severity="error")
+            self.app.push_screen(FailedScreen(self._session, job, self._queue))
         else:
             self.notify("nothing to open yet — it is still in the queue")
 
     def action_retry(self) -> None:
         job = self._selected()
-        if job is None or job.state is not JobState.FAILED:
+        if job is None or not self._queue.retry(job.job_id):
             self.notify("only a failed posting can be retried")
             return
-        self._session.jobs.save(advance(job, JobState.QUEUED, error=None, started_at=None))
         self.refresh_jobs()
-        self._queue.kick()
 
     def action_remove(self) -> None:
         job = self._selected()
