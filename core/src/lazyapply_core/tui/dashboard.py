@@ -86,7 +86,10 @@ class DashboardScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="header"):
-            who = f"[b {PALETTE['accent']}]lazy apply[/] · {escape(self._session.profile.name)}"
+            profile = self._session.profile
+            # The name alone is the same on every profile one person has.
+            owner = f"{escape(profile.name)} · {profile.profile_id}"
+            who = f"[b {PALETTE['accent']}]lazy apply[/] · {owner}"
             yield Static(styled(who), id="who")
             yield Static(id="queue")
         yield Static(id="banner")

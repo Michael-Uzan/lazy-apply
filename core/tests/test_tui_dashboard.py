@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from textual.widgets import TextArea
+from textual.widgets import Static, TextArea
 
 from dashboard_fixtures import BAD, STRONG, Harness, Recorder, paste
 from lazyapply_core.domain import Job, JobState, Mode
@@ -38,6 +38,20 @@ def test_a_pasted_posting_runs_and_becomes_ready(seeded_cache: Path) -> None:
             (job,) = harness.session.jobs.jobs(harness.session.profile.profile_id)
             assert job.state is JobState.READY
             assert "ready to review" in harness.dashboard().status_of(job.job_id)
+
+    drive(scenario)
+
+
+def test_the_header_names_the_profile(seeded_cache: Path) -> None:
+    """Catches a header with the person's name alone: one person has several
+    profiles, so every one of them would open the same-looking screen and a
+    posting could be pasted into the wrong one."""
+    harness = Harness(seeded_cache)
+
+    async def scenario() -> None:
+        async with harness.app.run_test():
+            who = harness.dashboard().query_one("#who", Static)
+            assert str(who.render()) == "lazy apply · Dana Levi · dana-levi"
 
     drive(scenario)
 
