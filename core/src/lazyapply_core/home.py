@@ -88,6 +88,13 @@ def prepare_private(path: Path) -> None:
         raise HomeError(f"cannot write to {shown(home)}")
 
 
+def open_to_others() -> bool:
+    """Whether another account on the machine can look inside the home."""
+    home = home_dir()
+
+    return home.is_dir() and bool(home.stat().st_mode & 0o077)
+
+
 def profiles_dir() -> Path:
     """The folder holding one folder per profile."""
     return home_dir() / "profiles"

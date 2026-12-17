@@ -72,7 +72,8 @@ def test_the_questions_make_a_profile(_own_home: Path, monkeypatch: pytest.Monke
         "ok        PDF renderer and Arial\n"
         "missing   VOYAGE_API_KEY: add it\n"
         "\n"
-        "Next: write evidence in profiles/software/evidence/, or try the sample:\n"
+        "Next: write evidence in profiles/software/evidence/ as EVIDENCE.md describes,\n"
+        "or try the sample:\n"
         "  lazyapply tui --profile dana-levi --fake --top-k 5\n"
     )
     profile = load_profile(_own_home / "profiles/software/profile.json")
@@ -282,3 +283,17 @@ def test_a_home_that_cannot_be_written_is_one_sentence(broken: str, _own_home: P
         refused(init(answers=ANSWERS), f"cannot write to {_own_home}")
     finally:
         _own_home.chmod(0o700)
+
+
+def test_a_home_others_can_read_is_pointed_out(_own_home: Path) -> None:
+    """Catches silence about a home someone made with ``mkdir``: its mode is
+    kept, because they may have meant it, but contact details are inside."""
+    _own_home.mkdir(mode=0o755)
+    _own_home.chmod(0o755)
+
+    result = init(answers=ANSWERS)
+
+    assert result.exit_code == 0, result.output
+    assert f"chmod 700 {_own_home}" in result.output
+    _own_home.chmod(0o700)
+    assert "chmod" not in init().output

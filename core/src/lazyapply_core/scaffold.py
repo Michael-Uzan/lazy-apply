@@ -154,15 +154,20 @@ def _create_file(path: Path, text: str, *, mode: int) -> bool:
     """Write a new file with ``mode`` from the start, or leave one that exists.
 
     The system refuses an existing name, so there is no moment between looking
-    and writing, and a key file is never readable by others even briefly.
+    and writing, and a key file is never readable by others even briefly. One
+    cut off halfway is removed, or the next run would take it for whole.
     """
     with _reported(path):
         try:
             descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode)
         except FileExistsError:
             return False
-        with open(descriptor, "w", encoding="utf-8") as file:
-            file.write(text)
+        try:
+            with open(descriptor, "w", encoding="utf-8") as file:
+                file.write(text)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
 
     return True
 

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import stat
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -189,3 +191,30 @@ def test_an_env_file_that_points_nowhere_is_left_alone(_own_home: Path) -> None:
 
     assert _own_home / ".env" not in create_missing(None)
     assert not (_own_home / "gone").exists()
+
+
+@pytest.mark.parametrize("name", ["EVIDENCE.md", ".env"])
+def test_a_cut_off_file_is_not_taken_for_a_whole_one(
+    name: str, _own_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches leaving the first part of a file behind when the disk fills up:
+    the next run would see that it exists and never write the rest."""
+    real = open
+
+    def cut_off(file: int, *args: Any, **kwargs: Any) -> Any:
+        handle = real(file, *args, **kwargs)
+        path = _own_home / name
+        if path.exists() and os.fstat(file).st_ino == path.stat().st_ino:
+            handle.write("half")
+            handle.close()
+            raise OSError("disk full")
+        return handle
+
+    _own_home.mkdir()
+    with monkeypatch.context() as patched:
+        patched.setattr(scaffold, "open", cut_off, raising=False)
+        with pytest.raises(HomeError, match="cannot create"):
+            create_missing(None)
+    assert not (_own_home / name).exists()
+
+    assert _own_home / name in create_missing(None)

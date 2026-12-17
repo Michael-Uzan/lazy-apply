@@ -36,6 +36,7 @@ from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.retrieve import ExtractionError, build_extractor
 from lazyapply_core.retrieve.base import Extractor
+from lazyapply_core.store import build_store
 from lazyapply_core.store.base import VectorStore
 from lazyapply_core.telemetry import Run
 
@@ -77,12 +78,22 @@ class Deps:
     extractor's answer is never stored."""
 
 
-def build_deps(settings: Settings, *, fake: bool, run: Run) -> Deps:
-    """Build every collaborator from settings, with a store ready to search."""
+def build_deps(settings: Settings, *, fake: bool, run: Run, search: bool = True) -> Deps:
+    """Build every collaborator from settings, with a store ready to search.
+
+    ``search=False`` is for a command that never searches. Filling a store
+    reads all the evidence and may embed it, so undoing a revision would fail
+    on a half-written block, or with no network.
+    """
     embedder = build_embedder(settings, fake=fake, run=run)
+    if search:
+        store = open_store(settings, embedder=embedder, fake=fake)
+    else:
+        store = build_store(settings, fake=fake)
+
     return Deps(
         embedder=embedder,
-        store=open_store(settings, embedder=embedder, fake=fake),
+        store=store,
         extractor=build_extractor(settings, fake=fake, run=run),
         evaluator=build_evaluator(settings, fake=fake, run=run),
         composer=build_composer(settings, fake=fake, run=run),

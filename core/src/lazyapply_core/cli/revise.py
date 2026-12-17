@@ -165,7 +165,7 @@ def revise(
         profile = load_profile(settings.profile_path)
         pdf_path = _pdf_path(out, out_dir, plan_key, settings, profile)
         if undo:
-            deps = build_deps(settings, fake=fake, run=run)
+            deps = build_deps(settings, fake=fake, run=run, search=False)
             stored = undo_cv(plan_key, deps=deps, profile_id=profile.profile_id)
             pdf_path.write_bytes(stored.pdf)
             typer.echo(f"wrote {pdf_path}  (restored version {stored.version})")

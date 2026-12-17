@@ -31,6 +31,7 @@ from lazyapply_core.home import (
     default_profile,
     env_file,
     home_dir,
+    open_to_others,
     prepare_private,
     profiles_dir,
     shown,
@@ -94,6 +95,7 @@ def init(
     if created:
         typer.echo("")
     _print_checks(renderer)
+    _print_privacy()
     if created:
         _print_next(profile)
 
@@ -190,6 +192,14 @@ def _print_checks(renderer: checks.Check) -> None:
         typer.echo(f"{'ok' if check.ok else 'missing':<10}{check.text}")
 
 
+def _print_privacy() -> None:
+    """An existing home keeps its mode, which may be on purpose. It holds
+    contact details, so the user is told rather than overruled."""
+    if open_to_others():
+        home = shown(home_dir())
+        typer.echo(f"{'open':<10}other accounts can look inside {home}: run `chmod 700 {home}`")
+
+
 def _print_next(profile: Profile | None) -> None:
     if profile is not None:
         name = profile.profile_id
@@ -197,5 +207,6 @@ def _print_next(profile: Profile | None) -> None:
         own, default = own_profiles(), default_profile()
         name = default if default in own else own[0]
 
-    typer.echo(f"\nNext: write evidence in profiles/{name}/evidence/, or try the sample:")
+    typer.echo(f"\nNext: write evidence in profiles/{name}/evidence/ as EVIDENCE.md describes,")
+    typer.echo("or try the sample:")
     typer.echo(f"  lazyapply tui --profile {SAMPLE_PROFILE} --fake --top-k 5")
