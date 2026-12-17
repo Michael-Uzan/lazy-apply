@@ -17,10 +17,15 @@ in one minute. Only the UI thread adds jobs, so the counter needs no lock;
 
 A folder whose ``job.json`` cannot be read is skipped by every listing and
 never deleted: it holds a posting someone pasted, and a person can repair it.
+
+The folder's name is the job's id, whatever its ``job.json`` says. A folder
+copied by hand carries the original's id inside, and believing it gave two
+jobs one id: the dashboard cannot list that, and saving one wrote the other.
 """
 
 from __future__ import annotations
 
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +38,9 @@ from lazyapply_core.jobs.states import IllegalTransition, advance
 
 POSTING_FILE = "posting.txt"
 JOB_FILE = "job.json"
+
+_COUNTER = re.compile(r"-([0-9a-f]{4,})$")
+"""The short id ending a folder name. A copy made by hand ("... copy") has none."""
 
 
 class JobStore:
@@ -68,9 +76,11 @@ class JobStore:
     def get(self, job_id: str) -> Job | None:
         """The job, or None when its folder is gone or its record unreadable."""
         try:
-            return Job.model_validate_json((self._directory / job_id / JOB_FILE).read_text())
+            job = Job.model_validate_json((self._directory / job_id / JOB_FILE).read_text())
         except (OSError, ValueError, ValidationError):
             return None
+
+        return job.model_copy(update={"job_id": job_id})
 
     def jobs(self, profile_id: str) -> tuple[Job, ...]:
         """This profile's readable jobs, newest first."""
@@ -89,8 +99,16 @@ class JobStore:
         return next(queued, None)
 
     def posting(self, job_id: str) -> str:
-        """The posting as pasted. Raises ``OSError`` when the folder is gone."""
-        return (self._directory / job_id / POSTING_FILE).read_text(encoding="utf-8")
+        """The posting as pasted.
+
+        Raises:
+            OSError: the file is gone, or is no longer UTF-8 text because
+                something else rewrote it. One type, so one guard is enough.
+        """
+        try:
+            return (self._directory / job_id / POSTING_FILE).read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise OSError(f"{POSTING_FILE} is not UTF-8 text") from exc
 
     def replace_posting(self, job_id: str, posting: str) -> None:
         """Overwrite the pasted text. Whether the job may still change is the
@@ -103,12 +121,15 @@ class JobStore:
     def remove(self, job_id: str) -> None:
         """Delete the job's own folder, and nothing outside it.
 
+        While a queue is live, call ``QueueRunner.remove``: its lock keeps the
+        worker from starting the job between the check and the delete.
+
         Raises:
             IllegalTransition: the job is running.
         """
         job = self.get(job_id)
         if job is not None and job.state is JobState.RUNNING:
-            raise IllegalTransition("a running job cannot be removed; pause the queue first")
+            raise IllegalTransition("this posting is running; remove it once it has finished")
         shutil.rmtree(self._directory / job_id, ignore_errors=True)
 
     def requeue_running(self, profile_id: str) -> int:
@@ -140,7 +161,8 @@ class JobStore:
         prefix = f"{now:%Y-%m-%d-%H%M}"
         self._directory.mkdir(parents=True, exist_ok=True)
         taken = [p.name for p in self._directory.glob(f"{prefix}-*")]
-        number = 1 + max((int(name.rsplit("-", 1)[1], 16) for name in taken), default=0)
+        counters = (_COUNTER.search(name) for name in taken)
+        number = 1 + max((int(found[1], 16) for found in counters if found), default=0)
         while True:
             folder = self._directory / f"{prefix}-{number:04x}"
             try:

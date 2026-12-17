@@ -27,8 +27,8 @@ The worker talks to the screens only through messages, which any thread may
 post.
 
 Two writers, one file. The owner may switch a job's mode (``t``) or edit a
-waiting posting (``e``) while the worker saves the same ``job.json``. Every
-read-then-write of a job goes through one lock, the worker's saves keep a
+waiting posting (``e``) or remove one (``D``) while the worker saves the same
+``job.json``. Every read-then-write of a job goes through one lock, the worker's saves keep a
 mode switched meanwhile, and the mode is read when the CV is done -- the only
 moment it decides anything -- so a switch mid-run still counts. Taking a job
 off the queue and reading its posting happen under the lock too, so an edit
@@ -113,13 +113,16 @@ class QueueRunner:
 
     def edit(self, job_id: str, posting: str, url: str | None) -> bool:
         """Replace a queued job's posting and link. False if it has started:
-        the run would no longer match the text on disk."""
+        the run would no longer match the text on disk. What an earlier run
+        read from the old text goes, so the row is not named after it."""
         with self._lock:
             job = self._session.jobs.get(job_id)
             if job is None or job.state is not JobState.QUEUED:
                 return False
             self._session.jobs.replace_posting(job_id, posting)
-            self._session.jobs.save(annotate(job, url=url))
+            self._session.jobs.save(
+                annotate(job, url=url, title=None, company=None, verdict=None, gaps=(), matches=())
+            )
         self._background.post(QueueChanged())
 
         return True
@@ -138,6 +141,16 @@ class QueueRunner:
         self.kick()
 
         return True
+
+    def remove(self, job_id: str) -> None:
+        """Delete a job that is not running.
+
+        Raises:
+            IllegalTransition: it is running.
+        """
+        with self._lock:
+            self._session.jobs.remove(job_id)
+        self._background.post(QueueChanged())
 
     def _drain(self) -> None:
         try:
@@ -161,7 +174,7 @@ class QueueRunner:
             jobs.save(running)
             try:
                 posting = jobs.posting(job.job_id)
-            except OSError as exc:  # the job folder went while it waited
+            except OSError as exc:  # the file went, or was rewritten, while it waited
                 posting = ""
                 running = advance(running, JobState.FAILED, error=f"posting unreadable: {exc}")
                 jobs.save(running)

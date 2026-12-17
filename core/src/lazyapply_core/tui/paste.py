@@ -9,7 +9,8 @@ A blank paste is refused here, with a notice: queued, it would fail
 extraction a minute later with a far less useful message.
 
 The link field fills itself with the first web link in the pasted text
-(``jobs/link.py``) until the owner types in it; what they type wins. A link
+(``jobs/link.py``) until the owner changes it; what they leave there wins,
+and so does leaving it empty. A link
 that is not a web address is refused here too, because ``l`` hands it to the
 browser long after this box is gone.
 
@@ -69,8 +70,9 @@ class PasteScreen(ModalScreen[Pasted | None]):
         super().__init__()
         self._initial = initial
         self.mode = initial.mode if initial else Mode.DEEP
-        self._filled = ""
-        """The link this box filled in itself, so a typed one is never overwritten."""
+        self._filled = (find_url(initial.posting) or "") if initial else ""
+        """What this box would put in the link field by itself. A field holding
+        anything else, empty included, is the owner's and is left alone."""
 
     def compose(self) -> ComposeResult:
         if self._initial is not None:
@@ -108,9 +110,12 @@ class PasteScreen(ModalScreen[Pasted | None]):
         self._show_mode()
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        self._fill_link()
+
+    def _fill_link(self) -> None:
         field = self.query_one(Input)
-        if field.value.strip() in ("", self._filled):
-            self._filled = find_url(event.text_area.text) or ""
+        if field.value.strip() == self._filled:
+            self._filled = find_url(self.query_one(TextArea).text) or ""
             field.value = self._filled
 
     def action_submit(self) -> None:
@@ -118,7 +123,8 @@ class PasteScreen(ModalScreen[Pasted | None]):
         if not text.strip():
             self.notify("nothing pasted yet", severity="warning")
             return
-        url = self.query_one(Input).value.strip() or find_url(text)
+        self._fill_link()  # a paste saved at once may not have filled it yet
+        url = self.query_one(Input).value.strip()
         if url and not is_link(url):
             self.notify("the link must start with http:// or https://", severity="warning")
             return

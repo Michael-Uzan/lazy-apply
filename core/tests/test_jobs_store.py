@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from pathlib import Path
+from shutil import copytree
 
 import pytest
 
@@ -145,3 +146,43 @@ def test_an_edited_posting_replaces_the_old_text_exactly(tmp_path: Path) -> None
     store.replace_posting(job.job_id, "new — text  \n")
 
     assert store.posting(job.job_id) == "new — text  \n"
+
+
+def test_a_copied_job_folder_is_its_own_job(tmp_path: Path) -> None:
+    """Catches the id read from ``job.json`` and not from the folder: a folder
+    copied by hand gave two jobs one id, which closed the dashboard, and
+    saving the copy would have overwritten the original."""
+    store = JobStore(tmp_path / "jobs")
+    job = store.add("one", profile_id="dana", mode=Mode.DEEP, now=NOW)
+    copy = f"{job.job_id} copy"
+    copytree(tmp_path / "jobs" / job.job_id, tmp_path / "jobs" / copy)
+
+    assert {found.job_id for found in store.jobs("dana")} == {job.job_id, copy}
+
+    copied = store.get(copy)
+    assert copied is not None
+    store.save(advance(copied, JobState.RUNNING))
+    assert store.get(job.job_id) == job
+
+
+def test_a_paste_works_beside_a_copied_folder(tmp_path: Path) -> None:
+    """Catches the minute's counter parsing every folder name as hex: Finder's
+    "... copy" is not one, and the next paste closed the app."""
+    store = JobStore(tmp_path / "jobs")
+    job = store.add("one", profile_id="dana", mode=Mode.DEEP, now=NOW)
+    copytree(tmp_path / "jobs" / job.job_id, tmp_path / "jobs" / f"{job.job_id} copy")
+
+    added = store.add("two", profile_id="dana", mode=Mode.DEEP, now=NOW)
+
+    assert added.job_id.endswith("-0002")
+
+
+def test_a_posting_that_is_not_utf8_is_unreadable_not_a_crash(tmp_path: Path) -> None:
+    """Catches ``UnicodeDecodeError`` leaving the store: it is a ``ValueError``,
+    so no caller guarding a file read with ``OSError`` caught it."""
+    store = JobStore(tmp_path / "jobs")
+    job = store.add("one", profile_id="dana", mode=Mode.DEEP, now=NOW)
+    (tmp_path / "jobs" / job.job_id / "posting.txt").write_bytes("Zürich".encode("latin-1"))
+
+    with pytest.raises(OSError, match="not UTF-8"):
+        store.posting(job.job_id)

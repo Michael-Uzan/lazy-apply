@@ -1,11 +1,13 @@
-"""``t`` switches a posting between deep and quick; ``e`` edits or shows it.
+"""``t`` switches a posting between deep and quick, ``e`` edits or shows it,
+``D`` removes it.
 
-Both write ``job.json`` while the queue's worker may be writing it too, so
+All write ``job.json`` while the queue's worker may be writing it too, so
 these tests are about which write wins as much as about the keys.
 """
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import pytest
@@ -137,3 +139,94 @@ def test_an_edit_is_refused_when_the_posting_started_meanwhile(seeded_cache: Pat
 
     drive(scenario)
     assert harness.session.jobs.posting(job.job_id) == STRONG
+
+
+@pytest.mark.parametrize("broken", ["missing", "not utf-8"])
+def test_an_unreadable_posting_does_not_close_the_app(seeded_cache: Path, broken: str) -> None:
+    """Catches a posting read with no guard, or one that expects only a
+    missing file: drawing the list, ``e`` and the queue's turn all read it,
+    and each closed the app or stopped the queue."""
+    harness = Harness(seeded_cache)
+    bad, good = harness.add(STRONG), harness.add(STRONG)
+    path = seeded_cache / "jobs" / bad.job_id / "posting.txt"
+    path.unlink() if broken == "missing" else path.write_bytes(b"Z\xfcrich")
+    harness.app.queue.paused_reason = "test"
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            harness.dashboard().select(bad.job_id)
+            await pilot.press("e")
+            await pilot.pause()
+            assert pilot.app.screen is harness.dashboard()
+            assert any("cannot be read" in n.message for n in harness.app._notifications)
+            await pilot.press("p")
+            await harness.settle(pilot)
+
+    drive(scenario)
+    assert harness.job(bad.job_id).state is JobState.FAILED
+    assert "posting unreadable" in (harness.job(bad.job_id).error or "")
+    assert harness.job(good.job_id).state is JobState.READY
+
+
+def test_an_edited_posting_forgets_the_old_title(seeded_cache: Path) -> None:
+    """Catches an edit that keeps what was read from the old text: a posting
+    put back in the queue and replaced was still listed as the old role."""
+    harness = Harness(seeded_cache)
+    job = harness.add(STRONG)
+    harness.session.jobs.save(
+        job.model_copy(
+            update={"title": "Old", "company": "Old Co", "verdict": "skip", "gaps": ("a",)}
+        )
+    )
+    harness.app.queue.paused_reason = "test"
+
+    assert harness.app.queue.edit(job.job_id, BAD, LINK)
+
+    edited = harness.job(job.job_id)
+    assert (edited.title, edited.company, edited.verdict, edited.gaps) == (None, None, None, ())
+    assert edited.url == LINK
+
+
+def test_a_running_posting_is_not_removed_and_says_when_it_can_be(
+    seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches advice that does not work: pausing lets the running posting
+    finish, so "pause the queue first" left it just as unremovable."""
+    harness = Harness(seeded_cache)
+    job = harness.add(STRONG)
+    held = Held()
+    monkeypatch.setattr(queue_module, "run_job", held)
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            await held.wait_started(pilot)
+            await pilot.press("D", "y")
+            await pilot.pause()
+            notices = [n.message for n in harness.app._notifications]
+            assert any("once it has finished" in notice for notice in notices)
+            held.release.set()
+            await harness.settle(pilot)
+            await pilot.press("D", "y")
+            await pilot.pause()
+
+    drive(scenario)
+    assert harness.session.jobs.get(job.job_id) is None
+
+
+def test_a_remove_waits_for_the_worker_taking_the_job(seeded_cache: Path) -> None:
+    """Catches a remove outside the queue's lock: the worker could mark the
+    job running between the check and the delete, then save it back as half a
+    folder."""
+    harness = Harness(seeded_cache)
+    job = harness.add(STRONG)
+    queue = harness.app.queue
+    removing = threading.Thread(target=lambda: queue.remove(job.job_id))
+
+    with queue._lock:
+        removing.start()
+        removing.join(0.2)
+        assert removing.is_alive()
+        assert harness.session.jobs.get(job.job_id) is not None
+    removing.join(5)
+
+    assert harness.session.jobs.get(job.job_id) is None
