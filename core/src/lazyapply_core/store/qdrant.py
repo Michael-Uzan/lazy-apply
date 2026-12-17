@@ -22,6 +22,7 @@ from qdrant_client import QdrantClient, models
 
 from lazyapply_core.domain import Evidence, ScoredEvidence
 from lazyapply_core.embed.base import Vector
+from lazyapply_core.store.base import clamp_score
 
 #: Fixed namespace so evidence_id -> point id is stable across machines and runs.
 _NAMESPACE = uuid.UUID("6f1d8b3a-6a1e-4f9f-9c3f-2b5f1a0d7e42")
@@ -106,7 +107,8 @@ class QdrantStore:
             with_payload=True,
         ).points
         return tuple(
-            ScoredEvidence(evidence=_to_evidence(hit.payload), score=hit.score) for hit in hits
+            ScoredEvidence(evidence=_to_evidence(hit.payload), score=clamp_score(hit.score))
+            for hit in hits
         )
 
     def delete_profile(self, *, profile_id: str) -> None:

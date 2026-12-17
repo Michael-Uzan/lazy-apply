@@ -21,7 +21,6 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
     ProfileName,
     abort,
@@ -87,7 +86,6 @@ def cv(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Render a CV to PDF.
@@ -133,7 +131,7 @@ def cv(
             if out is None:
                 out_dir = output_dir(settings, profile.profile_id, out_dir)
             evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-            deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+            deps = build_deps(settings, fake=fake, run=run)
             check = check_fit(
                 role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
             )
@@ -179,7 +177,6 @@ def plan(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Show what the composer would be asked to write, and the cache key.
@@ -198,7 +195,7 @@ def plan(
     try:
         profile = load_profile(settings.profile_path)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
         check = check_fit(
             role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
         )

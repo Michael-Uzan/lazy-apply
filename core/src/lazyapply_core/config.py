@@ -114,7 +114,13 @@ class Settings(BaseSettings):
     """Read only when ``model_backend`` is ``api``."""
     voyage_api_key: str = ""
 
-    qdrant_url: str = "http://localhost:6333"
+    qdrant_url: str = ""
+    """A Qdrant server to search. Empty means search in memory.
+
+    In memory by default, because a profile is a few dozen blocks: filling a
+    store from the embedding cache at start costs no request, needs no Docker,
+    and cannot search evidence as it was before the last edit.
+    """
 
     # --- Models -------------------------------------------------------------
     # Split by leverage: extraction runs once per role and is cached forever,

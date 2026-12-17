@@ -47,12 +47,6 @@ Fake = Annotated[
 ]
 
 
-InMemory = Annotated[
-    bool,
-    typer.Option("--in-memory", help="Use an in-process vector store instead of Qdrant."),
-]
-
-
 NoTelemetry = Annotated[
     bool,
     typer.Option("--no-telemetry", help="Do not record this run in the usage log."),

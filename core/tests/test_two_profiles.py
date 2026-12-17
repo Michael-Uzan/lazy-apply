@@ -21,7 +21,7 @@ from lazyapply_core.cli import app
 from lazyapply_core.tui.session import Session
 
 STRONG = str(EXAMPLE / "roles/strong-match.txt")
-OFFLINE = ("--fake", "--in-memory", "--no-telemetry")
+OFFLINE = ("--fake", "--no-telemetry")
 SHORTER = ("--target", "bullet:northwind-trading:0", "--move", "shorter")
 
 

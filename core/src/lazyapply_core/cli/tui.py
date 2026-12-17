@@ -21,7 +21,6 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
     ProfileName,
     abort,
@@ -45,7 +44,6 @@ def tui(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     top_k: TopK = None,
     no_telemetry: NoTelemetry = False,
 ) -> None:
@@ -64,7 +62,7 @@ def tui(
         profile = load_profile(settings.profile_path)
         out_dir = output_dir(settings, profile.profile_id)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
     except user_errors as exc:
         raise abort(str(exc)) from exc
 

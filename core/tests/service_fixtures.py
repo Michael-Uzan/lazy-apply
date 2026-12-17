@@ -69,7 +69,7 @@ def fit_for(
     GENERATE only when the pack holds the whole catalogue.
     """
     settings = load_settings(data_dir, cache)
-    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    deps = build_deps(settings, fake=True, run=Run.off())
     counting = CountingComposer(deps.composer, model_id)
     deps = dataclasses.replace(deps, composer=counting)
     evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}

@@ -150,4 +150,8 @@ def _branch(master: Settings, directory: Path) -> Settings:
 
 
 def _deps(settings: Settings) -> Deps:
-    return build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    """Always in memory, whatever the user's settings say: the fake's vectors
+    must never be compared with real ones on a server."""
+    local = settings.model_copy(update={"qdrant_url": ""})
+
+    return build_deps(local, fake=True, run=Run.off())

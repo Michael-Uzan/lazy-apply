@@ -16,7 +16,6 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
     ProfileName,
     abort,
@@ -27,11 +26,10 @@ from lazyapply_core.domain import EvidencePack
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.ingest.profile import profile_id_for
 from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
-from lazyapply_core.store import build_store
 
 RoleFile = Annotated[Path, typer.Argument(help="Plain-text job posting.")]
 TopK = Annotated[int, typer.Option("--top-k", help="Candidates retrieved per requirement.")]
@@ -44,7 +42,6 @@ def pack(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Retrieve candidate evidence for every requirement in a posting."""
@@ -56,9 +53,7 @@ def pack(
 
     try:
         embedder = build_embedder(settings, fake=fake, run=run)
-        store = build_store(settings, in_memory=in_memory)
-        if in_memory and store.count() == 0:
-            run_ingest(settings, embedder=embedder, store=store)
+        store = open_store(settings, embedder=embedder)
 
         role = extract_role(
             role_file.read_text(),

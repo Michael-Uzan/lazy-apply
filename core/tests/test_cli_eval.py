@@ -22,7 +22,7 @@ EXAMPLE = str(REPO_ROOT / "data/example")
 def run(*args: str, cache: Path) -> object:
     return runner.invoke(
         app,
-        ["eval", *args, "--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake", "--in-memory"],
+        ["eval", *args, "--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake"],
     )
 
 
@@ -101,7 +101,6 @@ class TestFakeExtractionHint:
                 "--cache-dir",
                 str(tmp_path),
                 "--fake",
-                "--in-memory",
                 "--retrieval-only",
             ],
         )

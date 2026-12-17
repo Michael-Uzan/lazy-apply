@@ -18,7 +18,7 @@ STRONG = EXAMPLE / "roles/strong-match.txt"
 
 def _check(tmp_path: Path):
     settings = load_settings(EXAMPLE, tmp_path)
-    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    deps = build_deps(settings, fake=True, run=Run.off())
     evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
     return check_fit(
         STRONG.read_text(),
@@ -44,7 +44,6 @@ def test_check_fit_matches_the_report_the_fit_command_writes(tmp_path: Path) -> 
             "--cache-dir",
             str(tmp_path / "c"),
             "--fake",
-            "--in-memory",
             "--json-out",
             str(out),
         ],

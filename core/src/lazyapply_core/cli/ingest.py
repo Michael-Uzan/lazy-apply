@@ -1,8 +1,11 @@
 """`lazyapply ingest` and `lazyapply search`.
 
 Ingest is safe to re-run: unchanged evidence costs nothing and duplicates
-nothing. Search is the first command where retrieval is visible, and exists
-mainly so you can eyeball whether it is sane before trusting it in slice 7.
+nothing. With a Qdrant server it uploads; without one there is nowhere to
+upload to, and it still fills the embedding cache and reports parse errors.
+
+Search is the first command where retrieval is visible, and exists mainly so
+you can eyeball whether it is sane before trusting it.
 """
 
 from __future__ import annotations
@@ -13,7 +16,6 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
     ProfileName,
     abort,
@@ -24,6 +26,7 @@ from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.ingest.profile import profile_id_for
 from lazyapply_core.store import build_store
 
@@ -33,7 +36,6 @@ def ingest(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Parse, embed and store every evidence block."""
@@ -42,7 +44,7 @@ def ingest(
 
     try:
         embedder = build_embedder(settings, fake=fake, cache_dir=cache_dir, run=run)
-        store = build_store(settings, in_memory=in_memory)
+        store = build_store(settings)
         result = run_ingest(settings, embedder=embedder, store=store)
     except (ParseError, ValueError, EmbeddingError) as exc:
         raise abort(str(exc)) from exc
@@ -50,6 +52,9 @@ def ingest(
     typer.echo(f"parsed    {result.blocks} blocks")
     typer.echo(f"embedded  {result.embedded} embedded")
     typer.echo(f"cached    {result.cached} cached")
+    if not settings.qdrant_url:
+        typer.echo("search    in memory, nothing to upload")
+        return
     stored = store.count(profile_id=profile_id_for(settings))
     typer.echo(f"stored    {stored} points in '{settings.collection_alias}'")
 
@@ -61,7 +66,6 @@ def search(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Semantic search over stored evidence."""
@@ -70,9 +74,7 @@ def search(
 
     try:
         embedder = build_embedder(settings, fake=fake, cache_dir=cache_dir, run=run)
-        store = build_store(settings, in_memory=in_memory)
-        if in_memory and store.count() == 0:
-            run_ingest(settings, embedder=embedder, store=store)
+        store = open_store(settings, embedder=embedder)
         hits = store.search(
             embedder.embed_query(query), limit=limit, profile_id=profile_id_for(settings)
         )
@@ -80,7 +82,8 @@ def search(
         raise abort(str(exc)) from exc
 
     if not hits:
-        typer.echo("no results -- has `lazyapply ingest` been run?")
+        hint = " -- has `lazyapply ingest` been run?" if settings.qdrant_url else ""
+        typer.echo(f"no results{hint}")
         return
 
     width = max(len(h.evidence.evidence_id) for h in hits)

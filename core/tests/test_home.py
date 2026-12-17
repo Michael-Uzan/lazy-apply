@@ -130,7 +130,7 @@ def test_the_tui_makes_a_private_home_when_only_the_queue_is_in_it(
     elsewhere the queue is the first thing written there, by a plain
     ``mkdir`` that leaves the pasted postings readable by everyone."""
     monkeypatch.setattr("lazyapply_core.tui.app.LazyApplyApp.run", lambda self: None)
-    options = ["--data-dir", EXAMPLE, "--cache-dir", str(tmp_path), "--fake", "--in-memory"]
+    options = ["--data-dir", EXAMPLE, "--cache-dir", str(tmp_path), "--fake"]
 
     result = CliRunner().invoke(app, ["tui", *options])
 

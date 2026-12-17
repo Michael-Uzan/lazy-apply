@@ -16,7 +16,7 @@ from lazyapply_core.config import REPO_ROOT
 
 runner = CliRunner()
 EXAMPLE = REPO_ROOT / "data/example"
-OFFLINE = ["--fake", "--in-memory", "--no-telemetry"]
+OFFLINE = ["--fake", "--no-telemetry"]
 
 
 def where(cache: Path) -> list[str]:

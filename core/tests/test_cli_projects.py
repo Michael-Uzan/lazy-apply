@@ -61,7 +61,6 @@ def _args(command: str, data: Path, cache: Path, *extra: str) -> list[str]:
         "--top-k",
         "8",
         "--fake",
-        "--in-memory",
         "--no-telemetry",
     ]
 

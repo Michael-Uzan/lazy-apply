@@ -95,7 +95,7 @@ class Raising:
 @pytest.fixture
 def world(seeded_cache: Path, tmp_path: Path) -> World:
     settings = load_settings(EXAMPLE, seeded_cache)
-    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    deps = build_deps(settings, fake=True, run=Run.off())
     evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
 
     return World(

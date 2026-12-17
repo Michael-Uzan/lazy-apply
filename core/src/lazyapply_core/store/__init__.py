@@ -1,6 +1,7 @@
 """Vector store layer: one protocol, two implementations.
 
-`build_store` is the only place that decides which one exists.
+`build_store` is the only place that decides which one exists. What it returns
+may be empty; `ingest.pipeline.open_store` returns one that is ready to search.
 """
 
 from __future__ import annotations
@@ -9,19 +10,17 @@ from lazyapply_core.config import Settings
 from lazyapply_core.store.base import VectorStore
 from lazyapply_core.store.memory import InMemoryStore
 
-#: One in-memory store per process, so `ingest` and `search` in the same CLI
-#: invocation see the same data. Used by tests and `--in-memory`.
-_SHARED_MEMORY_STORE: InMemoryStore | None = None
 
+def build_store(settings: Settings) -> VectorStore:
+    """The server at ``qdrant_url``, or a new, empty in-memory store.
 
-def build_store(settings: Settings, *, in_memory: bool = False) -> VectorStore:
-    if in_memory:
-        global _SHARED_MEMORY_STORE
-        if _SHARED_MEMORY_STORE is None:
-            _SHARED_MEMORY_STORE = InMemoryStore(
-                collection=settings.collection_version, alias=settings.collection_alias
-            )
-        return _SHARED_MEMORY_STORE
+    New on every call. One store used to be shared by the whole process, which
+    would go on serving evidence that had been edited since.
+    """
+    if not settings.qdrant_url:
+        return InMemoryStore(
+            collection=settings.collection_version, alias=settings.collection_alias
+        )
 
     from qdrant_client import QdrantClient
 

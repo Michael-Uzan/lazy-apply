@@ -101,7 +101,6 @@ def test_plan_prints_positions_and_a_key(seeded_cache) -> None:
             "--cache-dir",
             str(seeded_cache),
             "--fake",
-            "--in-memory",
         ],
     )
     assert result.exit_code == 0, result.stdout
@@ -131,7 +130,6 @@ def test_plan_key_is_identical_across_two_separate_runs(seeded_cache) -> None:
         "--cache-dir",
         str(seeded_cache),
         "--fake",
-        "--in-memory",
     ]
     first = runner.invoke(app, args)
     second = runner.invoke(app, args)
@@ -174,7 +172,6 @@ def test_plan_aborts_cleanly_when_an_employer_is_missing_from_the_profile(
             "--cache-dir",
             str(seeded_cache),
             "--fake",
-            "--in-memory",
         ],
     )
     assert result.exit_code == 1
@@ -215,7 +212,6 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
         "--cache-dir",
         str(seeded_cache),
         "--fake",
-        "--in-memory",
     ]
     result = runner.invoke(app, args)
     assert result.exit_code == 0, result.stdout
@@ -224,7 +220,7 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
     assert settings.composition_model == "claude-sonnet-4-5"
     assert settings.judgment_model != settings.composition_model
 
-    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    deps = build_deps(settings, fake=True, run=Run.off())
     profile = load_profile(settings.profile_path)
     evidence = tuple(load_evidence_dir(settings.evidence_dir))
     check = check_fit(
@@ -311,7 +307,6 @@ class TestComposeCommand:
                 "--top-k",
                 "5",
                 "--fake",
-                "--in-memory",
                 "--no-telemetry",
             ],
         )
@@ -364,7 +359,6 @@ class TestComposeCommand:
                 "--cache-dir",
                 str(seeded_cache),
                 "--fake",
-                "--in-memory",
                 "--no-telemetry",
             ],
         )
@@ -417,7 +411,6 @@ class TestComposeCommand:
                 "--top-k",
                 "5",
                 "--fake",
-                "--in-memory",
                 "--no-telemetry",
             ],
         )
@@ -461,7 +454,6 @@ class TestTheSpendGate:
                 "--top-k",
                 "5",
                 "--fake",
-                "--in-memory",
                 "--no-telemetry",
                 "--max-spend",
                 "0.0000001",
@@ -493,7 +485,6 @@ class TestTheSpendGate:
                 "--top-k",
                 "5",
                 "--fake",
-                "--in-memory",
                 "--no-telemetry",
             ],
         )
@@ -534,7 +525,6 @@ class TestTheBulletCache:
             "--top-k",
             "5",
             "--fake",
-            "--in-memory",
             "--no-telemetry",
         ]
 
@@ -568,7 +558,6 @@ class TestTheBulletCache:
                 "--top-k",
                 "5",
                 "--fake",
-                "--in-memory",
                 "--no-telemetry",
             ],
         )
@@ -641,7 +630,6 @@ def _cv_args(tmp_path: Path, out: Path | None = None) -> list[str]:
         "--top-k",
         "5",
         "--fake",
-        "--in-memory",
         "--no-telemetry",
     ]
 
@@ -661,7 +649,6 @@ def test_plan_lists_cut_positions_with_their_reason(seeded_cache, monkeypatch) -
             "--cache-dir",
             str(seeded_cache),
             "--fake",
-            "--in-memory",
         ],
     )
 

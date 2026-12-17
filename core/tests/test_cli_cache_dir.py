@@ -20,7 +20,7 @@ EXAMPLE = str(REPO_ROOT / "data/example")
 def run(command: str, *args: str, cache: Path) -> object:
     return runner.invoke(
         app,
-        [command, *args, "--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake", "--in-memory"],
+        [command, *args, "--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake"],
     )
 
 

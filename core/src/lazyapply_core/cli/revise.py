@@ -24,7 +24,6 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
     ProfileName,
     abort,
@@ -75,7 +74,6 @@ def moves(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """List what can be done to a stored CV. No model call."""
@@ -85,7 +83,7 @@ def moves(
     try:
         profile = load_profile(settings.profile_path)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
         menu = available_moves(plan_key, profile=profile, evidence=evidence, deps=deps)
     except USER_ERRORS as exc:
         raise abort(str(exc)) from exc
@@ -144,7 +142,6 @@ def revise(
     profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Revise a stored CV by one move, or undo the last revision.
@@ -168,7 +165,7 @@ def revise(
         profile = load_profile(settings.profile_path)
         pdf_path = _pdf_path(out, out_dir, plan_key, settings, profile)
         if undo:
-            deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+            deps = build_deps(settings, fake=fake, run=run)
             stored = undo_cv(plan_key, deps=deps, profile_id=profile.profile_id)
             pdf_path.write_bytes(stored.pdf)
             typer.echo(f"wrote {pdf_path}  (restored version {stored.version})")
@@ -178,7 +175,7 @@ def revise(
         revision = Revision.parse(target, move, term)
         assert_fonts_available()
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
         revised = revise_cv(plan_key, revision, profile=profile, evidence=evidence, deps=deps)
     except ValidationError as exc:
         raise abort(str(exc.errors()[0]["msg"]).removeprefix("Value error, ")) from exc

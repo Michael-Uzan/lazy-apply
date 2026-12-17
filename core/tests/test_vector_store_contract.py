@@ -188,6 +188,35 @@ class TestProfileScope:
         assert store.count() == 3
 
 
+def test_a_score_rounded_past_one_is_returned_as_one_in_memory() -> None:
+    """Catches a raw dot product: two unit vectors can multiply to a hair over
+    one, ``ScoredEvidence`` refuses that, and the whole search fails."""
+    store = InMemoryStore(collection="t", alias="t")
+    store.upsert((make_evidence("a", "alpha"),), ((1.0000001, 0.0),), profile_id=PROFILE)
+
+    (hit,) = store.search((1.0000001, 0.0), limit=1, profile_id=PROFILE)
+
+    assert hit.score == 1.0
+
+
+def test_a_score_rounded_past_one_is_returned_as_one_by_qdrant() -> None:
+    """Catches clamping in one store and not the other. The score is the one
+    Qdrant really returned for a vector searched against itself."""
+    from types import SimpleNamespace
+
+    from lazyapply_core.store.qdrant import QdrantStore
+
+    payload = make_evidence("a", "alpha").model_dump(mode="json")
+    found = SimpleNamespace(points=[SimpleNamespace(payload=payload, score=1.00000009)])
+    client: Any = SimpleNamespace(query_points=lambda **_: found)
+
+    (hit,) = QdrantStore(client=client, collection="t", alias="t").search(
+        (1.0, 0.0), limit=1, profile_id=PROFILE
+    )
+
+    assert hit.score == 1.0
+
+
 def test_ensure_collection_repoints_the_alias() -> None:
     """Catches an ensure_collection that creates the alias once and then
     leaves it on the old collection, so a version bump reads stale data."""

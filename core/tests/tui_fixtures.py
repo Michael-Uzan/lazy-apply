@@ -48,7 +48,7 @@ def make_session(cache: Path, *, opener: RecordingOpener) -> Session:
         settings=settings,
         profile=load_profile(settings.profile_path),
         evidence={ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)},
-        deps=build_deps(settings, fake=True, in_memory=True, run=Run.off()),
+        deps=build_deps(settings, fake=True, run=Run.off()),
         jobs=JobStore(cache / "jobs"),
         out_dir=cache / "out",
         top_k=5,

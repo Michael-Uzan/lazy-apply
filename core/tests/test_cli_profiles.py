@@ -96,12 +96,12 @@ def test_data_dir_is_exempt_from_the_id_check() -> None:
 def test_data_dir_needs_no_init(_own_home: Path) -> None:
     """Catches demanding a home for a run that names its own data, and then
     taking the home its cache created for one that ``init`` made."""
-    first = run("fit", STRONG, "--data-dir", str(EXAMPLE), "--fake", "--in-memory")
+    first = run("fit", STRONG, "--data-dir", str(EXAMPLE), "--fake")
     assert first.exit_code == 0, first.output
     assert _own_home.is_dir()
 
     refused(
-        run("fit", STRONG, "--fake", "--in-memory"),
+        run("fit", STRONG, "--fake"),
         f"no home folder at {_own_home}; run `lazyapply init` first",
     )
 
@@ -153,7 +153,7 @@ def test_eval_without_the_golden_set_says_it_needs_a_clone(
     add_profile(_own_home, "software")
     monkeypatch.setattr("lazyapply_core.cli.eval.DEFAULT_GOLDEN_PATH", tmp_path / "golden.yaml")
 
-    result = run("eval", *mode, "--fake", "--in-memory")
+    result = run("eval", *mode, "--fake")
 
     assert result.exit_code == 1
     assert "needs a clone of the repository" in result.output
@@ -170,7 +170,7 @@ def test_eval_on_a_profile_without_the_labelled_postings_is_one_sentence(
     folder = add_profile(_own_home, "software")
     shutil.rmtree(folder / "roles")
 
-    result = run("eval", *mode, "--fake", "--in-memory")
+    result = run("eval", *mode, "--fake")
 
     assert result.exit_code == 1
     assert isinstance(result.exception, SystemExit)
