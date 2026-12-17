@@ -28,7 +28,7 @@ from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import ingest as run_ingest
 from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.ingest.profile import profile_id_for
-from lazyapply_core.store import build_store
+from lazyapply_core.store import build_store, uses_server
 
 
 def ingest(
@@ -44,18 +44,18 @@ def ingest(
 
     try:
         embedder = build_embedder(settings, fake=fake, cache_dir=cache_dir, run=run)
-        store = build_store(settings)
+        store = build_store(settings, fake=fake)
         result = run_ingest(settings, embedder=embedder, store=store)
+        stored = store.count(profile_id=profile_id_for(settings))
     except (ParseError, ValueError, EmbeddingError) as exc:
         raise abort(str(exc)) from exc
 
     typer.echo(f"parsed    {result.blocks} blocks")
     typer.echo(f"embedded  {result.embedded} embedded")
     typer.echo(f"cached    {result.cached} cached")
-    if not settings.qdrant_url:
+    if not uses_server(settings, fake=fake):
         typer.echo("search    in memory, nothing to upload")
         return
-    stored = store.count(profile_id=profile_id_for(settings))
     typer.echo(f"stored    {stored} points in '{settings.collection_alias}'")
 
 
@@ -74,7 +74,7 @@ def search(
 
     try:
         embedder = build_embedder(settings, fake=fake, cache_dir=cache_dir, run=run)
-        store = open_store(settings, embedder=embedder)
+        store = open_store(settings, embedder=embedder, fake=fake)
         hits = store.search(
             embedder.embed_query(query), limit=limit, profile_id=profile_id_for(settings)
         )
@@ -82,7 +82,7 @@ def search(
         raise abort(str(exc)) from exc
 
     if not hits:
-        hint = " -- has `lazyapply ingest` been run?" if settings.qdrant_url else ""
+        hint = " -- has `lazyapply ingest` been run?" if uses_server(settings, fake=fake) else ""
         typer.echo(f"no results{hint}")
         return
 

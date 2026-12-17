@@ -23,7 +23,7 @@ from lazyapply_core.config import Settings
 from lazyapply_core.embed.cache import CachedEmbedder
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import profile_id_for
-from lazyapply_core.store import build_store
+from lazyapply_core.store import build_store, uses_server
 from lazyapply_core.store.base import VectorStore
 
 
@@ -60,14 +60,14 @@ def ingest(settings: Settings, *, embedder: CachedEmbedder, store: VectorStore) 
     )
 
 
-def open_store(settings: Settings, *, embedder: CachedEmbedder) -> VectorStore:
+def open_store(settings: Settings, *, embedder: CachedEmbedder, fake: bool) -> VectorStore:
     """A store that is ready to search for the profile in ``settings``.
 
     In memory it is filled here, every time, so an edit to the evidence counts
     on the next run. A server is left as ``lazyapply ingest`` last wrote it.
     """
-    store = build_store(settings)
-    if not settings.qdrant_url:
+    store = build_store(settings, fake=fake)
+    if not uses_server(settings, fake=fake):
         ingest(settings, embedder=embedder, store=store)
 
     return store

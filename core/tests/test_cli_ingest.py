@@ -13,6 +13,8 @@ from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
 from lazyapply_core.config import REPO_ROOT
+from lazyapply_core.embed.cache import CachedEmbedder
+from lazyapply_core.embed.fake import FakeEmbedder
 from lazyapply_core.store.memory import InMemoryStore
 
 runner = CliRunner()
@@ -57,9 +59,11 @@ class TestIngest:
         """Catches printing the in-memory line whatever the settings say."""
         monkeypatch.setenv("QDRANT_URL", "http://localhost:6333")
         server = InMemoryStore(collection="evidence_v2", alias="evidence")
-        monkeypatch.setattr("lazyapply_core.cli.ingest.build_store", lambda _: server)
+        embedder = CachedEmbedder(FakeEmbedder(dimensions=512), cache_dir=tmp_path)
+        monkeypatch.setattr("lazyapply_core.cli.ingest.build_store", lambda *_, **__: server)
+        monkeypatch.setattr("lazyapply_core.cli.ingest.build_embedder", lambda *_, **__: embedder)
 
-        result = run("ingest", cache=str(tmp_path))
+        result = runner.invoke(app, ["ingest", "--data-dir", EXAMPLE, "--cache-dir", str(tmp_path)])
 
         assert result.output.endswith("stored    8 points in 'evidence'\n")
         assert server.count() == 8

@@ -14,6 +14,14 @@ from lazyapply_core.domain import Evidence, ScoredEvidence
 from lazyapply_core.embed.base import Vector
 
 
+class StoreError(ValueError):
+    """The store cannot answer. The message is for the user.
+
+    A ``ValueError``, like ``HomeError``, because every command already turns
+    one into a single line.
+    """
+
+
 class VectorStore(Protocol):
     def ensure_collection(self, *, dimensions: int) -> None:
         """Create the collection and alias if absent. Must be idempotent —

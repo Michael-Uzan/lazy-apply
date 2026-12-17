@@ -82,7 +82,7 @@ def build_deps(settings: Settings, *, fake: bool, run: Run) -> Deps:
     embedder = build_embedder(settings, fake=fake, run=run)
     return Deps(
         embedder=embedder,
-        store=open_store(settings, embedder=embedder),
+        store=open_store(settings, embedder=embedder, fake=fake),
         extractor=build_extractor(settings, fake=fake, run=run),
         evaluator=build_evaluator(settings, fake=fake, run=run),
         composer=build_composer(settings, fake=fake, run=run),

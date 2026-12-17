@@ -53,7 +53,7 @@ def measure_cv(
     """
     fit_run = run_for("eval", settings, no_telemetry=no_telemetry)
     embedder = build_embedder(settings, fake=fake, run=fit_run)
-    store = open_store(settings, embedder=embedder)
+    store = open_store(settings, embedder=embedder, fake=fake)
 
     profile = load_profile(settings.profile_path)
     evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}

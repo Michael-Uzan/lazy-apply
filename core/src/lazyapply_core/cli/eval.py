@@ -219,7 +219,7 @@ def _measure(
     run: Run,
 ) -> tuple[list[RetrievalScore], list[MatchingScore], list[ThresholdMargin]]:
     embedder = build_embedder(settings, fake=fake, run=run)
-    store = open_store(settings, embedder=embedder)
+    store = open_store(settings, embedder=embedder, fake=fake)
 
     # Loaded once: the hard facts do not change between postings, and a
     # malformed profile.json should fail before any model call is paid for.

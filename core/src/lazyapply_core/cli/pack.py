@@ -53,7 +53,7 @@ def pack(
 
     try:
         embedder = build_embedder(settings, fake=fake, run=run)
-        store = open_store(settings, embedder=embedder)
+        store = open_store(settings, embedder=embedder, fake=fake)
 
         role = extract_role(
             role_file.read_text(),

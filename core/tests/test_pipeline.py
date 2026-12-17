@@ -142,7 +142,7 @@ class TestOpenStore:
     def test_without_a_url_the_store_is_in_memory_and_full(self, settings, embedder) -> None:
         """Catches handing back an empty store: every search would find nothing
         and every posting would read as a poor fit, with no error anywhere."""
-        opened = open_store(settings, embedder=embedder)
+        opened = open_store(settings, embedder=embedder, fake=True)
 
         assert isinstance(opened, InMemoryStore)
         assert opened.count(profile_id="dana-levi") == len(load_evidence_dir(settings.evidence_dir))
@@ -152,8 +152,8 @@ class TestOpenStore:
     ) -> None:
         """Catches filling the server on every command: it deletes and rewrites
         the profile's points, under a command that only meant to read them."""
-        monkeypatch.setattr("lazyapply_core.ingest.pipeline.build_store", lambda _: store)
+        monkeypatch.setattr("lazyapply_core.ingest.pipeline.build_store", lambda *_, **__: store)
         server = settings.model_copy(update={"qdrant_url": "http://localhost:6333"})
 
-        assert open_store(server, embedder=embedder) is store
+        assert open_store(server, embedder=embedder, fake=False) is store
         assert store.count() == 0

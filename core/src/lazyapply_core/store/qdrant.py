@@ -10,19 +10,25 @@ The only module that knows Qdrant exists. Two choices here are worth naming:
 - Reads and writes go through an alias, never the collection name. A reindex
   is a pointer swap: ``ensure_collection`` repoints the alias when
   ``collection_version`` moves, instead of leaving it on the old collection.
+
+Every method reports a server that is down, empty or unwilling as a
+``StoreError``. The server is the user's to start, so a stack trace through the
+HTTP client is the wrong answer to "Docker is not running".
 """
 
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from typing import Any
 
 from qdrant_client import QdrantClient, models
+from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from lazyapply_core.domain import Evidence, ScoredEvidence
 from lazyapply_core.embed.base import Vector
-from lazyapply_core.store.base import clamp_score
+from lazyapply_core.store.base import StoreError, clamp_score
 
 #: Fixed namespace so evidence_id -> point id is stable across machines and runs.
 _NAMESPACE = uuid.UUID("6f1d8b3a-6a1e-4f9f-9c3f-2b5f1a0d7e42")
@@ -33,12 +39,38 @@ def point_id(profile_id: str, evidence_id: str) -> str:
     return str(uuid.uuid5(_NAMESPACE, f"{profile_id}/{evidence_id}"))
 
 
+_NOT_FOUND = 404
+"""What the server answers for a collection that was never created."""
+
+
+@contextmanager
+def _as_store_error() -> Iterator[None]:
+    """Turn a failed request into one sentence.
+
+    Names the variable and not its value: the URL may carry a password.
+    """
+    try:
+        yield
+    except ResponseHandlingException as exc:
+        raise StoreError(
+            "cannot reach the Qdrant server at QDRANT_URL; "
+            "start it, or remove QDRANT_URL to search in memory"
+        ) from exc
+    except UnexpectedResponse as exc:
+        if exc.status_code == _NOT_FOUND:
+            raise StoreError(
+                "the Qdrant server holds no evidence yet; run `lazyapply ingest` first"
+            ) from exc
+        raise StoreError(f"the Qdrant server refused a request: HTTP {exc.status_code}") from exc
+
+
 class QdrantStore:
     def __init__(self, *, client: QdrantClient, collection: str, alias: str) -> None:
         self._client = client
         self._collection = collection
         self._alias = alias
 
+    @_as_store_error()
     def ensure_collection(self, *, dimensions: int) -> None:
         if not self._client.collection_exists(self._collection):
             self._client.create_collection(
@@ -84,6 +116,7 @@ class QdrantStore:
         )
         self._client.update_collection_aliases(change_aliases_operations=operations)
 
+    @_as_store_error()
     def upsert(
         self, evidence: Sequence[Evidence], vectors: Sequence[Vector], *, profile_id: str
     ) -> None:
@@ -98,6 +131,7 @@ class QdrantStore:
         if points:
             self._client.upsert(collection_name=self._alias, points=points, wait=True)
 
+    @_as_store_error()
     def search(self, vector: Vector, *, limit: int, profile_id: str) -> tuple[ScoredEvidence, ...]:
         hits = self._client.query_points(
             collection_name=self._alias,
@@ -111,6 +145,7 @@ class QdrantStore:
             for hit in hits
         )
 
+    @_as_store_error()
     def delete_profile(self, *, profile_id: str) -> None:
         self._client.delete(
             collection_name=self._alias,
@@ -118,12 +153,14 @@ class QdrantStore:
             wait=True,
         )
 
+    @_as_store_error()
     def count(self, *, profile_id: str | None = None) -> int:
         query_filter = None if profile_id is None else _profile_filter(profile_id)
         return self._client.count(
             collection_name=self._alias, count_filter=query_filter, exact=True
         ).count
 
+    @_as_store_error()
     def drop(self) -> None:
         if self._client.collection_exists(self._collection):
             self._client.delete_collection(self._collection)
