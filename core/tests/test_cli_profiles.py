@@ -40,7 +40,8 @@ def _commands(command: click.Command, path: str = "") -> Iterator[tuple[str, cli
 
 def test_every_command_with_data_dir_takes_profile() -> None:
     """Catches a command left behind: it would use the default profile and
-    offer no way to say otherwise."""
+    offer no way to say otherwise. ``init`` is the exception: its ``--profile``
+    names one to create."""
     options = {
         name: {opt for param in command.params for opt in param.opts}
         for name, command in _commands(typer.main.get_command(app))
@@ -48,7 +49,8 @@ def test_every_command_with_data_dir_takes_profile() -> None:
     with_data_dir = {name for name, opts in options.items() if "--data-dir" in opts}
 
     assert with_data_dir
-    assert with_data_dir == {name for name, opts in options.items() if "--profile" in opts}
+    with_profile = {name for name, opts in options.items() if "--profile" in opts}
+    assert with_profile == with_data_dir | {"init"}
 
 
 def test_a_named_profile_is_the_one_used(_own_home: Path) -> None:

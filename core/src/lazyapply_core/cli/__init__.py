@@ -15,6 +15,7 @@ from lazyapply_core.cli import eval as eval_cmd
 from lazyapply_core.cli import evidence, profile
 from lazyapply_core.cli import fit as fit_cmd
 from lazyapply_core.cli import ingest as ingest_cmd
+from lazyapply_core.cli import init as init_cmd
 from lazyapply_core.cli import pack as pack_cmd
 from lazyapply_core.cli import requirements as requirements_cmd
 from lazyapply_core.cli import revise as revise_cmd
@@ -29,6 +30,7 @@ app = typer.Typer(
 app.add_typer(evidence.app, name="evidence")
 app.add_typer(profile.app, name="profile")
 
+app.command("init")(init_cmd.init)
 app.command("embed")(embed_cmd.embed)
 app.command("ingest")(ingest_cmd.ingest)
 app.command("search")(ingest_cmd.search)
