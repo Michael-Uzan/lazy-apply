@@ -16,7 +16,7 @@ from typing import Annotated
 
 import typer
 
-from lazyapply_core.cli._application import save_application
+from lazyapply_core.applications import save_application
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,

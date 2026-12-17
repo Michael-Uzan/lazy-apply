@@ -14,6 +14,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from lazyapply_core.atomic import write_text_atomic
 from lazyapply_core.embed.base import Embedder, Vector
 from lazyapply_core.embed.tokens import estimate_tokens
 from lazyapply_core.hashing import content_hash
@@ -110,13 +111,9 @@ class CachedEmbedder:
         return self._dir / f"{content_hash(text)}.json"
 
     def _write(self, text: str, vector: Vector) -> None:
-        path = self._path(text)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Write to a temporary file and rename: an interrupted ingest leaves
-        # no half-written JSON that would fail to parse on the next run.
-        temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps(vector))
-        temp.replace(path)
+        # Atomic: an interrupted ingest leaves no half-written JSON that would
+        # fail to parse on the next run.
+        write_text_atomic(self._path(text), json.dumps(vector))
 
     def _read(self, text: str) -> Vector:
         return tuple(json.loads(self._path(text).read_text()))

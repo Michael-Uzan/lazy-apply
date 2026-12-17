@@ -1,0 +1,59 @@
+"""Builders for the TUI tests: a session over the example and the fakes.
+
+Pilot scenarios are ``async``; ``drive`` runs one from a plain test with
+``asyncio.run``, so the suite needs no async plugin for pytest.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+
+from lazyapply_core.config import load_settings
+from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.jobs.store import JobStore
+from lazyapply_core.service import build_deps
+from lazyapply_core.telemetry import Run
+from lazyapply_core.tui.session import Session
+from service_fixtures import EXAMPLE
+
+
+class RecordingOpener:
+    """Records what would have been opened, and opens nothing."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    def open(self, path: Path) -> None:
+        self.calls.append(("open", str(path)))
+
+    def reveal(self, path: Path) -> None:
+        self.calls.append(("reveal", str(path)))
+
+    def url(self, url: str) -> None:
+        self.calls.append(("url", url))
+
+
+def make_session(cache: Path, *, opener: RecordingOpener) -> Session:
+    """Fakes, the example profile, ``top_k=5``, and jobs and ``out/`` under ``cache``.
+
+    ``cache`` should be ``seeded_cache``, so extraction returns the committed
+    real requirements.
+    """
+    settings = load_settings(EXAMPLE, cache).model_copy(update={"out_dir": cache / "out"})
+
+    return Session(
+        settings=settings,
+        profile=load_profile(settings.profile_path),
+        evidence={ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)},
+        deps=build_deps(settings, fake=True, in_memory=True, run=Run.off()),
+        jobs=JobStore(cache / "jobs"),
+        top_k=5,
+        opener=opener,
+    )
+
+
+def drive(scenario: Callable[[], Awaitable[None]]) -> None:
+    asyncio.run(scenario())

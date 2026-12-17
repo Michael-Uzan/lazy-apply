@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 import pytest
 
 from claude_code_fixtures import FakeRunner, failed, ok
 from lazyapply_core.domain import RequirementCategory, RequirementKind
-from lazyapply_core.llm.base import ClaudeCodeError, RunResult
-from lazyapply_core.llm.claude_code import ClaudeCodeClient, ClaudeCodeResponse, subprocess_runner
+from lazyapply_core.llm.base import ClaudeCodeError, RunResult, UsageLimitError
+from lazyapply_core.llm.claude_code import (
+    ClaudeCodeClient,
+    ClaudeCodeResponse,
+    stop_running,
+    subprocess_runner,
+)
 from lazyapply_core.retrieve.schema import ExtractedRequirement, ExtractedRole
 
 RESULT = ExtractedRole(
@@ -205,6 +212,51 @@ class TestFailure:
             _parse(_client(runner, max_retries=1))
         assert len(runner.calls) == 2
 
+    def test_the_usage_limit_is_its_own_error(self) -> None:
+        """Catches the subscription limit retried as transient: it arrives as a
+        429, so five queued jobs would each hang through every backoff, and the
+        queue could never tell it apart from a failure and pause."""
+        runner = FakeRunner([failed("Claude AI usage limit reached|1765900800", status=429)])
+
+        with pytest.raises(UsageLimitError):
+            _parse(_client(runner, max_retries=3))
+        assert len(runner.calls) == 1
+
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "You've hit your session limit · resets 3:45pm",
+            "You've hit your weekly limit · resets Mon 9am",
+            "You've hit your Opus limit",
+            "You've hit your monthly spend limit · /usage-credits to raise it",
+            "You're out of usage credits. Run /usage-credits to keep using Claude Code",
+            "You're out of extra usage",
+        ],
+    )
+    def test_every_wording_of_the_limit_is_recognised(self, message: str) -> None:
+        """Catches markers that know one phrase: the CLI names the limit that
+        was hit, so "session limit" was retried three times and then failed
+        every waiting job. Wording from the 2.1.351 binary."""
+        runner = FakeRunner([failed(message, status=429)])
+
+        with pytest.raises(UsageLimitError):
+            _parse(_client(runner, max_retries=3))
+
+    def test_a_server_side_limit_says_it_is_not_the_usage_limit(self) -> None:
+        """Catches a bare "usage limit" match: the CLI's message for a busy
+        server contains those words, and would pause the queue for hours."""
+        busy = "Server is temporarily limiting requests (not your usage limit)"
+        runner = FakeRunner([failed(busy, status=429), ok(STRUCTURED)])
+
+        assert _parse(_client(runner, max_retries=1)).parsed_output == RESULT
+
+    def test_a_plain_rate_limit_is_still_retried(self) -> None:
+        """Catches the usage-limit check swallowing ordinary 429s, which do
+        recover after a backoff."""
+        runner = FakeRunner([failed("rate limited", status=429), ok(STRUCTURED)])
+
+        assert _parse(_client(runner, max_retries=1)).parsed_output == RESULT
+
 
 class TestSubprocessRunner:
     """The real runner, run against ``/usr/bin/env`` -- a local process, no
@@ -231,3 +283,21 @@ class TestSubprocessRunner:
         )
 
         assert "MAX_THINKING_TOKENS=0" in result.stdout
+
+    def test_stop_running_ends_a_call_in_progress(self) -> None:
+        """Catches a quit that leaves ``claude`` answering a question nobody
+        will read, on the owner's subscription."""
+        done: list[RunResult] = []
+        call = threading.Thread(
+            target=lambda: done.append(
+                subprocess_runner(["/bin/sleep", "20"], stdin="", timeout_s=30.0, env={})
+            )
+        )
+        call.start()
+        deadline = time.monotonic() + 10
+        while call.is_alive() and time.monotonic() < deadline:
+            stop_running()
+            call.join(0.05)
+
+        assert not call.is_alive()
+        assert done[0].exit_code != 0

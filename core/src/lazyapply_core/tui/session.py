@@ -1,0 +1,51 @@
+"""Everything a screen needs, built once per ``lazyapply tui`` run.
+
+Loaded objects, not paths, for the reason ``service/`` takes them: a screen
+calls the service and the queue, and neither should reload a profile per
+keypress. The ``Opener`` is the one thing a screen does to the world outside
+the terminal -- open a PDF, its folder, a link -- so it is a protocol, and a
+test records the calls instead of launching Preview.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from textual.screen import Screen
+
+from lazyapply_core.config import Settings
+from lazyapply_core.domain import Evidence, Job, Profile
+from lazyapply_core.jobs.store import JobStore
+from lazyapply_core.service import Deps
+
+
+class Opener(Protocol):
+    def open(self, path: Path) -> None:
+        """Open a file in its default application."""
+
+    def reveal(self, path: Path) -> None:
+        """Show a file in its folder."""
+
+    def url(self, url: str) -> None:
+        """Open a link in the browser."""
+
+
+@dataclass(frozen=True)
+class Session:
+    settings: Settings
+    profile: Profile
+    evidence: dict[str, Evidence]
+    deps: Deps
+    jobs: JobStore
+    top_k: int
+    opener: Opener
+
+
+def open_posting(screen: Screen[None], job: Job, opener: Opener) -> None:
+    """``l`` on any screen: the posting's link in the browser, or say there is none."""
+    if job.url is None:
+        screen.notify("no link was saved with this posting")
+        return
+    opener.url(job.url)

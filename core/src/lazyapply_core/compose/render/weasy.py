@@ -15,6 +15,7 @@ of silently mis-measuring a CV.
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from lazyapply_core.compose import layout
@@ -22,6 +23,7 @@ from lazyapply_core.compose.render._dyld_bootstrap import import_weasyprint
 from lazyapply_core.compose.render.measured import MeasuredBox, RenderedCv
 
 __all__ = [
+    "RENDER_LOCK",
     "FontUnavailableError",
     "MeasuredBox",
     "RenderedCv",
@@ -57,6 +59,17 @@ single-line box (16.87px = 12.65pt) happens to round to 1 line either way,
 which is exactly why this conversion is easy to ship broken and not notice."""
 
 
+RENDER_LOCK = threading.Lock()
+"""One process-wide lock around every WeasyPrint layout.
+
+The TUI lets a revision run while the queue renders another job's CV (spec,
+"A revision while the queue runs"), so two threads can reach WeasyPrint at
+once. Its thread-safety is not documented, and a race would show up as a crash
+or a mis-measured page that no test reproduces. Rendering takes well under a
+second and model calls dominate, so serialising it costs nothing a user sees.
+One lock, not one per caller, because the shared state is WeasyPrint's."""
+
+
 class FontUnavailableError(RuntimeError):
     """The configured font is not installed on this machine."""
 
@@ -67,18 +80,21 @@ def render_pdf(html: str) -> RenderedCv:
     Returns the PDF bytes, the page count, the height of every element
     carrying a ``data-budget`` attribute, and the URLs of every link.
     """
-    document = HTML(string=html).render(font_config=FontConfiguration())
-    boxes: list[MeasuredBox] = []
-    links: set[str] = set()
-    for page in document.pages:
-        boxes.extend(_measure(page))
-        links.update(_links(page))
-    return RenderedCv(
-        pdf=document.write_pdf() or b"",
-        page_count=len(document.pages),
-        boxes=tuple(boxes),
-        links=frozenset(links),
-    )
+    with RENDER_LOCK:
+        document = HTML(string=html).render(font_config=FontConfiguration())
+        boxes: list[MeasuredBox] = []
+        links: set[str] = set()
+        for page in document.pages:
+            boxes.extend(_measure(page))
+            links.update(_links(page))
+        rendered = RenderedCv(
+            pdf=document.write_pdf() or b"",
+            page_count=len(document.pages),
+            boxes=tuple(boxes),
+            links=frozenset(links),
+        )
+
+    return rendered
 
 
 def _measure(page: Any) -> list[MeasuredBox]:
@@ -164,10 +180,11 @@ def assert_fonts_available() -> None:
 
 
 def _text_width(span_html: str) -> float:
-    page = (
-        HTML(string=f"<html><body>{span_html}</body></html>")
-        .render(font_config=FontConfiguration())
-        .pages[0]
-    )
+    with RENDER_LOCK:
+        page = (
+            HTML(string=f"<html><body>{span_html}</body></html>")
+            .render(font_config=FontConfiguration())
+            .pages[0]
+        )
     widths = [float(box.width) for box in _walk(page._page_box) if getattr(box, "text", None)]
     return widths[0] if widths else 0.0

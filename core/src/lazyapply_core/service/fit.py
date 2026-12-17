@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from lazyapply_core.domain import Evidence, FitReport, Profile, Role
+from lazyapply_core.domain import Evidence, FitReport, Profile, Progress, Role, Stage, no_progress
 from lazyapply_core.evaluate import evaluate_fit
 from lazyapply_core.ingest.profile import profile_version
 from lazyapply_core.retrieve import extract_role
@@ -36,6 +36,7 @@ def check_fit(
     evidence: dict[str, Evidence],
     deps: Deps,
     top_k: int,
+    progress: Progress = no_progress,
 ) -> FitCheck:
     """Extract the posting's requirements, retrieve evidence from this
     profile only, judge it, and compute the verdict.
@@ -44,7 +45,9 @@ def check_fit(
         ExtractionError, EmbeddingError, EvaluationError, CitationError: see
             ``USER_ERRORS``.
     """
+    progress(Stage.EXTRACTING)
     role = extract_role(role_text, extractor=deps.extractor, cache_dir=deps.roles_cache)
+    progress(Stage.RETRIEVING)
     pack = build_pack(
         role,
         embedder=deps.embedder,
@@ -52,6 +55,7 @@ def check_fit(
         top_k=top_k,
         profile_id=profile.profile_id,
     )
+    progress(Stage.JUDGING)
     report = evaluate_fit(
         role,
         pack,

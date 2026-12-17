@@ -19,7 +19,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
-from lazyapply_core.cli._application import find_application
+from lazyapply_core.applications import find_application
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,

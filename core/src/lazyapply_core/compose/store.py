@@ -37,12 +37,12 @@ and a pointer that is not a number (``ValueError``). Catching bare
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from lazyapply_core.atomic import write_text_atomic
 from lazyapply_core.domain import CvContent, CvManifest
 
 _PDF = "cv.pdf"
@@ -99,6 +99,10 @@ class CvStore:
 
         return number
 
+    def pdf_path(self, plan_key: str, version: int) -> Path:
+        """Where version ``version``'s PDF lives, for a viewer to open in place."""
+        return self._directory / plan_key / f"v{version}" / _PDF
+
     def versions(self, plan_key: str) -> tuple[int, ...]:
         """The complete versions of ``plan_key``, oldest first."""
         folder = self._directory / plan_key
@@ -128,9 +132,7 @@ class CvStore:
 
     def _point(self, folder: Path, number: int) -> None:
         """Move ``current`` in one step, so a reader never sees half a number."""
-        scratch = folder / f"{_CURRENT}.tmp"
-        scratch.write_text(str(number))
-        os.replace(scratch, folder / _CURRENT)
+        write_text_atomic(folder / _CURRENT, str(number))
 
 
 def _numbers(folder: Path) -> list[int]:

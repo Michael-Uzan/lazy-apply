@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from lazyapply_core.atomic import write_text_atomic
 from lazyapply_core.domain import Requirement, RequirementKind, Role
 from lazyapply_core.hashing import content_hash, normalize
 from lazyapply_core.retrieve.base import ExtractionError, Extractor
@@ -54,10 +55,8 @@ def _extract_and_cache(role_text: str, extractor: Extractor, path: Path) -> Extr
     extracted = extractor.extract(role_text)
     _validate(extracted)
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(extracted.model_dump_json(indent=2))
-    temp.replace(path)
+    write_text_atomic(path, extracted.model_dump_json(indent=2))
+
     return extracted
 
 

@@ -11,7 +11,7 @@ a tailored one-page CV when you do. When you don't, it says so instead.
   the verdict is reproducible, testable offline, and explainable.
 
 > **Status:** the fit engine and the CV composer are built, and run on your Claude Code
-> subscription. A terminal UI is next.
+> subscription, from the command line or the terminal UI.
 
 ## How it works
 
@@ -56,7 +56,7 @@ page, and trims it to exactly one.
 | ⚖️ | Claude `claude-haiku-4-5` | judges each requirement, writes CV prose |
 | 🔁 | LangGraph | the CV pipeline, with its one repair loop |
 | 📄 | WeasyPrint | PDF rendering, with real measured layout |
-| ✅ | pytest · ruff · mypy strict | 800+ offline tests, no API key |
+| ✅ | pytest · ruff · mypy strict | 1,300+ offline tests, no API key |
 
 ## Run it
 
@@ -83,7 +83,20 @@ uv run lazyapply cost   # what it all cost
 **No keys? No Docker?** Add `--fake --in-memory` to `ingest`, `fit` or `cv`. Fake models run
 the whole pipeline offline and free, but their judgments are wiring only: the fake gives
 strong-match a BORDERLINE, so `cv` writes nothing unless you also pass `--top-k 5`.
-`uv run pytest` runs the suite: offline, about thirty seconds.
+`uv run pytest` runs the suite: offline, about a minute.
+
+## The terminal UI
+
+```bash
+uv run lazyapply tui --data-dir ../data/example   # add --fake --in-memory --top-k 5 to try it offline
+```
+
+<img src="docs/images/tui-dashboard.png" alt="The dashboard: a list of pasted postings with title, company and status, such as writing bullets, ready to review, exported and doesn't fit with 5 gaps." width="760">
+
+Paste postings with `n` and keep working: they run one at a time, and the queue survives a quit.
+`enter` opens the result. A CV can be revised line by line, undone, redone and exported; a
+posting that does not fit shows its gaps. **Deep** mode waits for your review before writing to
+`out/`, **quick** mode exports at once.
 
 ## Example
 
@@ -150,27 +163,15 @@ evidence. Employer, title and dates come from `profile.json`.
 ### ❌ Not a fit: Embedded Firmware Engineer, medical devices
 
 ```
-Requirements
-- 5+ years of embedded C/C++ firmware development
-- Deep experience with ARM Cortex-M microcontrollers and RTOS
-- IEC 62304 / FDA Class III regulatory experience
-- B.Sc. in Electrical Engineering or Computer Engineering
-```
-
-```
 $ uv run lazyapply fit ../data/example/roles/bad-match.txt
 verdict   SKIP              coverage 0%      score 0/100
 none      ee_ce_degree  [must-have]
           The candidate holds a B.Sc. in Computer Science, not a degree in
           electrical engineering or computer engineering.
-
-$ uv run lazyapply cv ../data/example/roles/bad-match.txt
-error: the verdict is skip, so there is no CV to write -- run `lazyapply fit`
-to see which must-haves are unmet
 ```
 
-No CV, and no model was asked to write one. Instead of a weak application, you get the gap
-list.
+`lazyapply cv` refuses this one, and no model is asked to write it. Instead of a weak
+application, you get the gap list.
 
 ## The verdict
 
@@ -213,22 +214,14 @@ A second run of the same posting reuses the cache: 28.5s and $0.035 become 3.2s 
 
 ## Revising a CV
 
-`cv` prints a `plan_key`. `moves <plan_key>` lists what you may change: shorten a line, push a
-term your evidence backs, swap the example, rewrite, or drop. `revise` applies one. Each revision
-is a new version that passes the same checks, `--undo` goes back, and no free text reaches a model.
+Shorten a line, push a term your evidence backs, swap the example, rewrite, or drop. Each
+revision is a new version that passes the same checks, and no free text reaches a model. Do it
+in the terminal UI, or with `moves <plan_key>` and `revise` (`cv` prints the key).
 
-```bash
-uv run lazyapply revise <plan_key> --target bullet:northwind-trading:2 --move shorter
-```
+## Where things are
 
-## Layout
-
-```
-core/        the engine: ingest, embed, retrieve, evaluate, compose, evals, CLI
-data/        your real evidence, gitignored
-  example/   the committed, fictional sample
-docs/        designs, diagrams, and the deep dive
-```
+The engine is in `core/`, the sample in `data/example/`. The rest of `data/` is yours and
+gitignored, as are the pasted postings in `jobs/` and the CVs in `out/`.
 
 **Want the details?** [docs/how-it-works.md](docs/how-it-works.md) covers the evidence format,
 retrieval scores, evals, cost, and every design decision.

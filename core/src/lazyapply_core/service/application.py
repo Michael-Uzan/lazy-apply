@@ -8,7 +8,7 @@ the PDF under the candidate's own name, a copy of the posting, and a
 
 This module is only the names and the record. It reads no path and writes no
 file: choosing a folder means looking at what is already on disk, which is
-the CLI's business (``cli/_application.py``), the same line ``service/``
+``applications.py``'s business, the same line ``service/``
 draws everywhere else.
 
 An empty slug is a real answer here, not an error. A title written wholly in
@@ -69,3 +69,7 @@ class ApplicationRecord(BaseModel):
     posting_file: str
     created: str
     """ISO date the folder was first written."""
+
+    url: str | None = None
+    """The posting online, when the TUI was given one. ``lazyapply cv`` reads
+    a file and has none."""

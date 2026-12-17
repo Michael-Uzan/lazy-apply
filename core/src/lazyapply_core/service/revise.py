@@ -12,7 +12,9 @@ A revision is a new version, never an edit: undo is moving the pointer, costs
 nothing and returns the earlier PDF byte for byte. It goes to the version this
 one was revised *from* (``CvManifest.parent``), not to the number below it --
 after v1 -> v2 -> undo -> v3 the number below v3 is a revision the user took
-back.
+back. Redo is the mirror: the *newest* version whose parent is the live one,
+so after v1 -> v2, undo, v3, undo, redo goes to v3 and not to the abandoned v2.
+Both are read from the manifests on disk, so they survive a restart.
 
 Takes loaded ``Profile`` and evidence, like the rest of ``service/``. WeasyPrint
 is imported inside ``_fit``, as ``compose.nodes.render`` does, so importing the
@@ -125,6 +127,32 @@ def undo_cv(plan_key: str, *, deps: Deps) -> StoredCv:
         raise RevisionRefused(
             f"version {live.manifest.parent}, which this was revised from, can no longer be read"
         )
+
+    return restored
+
+
+def redo_cv(plan_key: str, *, deps: Deps) -> StoredCv:
+    """Make live the newest version revised from the live one.
+
+    No model call and nothing written but the pointer, like undo.
+
+    Raises:
+        RevisionRefused: there is no CV, or no version was revised from the
+            live one.
+    """
+    live = current_cv(plan_key, deps=deps)
+    children = [
+        number
+        for number in deps.cvs.versions(plan_key)
+        if (stored := deps.cvs.get(plan_key, number)) is not None
+        and stored.manifest.parent == live.version
+    ]
+    if not children:
+        raise RevisionRefused("this is the newest version of the CV, so there is nothing to redo")
+
+    restored = deps.cvs.checkout(plan_key, max(children))
+    if restored is None:
+        raise RevisionRefused(f"version {max(children)} can no longer be read")
 
     return restored
 

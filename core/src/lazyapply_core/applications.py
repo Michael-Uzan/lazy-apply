@@ -2,8 +2,14 @@
 
 ``service/application.py`` decides what a folder is called. Deciding whether
 that name is free means looking at ``out/``, and ``service/`` reads no paths,
-so the looking lives here beside ``_shared.py`` with the other things only
-commands need.
+so the looking lives here. It sat in ``cli/`` until the TUI's queue needed it
+too: ``jobs/`` exports, and nothing outside ``cli/`` may import from it.
+
+``export_cv`` builds its record from a stored CV alone. A deep-mode job is
+exported after review, often in a later session, when no fit check is in
+memory; the manifest carries the role, so nothing else is needed. Its
+``posting_file`` is ``posting.txt`` because there was never a file, only a
+paste.
 
 A folder is identified by the ``role_id`` in its ``role.json``, not by its
 name. Two postings can slug to the same name (the same company hiring the same
@@ -21,6 +27,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from lazyapply_core.compose.store import CvStore, StoredCv
+from lazyapply_core.domain import Verdict
 from lazyapply_core.service import ApplicationRecord, FitCheck, folder_name, pdf_file_name
 
 RECORD_FILE = "role.json"
@@ -96,6 +104,7 @@ def save_application(
         role_id=role.role_id,
         posting_file=posting_file,
         created=earlier.created if earlier else date.today().isoformat(),
+        url=earlier.url if earlier else None,  # a cv re-run keeps the TUI's link
     )
 
     return write_application(
@@ -105,3 +114,55 @@ def save_application(
         posting=role.raw_text,
         record=record,
     )
+
+
+def export_cv(
+    stored: StoredCv, *, profile_name: str, out_dir: Path, url: str | None = None
+) -> Path:
+    """Write ``stored``'s PDF into its posting's folder. Returns the PDF's path.
+
+    The same folder ``save_application`` claims for the same posting, found by
+    ``role_id``, so a re-export replaces the PDF in place. ``url`` is the
+    posting's link; an export without one keeps the link already recorded.
+    """
+    role = stored.manifest.role
+    folder = claim_folder(out_dir, folder_name(role, Path(POSTING_FILE).stem), role.role_id)
+    earlier = _read_record(folder)
+    record = ApplicationRecord(
+        title=role.title,
+        company=role.company,
+        verdict=Verdict.GENERATE.value,
+        plan_key=stored.manifest.plan_key,
+        role_id=role.role_id,
+        posting_file=earlier.posting_file if earlier else POSTING_FILE,
+        created=earlier.created if earlier else date.today().isoformat(),
+        url=url or (earlier.url if earlier else None),
+    )
+
+    return write_application(
+        folder,
+        pdf=stored.pdf,
+        pdf_name=pdf_file_name(profile_name),
+        posting=role.raw_text,
+        record=record,
+    )
+
+
+def held_version(pdf: Path, plan_key: str, *, live: int, cvs: CvStore) -> int | None:
+    """Which stored version of ``plan_key`` the exported file holds, by its bytes.
+
+    Not read from a record, because several things write that file: every job
+    with the same posting shares the folder, and so does ``lazyapply revise``.
+    The bytes are the one account that cannot be out of date. ``live`` is
+    tried first, so two identical versions count as exported. ``None`` when
+    the file is another CV, or gone.
+    """
+    try:
+        held = pdf.read_bytes()
+    except OSError:
+        return None
+    for number in sorted(cvs.versions(plan_key), key=lambda n: (n != live, -n)):
+        if cvs.pdf_path(plan_key, number).read_bytes() == held:
+            return number
+
+    return None

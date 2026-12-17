@@ -5,6 +5,9 @@
 # Generated CVs: real contact details, one folder per application
 /out/
 
+# The TUI's queue: pasted postings, one folder per job
+/jobs/
+
 # Secrets
 .env
 

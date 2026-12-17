@@ -11,14 +11,14 @@ runs through CV composition: **the model writes prose, code owns every fact and 
 layout.**
 
 Phase 1 (fit engine) and Phase 2 (CV composer) are built. The project is local-first: it runs on
-the user's own Claude Code subscription, and a TUI is next. There is no API and no web app.
+the user's own Claude Code subscription, from the CLI or the TUI. There is no API and no web app.
 
 ## Stack
 
 Python 3.12 · uv workspace · pydantic v2 + pydantic-settings · LangGraph · typer ·
 Qdrant (vectors) · Voyage `voyage-3-lite` (embeddings) · Claude (`claude-opus-5` extraction,
 `claude-haiku-4-5` judgment and composition), called through `claude -p` by default or the
-Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · pytest · ruff · mypy (strict)
+Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · Textual (TUI) · pytest · ruff · mypy (strict)
 
 ## Structure
 
@@ -45,7 +45,15 @@ core/src/lazyapply_core/
   evals/          golden set, recall@k, MRR
   service/        the pipeline as plain functions: check_fit, plan_cv, generate_cv, revise_cv, undo_cv,
                   available_moves. Takes text and loaded objects, returns domain types, prints
-                  nothing. The CLI is a caller
+                  nothing. The CLI and the TUI are callers
+  applications.py the out/ folder of one application: claim, write, find, export a stored CV
+  atomic.py       write-then-replace, for the caches and job.json: two threads may write at once
+  jobs/           pasted postings on disk (jobs/<id>/posting.txt + job.json), the state table, and
+                  run_job: one posting through fit, CV and export. No screen, prints nothing
+  tui/            Textual screens: dashboard, paste, fit result, failed, review/. queue.py runs
+                  the jobs, reviser.py the moves, both on background.py's threads, which a quit drops.
+                  Screens decide nothing the service or the state table decides. Text from a posting
+                  or a model reaches a widget through theme.styled or markup=False, never as markup
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service
@@ -59,7 +67,7 @@ docs/             phase designs, superpowers/specs, superpowers/plans
 All from `core/`. There is no installed `lazyapply` binary — it runs through uv.
 
 ```
-uv run pytest                     the suite — offline, no key, about thirty seconds
+uv run pytest                     the suite — offline, no key, about a minute
 uv run ruff check .               lint
 uv run ruff format --check .      formatting
 uv run mypy                       strict, src only
@@ -74,6 +82,7 @@ uv run lazyapply cv <role.txt>    render the tailored CV to out/<company>-<title
                                   posting and a role.json beside it (gitignored; --out FILE bypasses)
 uv run lazyapply moves <key>      what may be changed on a stored CV (key is printed by cv)
 uv run lazyapply revise <key> --target bullet:<position>:<i> --move shorter   or --undo
+uv run lazyapply tui              paste postings into a queue, then review, revise and export
 uv run lazyapply eval             recall@k and MRR over the golden set
 uv run lazyapply eval --cv        the CV assertions: facts, coverage, pages, cache hits, and every
                                   offered revision move accepted
@@ -102,7 +111,7 @@ and anyone who clones it does the same. A hosted API and web app were dropped. E
 own spec and gates:
 
 1. Claude Code backend — built (`llm/`)
-2. TUI (Textual): the CV, the revision moves, undo, open the PDF, next posting
+2. TUI — built (`jobs/`, `tui/`): paste queue, review, revise, undo/redo, export
 3. `~/LazyApply` home folder, `lazyapply init`, Qdrant local mode, `uv tool install` from GitHub
 4. Inbox batch run: postings pasted into `inbox/` → fit each → CV where it fits → `out/<date>/`
 5. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

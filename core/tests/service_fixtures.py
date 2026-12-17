@@ -3,10 +3,23 @@
 import dataclasses
 from pathlib import Path
 
+from lazyapply_core.cli._shared import current_month
 from lazyapply_core.config import REPO_ROOT, load_settings
+from lazyapply_core.domain import Move, Revision, Target, TargetKind
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
-from lazyapply_core.service import Deps, FitCheck, build_deps, check_fit
+from lazyapply_core.service import (
+    Deps,
+    FitCheck,
+    Moves,
+    available_moves,
+    build_deps,
+    check_fit,
+    generate_cv,
+    redo_cv,
+    revise_cv,
+    undo_cv,
+)
 from lazyapply_core.telemetry import Run
 
 EXAMPLE = REPO_ROOT / "data/example"
@@ -68,3 +81,52 @@ def fit_for(
         top_k=5,
     )
     return check, deps, counting
+
+
+class Started:
+    """A stored CV, and the objects every revision call needs."""
+
+    def __init__(self, cache: Path) -> None:
+        self.fit: FitCheck
+        self.deps: Deps
+        self.composer: CountingComposer
+        self.fit, self.deps, self.composer = fit_for(EXAMPLE, cache, "strong-match.txt")
+        self.key = generate_cv(self.fit, deps=self.deps, now=current_month()).plan_key
+
+    def revise(self, revision: Revision):
+        return revise_cv(
+            self.key,
+            revision,
+            profile=self.fit.profile,
+            evidence=self.fit.evidence,
+            deps=self.deps,
+        )
+
+    def undo(self):
+        return undo_cv(self.key, deps=self.deps)
+
+    def redo(self):
+        return redo_cv(self.key, deps=self.deps)
+
+    def moves(self) -> Moves:
+        return available_moves(
+            self.key, profile=self.fit.profile, evidence=self.fit.evidence, deps=self.deps
+        )
+
+    def current(self) -> int:
+        stored = self.deps.cvs.get(self.key)
+        assert stored is not None
+        return stored.version
+
+    def bullet(self, move: Move, *, term: str | None = None, job: int = 0) -> Revision:
+        """A revision of the first line of the ``job``-th employer."""
+        stored = self.deps.cvs.get(self.key)
+        assert stored is not None
+        first = stored.content.experience[job].bullets[0]
+        position = self.fit.evidence[first.evidence_ids[0]].position_id
+        target = Target(kind=TargetKind.BULLET, position_id=position, index=0)
+
+        return Revision(target=target, move=move, term=term)
+
+    def calls(self) -> int:
+        return self.composer.revisions

@@ -27,6 +27,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from lazyapply_core.atomic import write_text_atomic
 from lazyapply_core.compose.schema import (
     ComposedBullet,
     ComposedSummary,
@@ -55,9 +56,8 @@ class BulletCache:
             return None
 
     def put(self, key: str, bullets: PositionBullets) -> None:
-        """Store ``bullets`` under ``key``, creating the directory if needed."""
-        self._directory.mkdir(parents=True, exist_ok=True)
-        self._path(key).write_text(bullets.model_dump_json(indent=2))
+        """Store ``bullets`` under ``key`` in one step, creating the directory if needed."""
+        write_text_atomic(self._path(key), bullets.model_dump_json(indent=2))
 
     def _path(self, key: str) -> Path:
         return self._directory / f"{key}.json"
@@ -79,8 +79,7 @@ class TitleCache:
             return None
 
     def put(self, key: str, picked: PickedTitle) -> None:
-        self._directory.mkdir(parents=True, exist_ok=True)
-        (self._directory / f"{key}.json").write_text(picked.model_dump_json(indent=2))
+        write_text_atomic(self._directory / f"{key}.json", picked.model_dump_json(indent=2))
 
 
 class ProjectRankCache:
@@ -99,8 +98,7 @@ class ProjectRankCache:
             return None
 
     def put(self, key: str, ranked: RankedProjects) -> None:
-        self._directory.mkdir(parents=True, exist_ok=True)
-        (self._directory / f"{key}.json").write_text(ranked.model_dump_json(indent=2))
+        write_text_atomic(self._directory / f"{key}.json", ranked.model_dump_json(indent=2))
 
 
 class RevisionCache:
@@ -136,5 +134,4 @@ class RevisionCache:
             return None
 
     def _write(self, key: str, value: BaseModel) -> None:
-        self._directory.mkdir(parents=True, exist_ok=True)
-        (self._directory / f"{key}.json").write_text(value.model_dump_json(indent=2))
+        write_text_atomic(self._directory / f"{key}.json", value.model_dump_json(indent=2))
