@@ -11,12 +11,13 @@ runs through CV composition: **the model writes prose, code owns every fact and 
 layout.**
 
 Phase 1 (fit engine) and Phase 2 (CV composer) are built. The project is local-first: it runs on
-the user's own Claude Code subscription, from the CLI or the TUI. There is no API and no web app.
+the user's own Claude Code subscription, from the CLI or the TUI, and keeps everything the user owns
+in `~/LazyApply`. There is no API and no web app.
 
 ## Stack
 
 Python 3.12 · uv workspace · pydantic v2 + pydantic-settings · LangGraph · typer ·
-Qdrant (vectors) · Voyage `voyage-3-lite` (embeddings) · Claude (`claude-opus-5` extraction,
+In-memory vector search, Qdrant server optional · Voyage `voyage-3-lite` (embeddings) · Claude (`claude-opus-5` extraction,
 `claude-haiku-4-5` judgment and composition), called through `claude -p` by default or the
 Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · Textual (TUI) · pytest · ruff · mypy (strict)
 
@@ -24,14 +25,19 @@ Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · Textual (TUI) · p
 
 ```
 core/src/lazyapply_core/
+  home.py         where ~/LazyApply is (LAZYAPPLY_HOME moves it), and which profile is chosen
+  scaffold.py     the files `init` creates, each once, never overwritten; evidence_guide.md is one
+  checks.py       what `init` reports: renderer, claude, keys. No model call, never shows a key
   config.py       settings, thresholds, model ids — every knob lives here
   hashing.py      the two hashes: evidence content, and role identity
   domain/         pure types. Imports no sibling package, touches no network
-  ingest/         evidence markdown -> blocks -> Evidence, profile loading
+  ingest/         evidence markdown -> blocks -> Evidence, profile loading, open_store (a store ready
+                  to search)
   llm/            who answers a model call: build_client picks claude -p (ClaudeCodeClient,
                   isolated from the user's Claude Code settings, thinking off) or the SDK
   embed/          Embedder protocol, Voyage client, content-hash cache
-  store/          VectorStore protocol, Qdrant, in-memory. Every call is scoped to one profile_id
+  store/          VectorStore protocol: in memory by default, Qdrant when QDRANT_URL is set, never
+                  with --fake. Every call is scoped to one profile_id
   retrieve/       role -> Requirement[] (cached), per-requirement search -> EvidencePack
   evaluate/       judge, verify grounding, compute the verdict in pure code. Judgments
                   cache per exact prompt, so one question gets one answer
@@ -58,13 +64,15 @@ core/src/lazyapply_core/
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service
 core/evals/       golden.yaml
-data/             GITIGNORED real career data. data/example/ is committed and runnable
+data/example/     the committed, runnable sample; the wheel carries it for `init`. The rest of data/ is
+                  gitignored, and real career data belongs in ~/LazyApply
 docs/             phase designs, superpowers/specs, superpowers/plans
 ```
 
 ## Commands
 
-All from `core/`. There is no installed `lazyapply` binary — it runs through uv.
+All from `core/`, through uv. Users install the tool instead; a clone and an install share
+`~/LazyApply`, so set `LAZYAPPLY_HOME` to a scratch folder when trying things out.
 
 ```
 uv run pytest                     the suite — offline, no key, about a minute
@@ -74,12 +82,15 @@ uv run mypy                       strict, src only
 ```
 
 ```
-uv run lazyapply ingest           parse, embed and upsert evidence
+uv run lazyapply init             create ~/LazyApply and a profile, check what is missing; safe to rerun
+uv run lazyapply profile list     the profiles, * on the default; `profile use <name>` changes it
+uv run lazyapply ingest           parse and embed evidence; upsert it when QDRANT_URL is set
 uv run lazyapply search "react"   semantic search over stored evidence
 uv run lazyapply fit <role.txt>   the verdict, with citations and gaps
 uv run lazyapply plan <role.txt>  what the composer would be asked to write, and the cache key
-uv run lazyapply cv <role.txt>    render the tailored CV to out/<company>-<title>/<name>.pdf, with the
-                                  posting and a role.json beside it (gitignored; --out FILE bypasses)
+uv run lazyapply cv <role.txt>    render the tailored CV to out/<profile>/<company>-<title>/<name>.pdf
+                                  in the home folder, with the posting and a role.json beside it
+                                  (--out FILE bypasses)
 uv run lazyapply moves <key>      what may be changed on a stored CV (key is printed by cv)
 uv run lazyapply revise <key> --target bullet:<position>:<i> --move shorter   or --undo
 uv run lazyapply tui              paste postings into a queue, then review, revise and export
@@ -89,8 +100,8 @@ uv run lazyapply eval --cv        the CV assertions: facts, coverage, pages, cac
 uv run lazyapply cost             spend, from the telemetry log
 ```
 
-Add `--fake` to any command that would call a model, `--in-memory` to skip Qdrant, and
-`--data-dir ../data/example` to run against the committed sample.
+Add `--fake` to any command that would call a model. Commands use the default profile, or
+`--profile <name>`, or `--data-dir ../data/example` for the committed sample.
 
 `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` must pass
 before every commit.
@@ -112,6 +123,7 @@ own spec and gates:
 
 1. Claude Code backend — built (`llm/`)
 2. TUI — built (`jobs/`, `tui/`): paste queue, review, revise, undo/redo, export
-3. `~/LazyApply` home folder, `lazyapply init`, Qdrant local mode, `uv tool install` from GitHub
+3. Home folder — built (`home.py`, `scaffold.py`): `~/LazyApply`, several profiles, `lazyapply init`,
+   in-memory search with no Docker, `uv tool install` from GitHub
 4. Inbox batch run: postings pasted into `inbox/` → fit each → CV where it fits → `out/<date>/`
 5. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

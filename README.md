@@ -19,7 +19,7 @@ a tailored one-page CV when you do. When you don't, it says so instead.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/setup-dark.svg">
-  <img alt="Evidence markdown files are parsed into blocks, composed into text, sent to the Voyage API which returns a 512-float vector, and stored in Qdrant. Separately, profile.json is validated and kept verbatim on disk, never embedded." src="docs/diagrams/setup-light.svg">
+  <img alt="Evidence markdown files are parsed into blocks, composed into text, sent to the Voyage API which returns a 512-float vector, and stored in the vector store. Separately, profile.json is validated and kept verbatim on disk, never embedded." src="docs/diagrams/setup-light.svg">
 </picture>
 
 Each `##` block in your evidence files is embedded and stored. `profile.json` is never
@@ -29,7 +29,7 @@ embedded: it is read verbatim when needed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/check-dark.svg">
-  <img alt="role.txt goes to Claude Opus 5 which returns a requirement list. Each requirement is embedded by Voyage and searched against Qdrant to build an EvidencePack. The pack plus profile.json go to Claude Haiku 4.5, which returns a status per requirement. Our own code then verifies the citations and computes the verdict, producing a FitReport." src="docs/diagrams/check-light.svg">
+  <img alt="role.txt goes to Claude Opus 5 which returns a requirement list. Each requirement is embedded by Voyage and searched in the vector store to build an EvidencePack. The pack plus profile.json go to Claude Haiku 4.5, which returns a status per requirement. Our own code then verifies the citations and computes the verdict, producing a FitReport." src="docs/diagrams/check-light.svg">
 </picture>
 
 Retrieval decides what evidence exists. The model decides whether it is enough. Code decides
@@ -50,46 +50,42 @@ page, and trims it to exactly one.
 | | Tool | Job |
 |---|---|---|
 | 🐍 | Python 3.12 · uv · pydantic v2 | the engine, typed end to end |
-| 🧭 | Qdrant | vector store for evidence blocks |
+| 🧭 | in memory, or [Qdrant](docs/how-it-works.md#where-evidence-is-searched) | vector store for evidence blocks |
 | 🔢 | Voyage `voyage-3-lite` | embeddings, 512-dim |
 | 🧠 | Claude `claude-opus-5` | reads the posting into requirements, once per role, cached |
 | ⚖️ | Claude `claude-haiku-4-5` | judges each requirement, writes CV prose |
 | 🔁 | LangGraph | the CV pipeline, with its one repair loop |
 | 📄 | WeasyPrint | PDF rendering, with real measured layout |
-| ✅ | pytest · ruff · mypy strict | 1,300+ offline tests, no API key |
+| ✅ | pytest · ruff · mypy strict | 1,500+ offline tests, no API key |
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/), Docker, and [Claude Code](https://claude.com/claude-code) logged in: every model call runs through `claude -p` on your subscription. On macOS, also `brew install pango gdk-pixbuf libffi` for the PDF renderer.
+Needs [uv](https://docs.astral.sh/uv/) and [Claude Code](https://claude.com/claude-code) logged in: every model call runs through `claude -p` on your subscription. On macOS, also `brew install pango gdk-pixbuf libffi` for the PDF renderer.
 
 ```bash
-cp .env.example .env      # add VOYAGE_API_KEY; or MODEL_BACKEND=api plus ANTHROPIC_API_KEY
-docker compose up -d      # Qdrant on http://localhost:6333/dashboard
-uv sync
-cd core
+uv tool install "git+https://github.com/Michael-Uzan/lazy-apply#subdirectory=core"
+lazyapply init                                       # creates ~/LazyApply, says what is missing
+lazyapply tui --profile dana-levi --fake --top-k 5   # try the fictional sample, offline and free
 ```
 
-Run it on the committed sample, a fictional candidate and two job postings:
+Fake models run the whole pipeline, but their judgments are wiring only. For real ones, put a
+[Voyage](https://dashboard.voyageai.com) key in `~/LazyApply/.env`, write your evidence as
+`~/LazyApply/EVIDENCE.md` describes, and run `lazyapply tui`. To upgrade: `uv tool upgrade
+lazyapply-core`.
+
+Every step is a command too. On the sample and its two job postings:
 
 ```bash
-uv run lazyapply ingest --data-dir ../data/example
-uv run lazyapply fit    --data-dir ../data/example ../data/example/roles/strong-match.txt
-uv run lazyapply fit    --data-dir ../data/example ../data/example/roles/bad-match.txt
-uv run lazyapply cv     --data-dir ../data/example ../data/example/roles/strong-match.txt
-uv run lazyapply eval   --data-dir ../data/example --sweep   # retrieval quality, threshold sweep
-uv run lazyapply cost   # what it all cost
+cd ~/LazyApply/profiles/dana-levi/roles
+lazyapply fit strong-match.txt --profile dana-levi   # the verdict, with citations
+lazyapply cv  strong-match.txt --profile dana-levi   # the PDF, in ~/LazyApply/out/
+lazyapply cost                                       # what it all cost
 ```
 
-**No keys? No Docker?** Add `--fake --in-memory` to `ingest`, `fit` or `cv`. Fake models run
-the whole pipeline offline and free, but their judgments are wiring only: the fake gives
-strong-match a BORDERLINE, so `cv` writes nothing unless you also pass `--top-k 5`.
-`uv run pytest` runs the suite: offline, about a minute.
+**From a clone:** `uv sync`, `cd core`, then `uv run lazyapply … --data-dir ../data/example`. `uv run
+pytest` runs the suite: offline, about a minute.
 
 ## The terminal UI
-
-```bash
-uv run lazyapply tui --data-dir ../data/example   # add --fake --in-memory --top-k 5 to try it offline
-```
 
 <img src="docs/images/tui-dashboard.png" alt="The dashboard: a list of pasted postings with title, company and status, such as writing bullets, ready to review, exported and doesn't fit with 5 gaps." width="760">
 
@@ -146,14 +142,14 @@ Requirements
 ```
 
 ```
-$ uv run lazyapply fit ../data/example/roles/strong-match.txt
+$ lazyapply fit strong-match.txt
 verdict   GENERATE          coverage 100%    score 100/100
 strong    api_design  [must-have]
           Designed and shipped a federated GraphQL layer unifying multiple services.
           → ev_northwind__graphql-federation-across-four-services
 ```
 
-`lazyapply cv` writes the page to `out/<company>-<title>/Dana Levi.pdf`, beside the posting and a `role.json`. The top of it:
+`lazyapply cv` writes the page to `out/dana-levi/<company>-<title>/Dana Levi.pdf`, beside the posting and a `role.json`. The top of it:
 
 <img src="docs/images/cv-example-top.png" alt="Top of the generated one-page CV for Dana Levi: contact line, a summary, and Experience bullets for Northwind Trading and Orchid Labs, such as reducing time-to-interactive from 4.2s to 900ms." width="640">
 
@@ -163,7 +159,7 @@ evidence. Employer, title and dates come from `profile.json`.
 ### ❌ Not a fit: Embedded Firmware Engineer, medical devices
 
 ```
-$ uv run lazyapply fit ../data/example/roles/bad-match.txt
+$ lazyapply fit bad-match.txt
 verdict   SKIP              coverage 0%      score 0/100
 none      ee_ce_degree  [must-have]
           The candidate holds a B.Sc. in Computer Science, not a degree in
@@ -220,8 +216,10 @@ in the terminal UI, or with `moves <plan_key>` and `revise` (`cv` prints the key
 
 ## Where things are
 
-The engine is in `core/`, the sample in `data/example/`. The rest of `data/` is yours and
-gitignored, as are the pasted postings in `jobs/` and the CVs in `out/`.
+Everything of yours is in `~/LazyApply`, readable only by you: `profiles/<name>/` with your facts
+and evidence, `out/<name>/` with the CVs, `jobs/` with pasted postings, and `.env` with your key.
+Keep one profile per kind of role: `init --profile <name>` adds one, `profile use <name>` sets the
+default. In this repository, the engine is in `core/` and the sample in `data/example/`.
 
 **Want the details?** [docs/how-it-works.md](docs/how-it-works.md) covers the evidence format,
 retrieval scores, evals, cost, and every design decision.

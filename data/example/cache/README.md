@@ -10,10 +10,11 @@ from the extraction. Committing it means a reviewer can clone the repo and
 run `lazyapply eval` against the real requirement ids without an Anthropic
 key and without paying for an extraction that has already been done.
 
-Seed a working cache from them:
+Seed a working cache from them, after `lazyapply init` has created a private
+`~/LazyApply`:
 
 ```bash
-mkdir -p .cache && cp -r data/example/cache/roles .cache/
+mkdir -p ~/LazyApply/.cache && cp -r data/example/cache/roles ~/LazyApply/.cache/
 ```
 
 Delete a file to force a re-extraction. If a posting is reworded its hash

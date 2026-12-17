@@ -27,7 +27,7 @@ run `python docs/diagrams/build.py` to rebuild both themes.</sub>
 
 | Concern | Choice | Why |
 |---|---|---|
-| Vector DB | Qdrant | Free locally and hosted; HNSW tuning, payload filters, collection aliases |
+| Vector store | In memory; Qdrant optional | A profile is a few dozen blocks, so there is nothing to run or install |
 | Embeddings | Voyage `voyage-3-lite` (512-dim) | ~$0.02/1M tokens; no heavyweight local dependency |
 | Extraction | `claude-opus-5` | Highest-leverage call; runs once per role and is cached |
 | Judgment | `claude-haiku-4-5` | Repeated, well-structured task over pre-retrieved evidence |
@@ -59,7 +59,7 @@ else in the suite is platform-independent.
 
 ## The example data
 
-Your own career evidence lives in `data/` and never reaches this repository.
+Your own career evidence lives in `~/LazyApply` and never reaches this repository.
 `data/example/` exists so anyone can clone this and run it — including
 `data/example/cache/`, which holds the two real Opus extractions so
 `lazyapply eval` runs against the requirement ids the labels refer to without
@@ -90,7 +90,7 @@ a fit report can be checked by eye.
 
 ## Profile: the hard facts
 
-`data/profile.json` holds what must never be generated — dates, degrees,
+`profile.json` holds what must never be generated — dates, degrees,
 titles, links. It is injected verbatim into every prompt and never passes
 through retrieval, so it cannot be hallucinated. Validated strictly on load.
 
@@ -120,14 +120,52 @@ must-have, and left out relevant jobs that nothing cited.
 invalidates cached fit reports when a fact changes, but not when the file is
 merely reformatted.
 
+## The home folder
+
+Everything the user owns is in `~/LazyApply`, or wherever `LAZYAPPLY_HOME` points. An
+installed tool lives in uv's own folder, where an upgrade may delete it, so
+nothing is kept beside the code.
+
+```
+~/LazyApply/
+  .env                 the Voyage key, and optional settings
+  default-profile      the profile used when none is named
+  profiles/<name>/     profile.json, evidence/*.md
+  jobs/                the TUI queue; each job names its profile
+  out/<name>/          one folder per application
+  .cache/              extractions, vectors, judgments, stored CVs, the usage log
+```
+
+A profile is one way of presenting the same person, so one home holds several.
+The name of the folder must equal the `profile_id` inside it: a copied folder
+that kept its old id would share a queue and a cache with the original.
+Commands take `--profile <name>`, or `--data-dir <folder>` for a profile that
+lives elsewhere, such as `data/example` in a clone.
+
+## Where evidence is searched
+
+In memory, by default. Each command fills a store from the evidence files and
+the embedding cache, so unchanged evidence costs no request, and an edit counts
+on the next run with no `ingest` to forget.
+
+Qdrant's local mode was the first plan. It keeps its data without a server, but
+one process locks the folder: with the TUI open, `lazyapply cv` in a second
+terminal failed.
+
+A Qdrant server is optional. Run `docker compose up -d` in a clone, set
+`QDRANT_URL=http://localhost:6333` in `~/LazyApply/.env`, and run `lazyapply
+ingest` after each edit. `--fake` runs never touch the server, because their
+vectors are hashes and would replace the real ones.
+
 ## What lands in Qdrant
 
-One evidence block becomes one point. Collection `evidence_v1`, 512-dim,
-cosine, reached through the alias `evidence`.
+This applies only when `QDRANT_URL` is set. One evidence block becomes one
+point. Collection `evidence_v2`, 512-dim, cosine, reached through the alias
+`evidence`.
 
 ```json
 {
-  "id": "23c802b4-1f8f-5d02-b37f-10b74e5ba500",
+  "id": "81f1cd44-29a4-5b17-853e-5efa02c19978",
   "vector": [-0.017, 0.0026, 0.0607, 0.0104, "... 508 more"],
   "payload": {
     "evidence_id":   "ev_orchid__python-etl-for-clinical-data",
@@ -138,15 +176,16 @@ cosine, reached through the alias `evidence`.
     "company": "Orchid Labs", "role": "Software Engineer",
     "start": "2018-09", "end": "2022-02",
     "tags": ["python", "etl", "postgresql", "data-engineering"],
-    "source_file": "orchid.md"
+    "source_file": "orchid.md",
+    "profile_id": "dana-levi"
   }
 }
 ```
 
 Three choices worth noting:
 
-- **The id is `uuid5(fixed_namespace, evidence_id)`.** Qdrant takes UUIDs or
-  integers, not slugs. Deriving it deterministically means re-running ingest
+- **The id is `uuid5(fixed_namespace, "profile_id/evidence_id")`.** Qdrant takes
+  UUIDs or integers, not slugs. Deriving it deterministically means re-running ingest
   replaces the point instead of adding a duplicate.
 - **The whole Evidence is the payload.** Search returns usable objects, not
   ids needing a second lookup against the markdown.
@@ -154,8 +193,9 @@ Three choices worth noting:
   embedded; `body` is what a human reads. Keeping both makes "why did this
   match?" answerable.
 
-`tags`, `company` and `source_file` carry keyword indexes, so filtered search
-(e.g. evidence from one employer) does not scan the collection.
+`profile_id`, `tags`, `company` and `source_file` carry keyword indexes, so a
+filtered search does not scan the collection. Every search filters on
+`profile_id`: one collection holds every profile.
 
 ## Reading a job posting
 
@@ -423,7 +463,7 @@ golden.yaml                      the system
 All ten firmware requirements carry it. No block in the collection is
 relevant to any of them.
 
-This matters because **retrieval always returns something** — ask Qdrant for
+This matters because **retrieval always returns something** — ask the store for
 firmware evidence and it hands back the three least-irrelevant blocks it
 owns. Scoring those as misses would read as recall 11/21 and blame retrieval
 for a question nobody asked it.
