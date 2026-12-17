@@ -130,3 +130,25 @@ class TestCaching:
         second = FakeExtractor(extracted(req("react")))
         extract_role(ROLE_TEXT, extractor=second, cache_dir=tmp_path)
         assert second.calls == 0
+
+    def test_an_unstored_extraction_leaves_no_file(self, tmp_path: Path) -> None:
+        """Catches a canned extraction written under the posting's own hash: the
+        next real run would trust it and judge requirements nobody asked for."""
+        canned = FakeExtractor(extracted(req("canned")))
+        extract_role(ROLE_TEXT, extractor=canned, cache_dir=tmp_path, store=False)
+        assert list(tmp_path.rglob("*")) == []
+
+        real = FakeExtractor(ExtractedRole(title="Real", company=None, requirements=[req("react")]))
+        assert extract_role(ROLE_TEXT, extractor=real, cache_dir=tmp_path).title == "Real"
+
+    def test_an_unstored_run_still_reads_what_is_stored(self, tmp_path: Path) -> None:
+        """Catches turning the cache off altogether: a ``--fake`` run over the
+        committed extractions has to see their real requirement ids."""
+        extract_role(
+            ROLE_TEXT, extractor=FakeExtractor(extracted(req("react"))), cache_dir=tmp_path
+        )
+        canned = FakeExtractor(extracted(req("canned")))
+
+        role = extract_role(ROLE_TEXT, extractor=canned, cache_dir=tmp_path, store=False)
+
+        assert [r.id for r in role.requirements] == ["react"]

@@ -234,6 +234,7 @@ def _measure(
             posting_text(settings.roles_dir, case.role),
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
+            store=not fake,
         )
         pack = build_pack(
             role,

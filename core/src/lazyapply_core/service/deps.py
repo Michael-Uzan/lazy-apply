@@ -73,7 +73,8 @@ class Deps:
 
     fake: bool
     """True when no provider is called. The fake composer makes no request, so
-    there is nothing for a cache to save and no hit to log."""
+    there is nothing for a cache to save and no hit to log, and the fake
+    extractor's answer is never stored."""
 
 
 def build_deps(settings: Settings, *, fake: bool, run: Run) -> Deps:

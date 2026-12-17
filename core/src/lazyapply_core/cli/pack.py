@@ -59,6 +59,7 @@ def pack(
             role_file.read_text(),
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
+            store=not fake,
         )
         evidence_pack = build_pack(
             role,

@@ -48,6 +48,7 @@ def requirements(
             role_file.read_text(),
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
+            store=not fake,
         )
     except ExtractionError as exc:
         raise abort(str(exc)) from exc
