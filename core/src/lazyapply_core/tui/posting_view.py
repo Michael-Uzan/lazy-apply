@@ -21,7 +21,7 @@ from textual.widgets import Static
 from lazyapply_core.domain import Job
 from lazyapply_core.tui.paste import MODE_WORDS
 from lazyapply_core.tui.session import Opener, open_posting
-from lazyapply_core.tui.theme import PALETTE
+from lazyapply_core.tui.theme import PALETTE, styled
 
 
 class PostingView(ModalScreen[None]):
@@ -60,8 +60,8 @@ class PostingView(ModalScreen[None]):
             box.border_title = "the posting (it has run, so it can only be read)"
             yield Static(mode, id="view-mode")
             with VerticalScroll(id="view-text"):
-                yield Static(escape(self._posting), id="view-posting", markup=True)
-            yield Static(link, id="view-link")
+                yield Static(self._posting, id="view-posting", markup=False)
+            yield Static(styled(link), id="view-link")
             yield Static(keys, id="view-keys")
 
     def on_mount(self) -> None:

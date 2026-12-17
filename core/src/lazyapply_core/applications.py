@@ -27,7 +27,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from lazyapply_core.compose.store import StoredCv
+from lazyapply_core.compose.store import CvStore, StoredCv
 from lazyapply_core.domain import Verdict
 from lazyapply_core.service import ApplicationRecord, FitCheck, folder_name, pdf_file_name
 
@@ -146,3 +146,23 @@ def export_cv(
         posting=role.raw_text,
         record=record,
     )
+
+
+def held_version(pdf: Path, plan_key: str, *, live: int, cvs: CvStore) -> int | None:
+    """Which stored version of ``plan_key`` the exported file holds, by its bytes.
+
+    Not read from a record, because several things write that file: every job
+    with the same posting shares the folder, and so does ``lazyapply revise``.
+    The bytes are the one account that cannot be out of date. ``live`` is
+    tried first, so two identical versions count as exported. ``None`` when
+    the file is another CV, or gone.
+    """
+    try:
+        held = pdf.read_bytes()
+    except OSError:
+        return None
+    for number in sorted(cvs.versions(plan_key), key=lambda n: (n != live, -n)):
+        if cvs.pdf_path(plan_key, number).read_bytes() == held:
+            return number
+
+    return None

@@ -19,6 +19,7 @@ from textual.widgets import Static
 from lazyapply_core.domain import Job
 from lazyapply_core.tui.fit_look import matches_view, summary_line, title_line
 from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.theme import styled
 
 
 class FitResultScreen(Screen[None]):
@@ -39,7 +40,7 @@ class FitResultScreen(Screen[None]):
         self._job = job
 
     def compose(self) -> ComposeResult:
-        yield Static(f"{title_line(self._job)}\n{summary_line(self._job)}", id="bar")
+        yield Static(styled(f"{title_line(self._job)}\n{summary_line(self._job)}"), id="bar")
         with VerticalScroll(id="result") as result:
             result.border_title = "what the posting asks for"
             yield Static(matches_view(self._job, self._session.evidence), id="matches")

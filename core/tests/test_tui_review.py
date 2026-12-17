@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import shutil
+import threading
 from datetime import datetime
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from lazyapply_core.domain import Job, JobState, Mode, Move
 from lazyapply_core.jobs.run import run_job
 from lazyapply_core.jobs.states import advance
+from lazyapply_core.service import revise_cv, undo_cv
 from lazyapply_core.service.stored import current_cv
+from lazyapply_core.tui import reviser as reviser_module
 from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.review.rows import RowKind
 from lazyapply_core.tui.review.screen import ReviewScreen
@@ -52,7 +58,10 @@ class Harness:
         self.session = make_session(cache, opener=self.opener)
         self.job = _ready(self.session, url)
         self.app = LazyApplyApp(self.session)
-        self.screen = ReviewScreen(self.session, self.job)
+        self.screen = self.review(self.job)
+
+    def review(self, job: Job) -> ReviewScreen:
+        return ReviewScreen(self.session, job, self.app.reviser)
 
     def bar(self) -> str:
         return self.screen.bar_text()
@@ -65,9 +74,14 @@ class Harness:
         raise AssertionError(f"no bullet offers {move}")
 
 
-async def _settle(harness: Harness, pilot: object) -> None:
-    await harness.app.workers.wait_for_complete()
-    await pilot.pause()  # type: ignore[attr-defined]
+async def _settle(harness: Harness, pilot: Any) -> None:
+    """Until no revision and no job is running, and the screens caught up."""
+    for _ in range(1000):
+        await pilot.pause(0.02)
+        if not harness.app.queue.busy and not harness.app.reviser.running:
+            await pilot.pause()
+            return
+    raise AssertionError("the app never went idle")
 
 
 def test_a_move_makes_a_new_version_and_undo_redo_move_it(seeded_cache: Path) -> None:
@@ -211,3 +225,101 @@ def test_l_opens_the_postings_link_and_says_when_there_is_none(seeded_cache: Pat
     drive(lambda: scenario(without))
     assert with_link.opener.calls == [("url", LINK)]
     assert without.opener.calls == []
+
+
+def test_redo_to_a_shorter_cv_keeps_a_row_selected(seeded_cache: Path) -> None:
+    """Catches the old row number reselected after a reload: redoing a drop
+    from the last row asked for a row that no longer exists and closed the app."""
+    harness = Harness(seeded_cache)
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            await harness.app.push_screen(harness.screen)
+            harness.screen.select(harness.first_bullet_offering(Move.DROP))
+            await pilot.press("x")
+            await _settle(harness, pilot)
+            await pilot.press("u")
+            await _settle(harness, pilot)
+            harness.screen.select_row(len(harness.screen.rows) - 1)
+            await pilot.press("U")
+            await _settle(harness, pilot)
+            assert "v2 revised from v1" in harness.bar()
+
+    drive(scenario)
+
+
+def test_a_move_outlives_its_screen_and_blocks_a_second_one(
+    seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches "busy" kept on the screen: after ``esc`` and reopening, a second
+    move started from v1 too and silently undid the first, and the reopened
+    screen never showed the first one's result."""
+    harness = Harness(seeded_cache)
+    release = threading.Event()
+    calls: list[str] = []
+
+    def held(*args: Any, **kwargs: Any) -> Any:
+        calls.append("revise")
+        release.wait(10)
+        return revise_cv(*args, **kwargs)
+
+    monkeypatch.setattr(reviser_module, "revise_cv", held)
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            await harness.app.push_screen(harness.screen)
+            harness.screen.select(harness.first_bullet_offering(Move.SHORTER))
+            await pilot.press("s", "escape")
+            harness.screen = harness.review(harness.job)
+            await harness.app.push_screen(harness.screen)
+            harness.screen.select(harness.first_bullet_offering(Move.DROP))
+            await pilot.press("x")
+            await pilot.pause()
+            release.set()
+            await _settle(harness, pilot)
+            assert "v2 revised from v1" in harness.bar()
+
+    drive(scenario)
+    assert calls == ["revise"]
+
+
+def test_the_bar_reads_what_out_really_holds(seeded_cache: Path) -> None:
+    """Catches the exported version taken from this job's record alone: the
+    same posting pasted twice shares one folder, so another job's export
+    changed the file while this bar still said "exported"."""
+    harness = Harness(seeded_cache)
+    deps = harness.session.deps
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            await harness.app.push_screen(harness.screen)
+            harness.screen.select(harness.first_bullet_offering(Move.SHORTER))
+            await pilot.press("s")
+            await _settle(harness, pilot)
+            await pilot.press("p")
+            await pilot.pause()
+            assert "✓ exported" in harness.bar()
+            exported = harness.session.jobs.get(harness.job.job_id)
+            assert exported is not None
+            assert exported.exported_path is not None
+            assert exported.plan_key is not None
+            target = Path(exported.exported_path)
+
+            first = undo_cv(exported.plan_key, deps=deps)
+            target.write_bytes(first.pdf)
+            await pilot.press("U")
+            await pilot.pause()
+            assert "v2 not exported" in harness.bar()
+            assert "holds v1" in harness.bar()
+
+            target.write_bytes(b"%PDF another CV")
+            await pilot.press("u", "U")
+            await pilot.pause()
+            assert "holds another CV" in harness.bar()
+
+            target.unlink()
+            await pilot.press("u", "U")
+            await pilot.pause()
+            assert "not exported yet" in harness.bar()
+
+    drive(scenario)

@@ -7,7 +7,7 @@ only what is live -- whether the worker runs, why it is paused, which stage
 the running job is in -- and none of it needs to survive a restart.
 
 The loop is ``next_queued`` -> RUNNING -> ``run_job`` -> save, until nothing
-is queued. Two ways out besides an empty queue:
+is queued. Two ways to pause besides an empty queue:
 
 - **The usage limit.** Every waiting job would hit it too, so the running job
   goes back to ``queued`` and the queue pauses with the reason on a banner.
@@ -15,12 +15,16 @@ is queued. Two ways out besides an empty queue:
 - **A pause by hand.** Checked between jobs: the running one finishes,
   because stopping a thread mid-call would leave it ``running``.
 
+Quitting is neither: the running job is dropped where it stands and nothing
+more is saved (``background.py``), so the next start finds it ``running`` and
+runs it again.
+
 Thread rules. ``kick`` runs on the UI thread only, and so does the end of
 every worker (``_finished``, posted back as a message), so whether a worker
 is live is decided in one thread. A paste that lands just as the worker finds
 the queue empty is therefore not stranded: the finish handler kicks again.
-The worker talks to the screens only through ``QueueChanged`` messages, which
-Textual lets any thread post.
+The worker talks to the screens only through messages, which any thread may
+post.
 
 Two writers, one file. The owner may switch a job's mode (``t``) or edit a
 waiting posting (``e``) while the worker saves the same ``job.json``. Every
@@ -35,17 +39,14 @@ from __future__ import annotations
 
 import threading
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from textual.message import Message
 
 from lazyapply_core.domain import Job, JobState, Mode, Stage
 from lazyapply_core.jobs.run import UsageLimitReached, run_job
 from lazyapply_core.jobs.states import advance, annotate
+from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.session import Session
-
-if TYPE_CHECKING:
-    from textual.app import App
 
 PAUSED_BY_HAND = "queue paused"
 """The banner when the owner pressed ``p``."""
@@ -62,8 +63,8 @@ class QueueFinished(Message):
 class QueueRunner:
     """Owned by the app. ``busy`` while a worker runs."""
 
-    def __init__(self, app: App[None], session: Session) -> None:
-        self._app = app
+    def __init__(self, background: Background, session: Session) -> None:
+        self._background = background
         self._session = session
         self.paused_reason: str | None = None
         self.busy = False
@@ -81,15 +82,15 @@ class QueueRunner:
         if self._session.jobs.next_queued(self._session.profile.profile_id) is None:
             return
         self.busy = True
-        self._app.run_worker(self._drain, thread=True, exclusive=True, group="queue")
+        self._background.run(self._drain)
 
     def pause(self) -> None:
         self.paused_reason = PAUSED_BY_HAND
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
 
     def resume(self) -> None:
         self.paused_reason = None
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
         self.kick()
 
     def finished(self) -> None:
@@ -106,7 +107,7 @@ class QueueRunner:
                 return None
             switched = annotate(job, mode=mode)
             self._session.jobs.save(switched)
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
 
         return switched
 
@@ -119,7 +120,7 @@ class QueueRunner:
                 return False
             self._session.jobs.replace_posting(job_id, posting)
             self._session.jobs.save(annotate(job, url=url))
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
 
         return True
 
@@ -133,20 +134,20 @@ class QueueRunner:
             self._session.jobs.save(
                 advance(job, JobState.QUEUED, error=None, started_at=None, finished_at=None)
             )
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
         self.kick()
 
         return True
 
     def _drain(self) -> None:
         try:
-            while self.paused_reason is None:
+            while self.paused_reason is None and not self._background.stopping:
                 started = self._start_next()
                 if started is None:
                     return
                 self._run_one(*started)
         finally:
-            self._app.post_message(QueueFinished())
+            self._background.post(QueueFinished())
 
     def _start_next(self) -> tuple[Job, str] | None:
         """Take the oldest queued job, mark it running and read its posting,
@@ -164,7 +165,7 @@ class QueueRunner:
                 posting = ""
                 running = advance(running, JobState.FAILED, error=f"posting unreadable: {exc}")
                 jobs.save(running)
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
 
         return running, posting
 
@@ -175,7 +176,7 @@ class QueueRunner:
 
         def progress(stage: Stage) -> None:
             self._stages[job_id] = stage
-            self._app.post_message(QueueChanged())
+            self._background.post(QueueChanged())
 
         def mode_now() -> Mode:
             latest = self._session.jobs.get(job_id)
@@ -205,12 +206,14 @@ class QueueRunner:
 
     def _save(self, job: Job) -> None:
         """Save the worker's record without undoing a mode switched meanwhile."""
+        if self._background.stopping:
+            return
         with self._lock:
             latest = self._session.jobs.get(job.job_id)
             if latest is not None and latest.mode is not job.mode:
                 job = annotate(job, mode=latest.mode)
             self._session.jobs.save(job)
-        self._app.post_message(QueueChanged())
+        self._background.post(QueueChanged())
 
 
 def _stamp() -> str:

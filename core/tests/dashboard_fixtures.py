@@ -54,9 +54,8 @@ class Harness:
 
     async def settle(self, pilot: Any) -> None:
         """Until the queue is idle: a finished worker may start another."""
-        for _ in range(50):
-            await self.app.workers.wait_for_complete()
-            await pilot.pause()
+        for _ in range(1000):
+            await pilot.pause(0.02)
             if not self.app.queue.busy:
                 return
         raise AssertionError("the queue never went idle")

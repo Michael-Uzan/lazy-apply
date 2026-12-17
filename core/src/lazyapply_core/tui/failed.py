@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from rich.markup import escape
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import VerticalScroll
@@ -20,6 +19,7 @@ from lazyapply_core.domain import Job
 from lazyapply_core.tui.fit_look import title_line
 from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.theme import styled
 
 
 class FailedScreen(Screen[None]):
@@ -42,10 +42,10 @@ class FailedScreen(Screen[None]):
         self._queue = queue
 
     def compose(self) -> ComposeResult:
-        yield Static(title_line(self._job), id="bar")
+        yield Static(styled(title_line(self._job)), id="bar")
         with VerticalScroll(id="why") as why:
             why.border_title = "what went wrong"
-            yield Static(escape(self._job.error or "no reason was kept"), id="error")
+            yield Static(self._job.error or "no reason was kept", id="error", markup=False)
         yield Static("r retry   l open posting   esc back", id="keys")
 
     def action_retry(self) -> None:

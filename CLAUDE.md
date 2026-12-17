@@ -50,8 +50,10 @@ core/src/lazyapply_core/
   atomic.py       write-then-replace, for the caches and job.json: two threads may write at once
   jobs/           pasted postings on disk (jobs/<id>/posting.txt + job.json), the state table, and
                   run_job: one posting through fit, CV and export. No screen, prints nothing
-  tui/            Textual screens: dashboard, paste, fit result, failed, review/. queue.py is the one
-                  worker thread. Screens decide nothing the service or the state table decides
+  tui/            Textual screens: dashboard, paste, fit result, failed, review/. queue.py runs
+                  the jobs, reviser.py the moves, both on background.py's threads, which a quit drops.
+                  Screens decide nothing the service or the state table decides. Text from a posting
+                  or a model reaches a widget through theme.styled or markup=False, never as markup
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service

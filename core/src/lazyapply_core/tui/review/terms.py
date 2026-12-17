@@ -28,7 +28,7 @@ class TermPicker(ModalScreen[str | None]):
         self._terms = terms
 
     def compose(self) -> ComposeResult:
-        picker = OptionList(*self._terms)
+        picker = OptionList(*self._terms, markup=False)
         picker.border_title = "emphasize with"
         yield picker
 

@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -69,37 +70,65 @@ STDERR_TAIL = 300
 """Characters of stderr shown when the CLI fails before its result: enough for
 the error line, short enough to stay one line on a terminal."""
 
-USAGE_LIMIT_MARKERS: tuple[str, ...] = ("usage limit", "limit reached", "hit your limit")
-"""Phrases, matched case-insensitively in an error result's text, that mean the
-subscription limit rather than a rate limit. Both arrive as a 429, and only the
-rate limit recovers on a retry. These are the CLI's wording as far as is known,
-unconfirmed against a live limit: when one is seen, add its exact text here."""
+USAGE_LIMIT = re.compile(
+    r"(?<!not your )usage limit"
+    r"|limit reached"
+    r"|hit your .{0,40}limit"  # "session", "weekly", "Opus", "monthly spend"
+    r"|out of (extra )?usage",
+    re.IGNORECASE,
+)
+"""What an error result says when the subscription limit, not a rate limit, was
+hit. Both arrive as a 429, and only the rate limit recovers on a retry. The
+wording is from the strings in the 2.1.351 binary, not from a live limit: when
+one is seen, add its exact text to the test. "Not your usage limit" is the
+CLI's message for a busy server, which does recover."""
 
 TRANSIENT_STATUSES = frozenset({429})
 """API statuses worth another try, besides any 5xx: rate limits recover. A
 login or a bad model id will not, and retrying them only delays the message."""
 
 
+_running: set[subprocess.Popen[str]] = set()
+"""The ``claude`` processes answering right now, so ``stop_running`` can end them."""
+
+
+def stop_running() -> None:
+    """Kill every ``claude`` call in progress; each fails in its own thread.
+
+    For an app that is closing: the child would outlive it and spend the
+    subscription on an answer nobody reads.
+    """
+    for child in tuple(_running):
+        child.kill()
+
+
 def subprocess_runner(
     argv: Sequence[str], *, stdin: str, timeout_s: float, env: Mapping[str, str]
 ) -> RunResult:
     """The real runner: one ``claude`` process in an empty temporary directory."""
-    with tempfile.TemporaryDirectory(prefix="lazyapply-") as workdir:
+    with (
+        tempfile.TemporaryDirectory(prefix="lazyapply-") as workdir,
+        subprocess.Popen(
+            list(argv),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=workdir,
+            env=_child_env(env),
+        ) as child,
+    ):
+        _running.add(child)
         try:
-            done = subprocess.run(
-                list(argv),
-                input=stdin,
-                capture_output=True,
-                text=True,
-                timeout=timeout_s,
-                cwd=workdir,
-                env=_child_env(env),
-                check=False,
-            )
+            stdout, stderr = child.communicate(stdin, timeout=timeout_s)
         except subprocess.TimeoutExpired as exc:
             raise TimeoutError(f"claude took longer than {timeout_s:.0f}s") from exc
+        finally:
+            if child.poll() is None:  # a timeout, or the thread was interrupted
+                child.kill()
+            _running.discard(child)
 
-    return RunResult(stdout=done.stdout, exit_code=done.returncode, stderr=done.stderr)
+    return RunResult(stdout=stdout, exit_code=child.returncode, stderr=stderr)
 
 
 def _child_env(added: Mapping[str, str]) -> dict[str, str]:
@@ -214,7 +243,7 @@ class _Messages:
             raise ClaudeCodeError(f"claude exited {result.exit_code} without a result")
         if body.get("is_error"):
             message = f"claude: {body.get('result') or 'unknown error'}"
-            if any(marker in message.lower() for marker in USAGE_LIMIT_MARKERS):
+            if USAGE_LIMIT.search(message):
                 raise UsageLimitError(message)
             status = body.get("api_error_status")
             transient = isinstance(status, int) and (status in TRANSIENT_STATUSES or status >= 500)

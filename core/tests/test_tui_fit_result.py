@@ -25,7 +25,7 @@ BORDERLINE_TOP_K = 3
 
 def _plain(renderable: object) -> str:
     console = Console(width=400, record=True, file=StringIO())
-    console.print(renderable)
+    console.print(renderable, markup=False)
 
     return console.export_text()
 

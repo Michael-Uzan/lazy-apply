@@ -19,6 +19,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import ClassVar
 
+from rich.markup import escape
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
@@ -37,8 +38,9 @@ from lazyapply_core.tui.paste import Pasted, PasteScreen
 from lazyapply_core.tui.posting_view import PostingView
 from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
+from lazyapply_core.tui.reviser import Reviser
 from lazyapply_core.tui.session import Session, open_posting
-from lazyapply_core.tui.theme import PALETTE
+from lazyapply_core.tui.theme import PALETTE, styled
 
 KEY_HELP = (
     "n paste a posting   e edit / view   t deep / quick   enter open   l open posting\n"
@@ -75,16 +77,17 @@ class DashboardScreen(Screen[None]):
         Binding("q", "quit", show=False),
     ]
 
-    def __init__(self, session: Session, queue: QueueRunner) -> None:
+    def __init__(self, session: Session, queue: QueueRunner, reviser: Reviser) -> None:
         super().__init__()
         self._session = session
         self._queue = queue
+        self._reviser = reviser
         self._jobs: tuple[Job, ...] = ()
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="header"):
-            who = f"[b {PALETTE['accent']}]lazy apply[/] · {self._session.profile.name}"
-            yield Static(who, id="who")
+            who = f"[b {PALETTE['accent']}]lazy apply[/] · {escape(self._session.profile.name)}"
+            yield Static(styled(who), id="who")
             yield Static(id="queue")
         yield Static(id="banner")
         jobs = OptionList(id="jobs")
@@ -125,11 +128,11 @@ class DashboardScreen(Screen[None]):
         self._jobs = self._session.jobs.jobs(self._session.profile.profile_id)
         paused = self._queue.paused_reason
         self.query_one("#queue", Static).update(
-            job_look.queue_line(self._jobs, paused=bool(paused))
+            styled(job_look.queue_line(self._jobs, paused=bool(paused)))
         )
         banner = self.query_one("#banner", Static)
         banner.set_class(paused is not None, "paused")
-        banner.update(job_look.banner_markup(paused) if paused else "")
+        banner.update(styled(job_look.banner_markup(paused)) if paused else "")
         listing = self.query_one("#jobs", OptionList)
         kept = self._selected()
         listing.clear_options()
@@ -232,7 +235,7 @@ class DashboardScreen(Screen[None]):
         if job is None:
             return
         if job.state in (JobState.READY, JobState.EXPORTED):
-            self.app.push_screen(ReviewScreen(self._session, job))
+            self.app.push_screen(ReviewScreen(self._session, job, self._reviser))
         elif job.state is JobState.DOESNT_FIT:
             self.app.push_screen(FitResultScreen(self._session, job))
         elif job.state is JobState.FAILED:
@@ -258,7 +261,7 @@ class DashboardScreen(Screen[None]):
             try:
                 self._session.jobs.remove(job.job_id)
             except IllegalTransition as exc:
-                self.notify(str(exc), severity="warning")
+                self.notify(str(exc), severity="warning", markup=False)
                 return
             self.refresh_jobs()
 

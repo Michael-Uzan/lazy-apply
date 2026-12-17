@@ -6,8 +6,9 @@ Behaviour only; how things look is ``look.py`` and the side panel is
 ``revise_cv``, and shows a refusal as the service's own sentence. A key that
 the service did not offer on a row says so instead of appearing to work.
 
-A move is a model call (up to a minute on Claude Code), so it runs in a
-thread worker and the other model keys wait for it. Undo, redo and export
+A move is a model call (up to a minute on Claude Code), so the app's
+``Reviser`` runs it and the other keys that change this CV wait, even on a
+screen opened meanwhile. Undo, redo and export
 touch only the disk and run at once.
 
 If the stored CV is gone from ``.cache/``, the screen shows the refusal and
@@ -29,6 +30,7 @@ from textual.screen import Screen
 from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
+from lazyapply_core.applications import held_version
 from lazyapply_core.compose.store import StoredCv
 from lazyapply_core.domain import Job, JobState, Move, Revision
 from lazyapply_core.jobs.run import export_job
@@ -39,7 +41,6 @@ from lazyapply_core.service import (
     TargetMoves,
     available_moves,
     redo_cv,
-    revise_cv,
     undo_cv,
 )
 from lazyapply_core.service.stored import current_cv
@@ -47,8 +48,9 @@ from lazyapply_core.tui.review import look
 from lazyapply_core.tui.review.detail import MOVE_KEYS, detail_markup, move_label
 from lazyapply_core.tui.review.rows import Row, build_rows
 from lazyapply_core.tui.review.terms import TermPicker
+from lazyapply_core.tui.reviser import Reviser
 from lazyapply_core.tui.session import Session, open_posting
-from lazyapply_core.tui.theme import PALETTE
+from lazyapply_core.tui.theme import PALETTE, styled
 
 KEY_HELP = (
     "s shorter  e emphasize  d other example  r regenerate  x drop  u undo  U redo\n"
@@ -85,15 +87,17 @@ class ReviewScreen(Screen[None]):
         *(Binding(str(n), f"link({n})", show=False) for n in range(1, 10)),
     ]
 
-    def __init__(self, session: Session, job: Job) -> None:
+    def __init__(self, session: Session, job: Job, reviser: Reviser) -> None:
         super().__init__()
         self._session = session
         self._job = job
+        self._reviser = reviser
         self._stored: StoredCv | None = None
         self._moves = Moves(targets=(), suggestions=())
         self.rows: tuple[Row, ...] = ()
         self.refusal: str | None = None
-        self._busy = False
+        self._held: int | None = None
+        """The version the file in ``out/`` holds, read at each reload."""
 
     def compose(self) -> ComposeResult:
         yield Static(id="bar")
@@ -143,13 +147,44 @@ class ReviewScreen(Screen[None]):
             self._show_refusal(str(exc))
             return
         self.refusal = None
+        self._held = self._read_held(self._stored)
         self.rows = build_rows(self._stored.content, self._session.profile, self._moves)
         self._fill(keep)
 
+    def _read_held(self, stored: StoredCv) -> int | None:
+        if self._job.exported_path is None:
+            return None
+
+        return held_version(
+            Path(self._job.exported_path),
+            stored.manifest.plan_key,
+            live=stored.version,
+            cvs=self._session.deps.cvs,
+        )
+
+    def _busy(self) -> bool:
+        """Whether a move is running on this CV, started here or on an earlier
+        screen. Says so when it is."""
+        if self._job.plan_key is None or not self._reviser.busy(self._job.plan_key):
+            return False
+        self.notify("working… one change at a time")
+
+        return True
+
+    def revised(self, plan_key: str) -> None:
+        """A move on ``plan_key`` ended; show the result if it is this CV."""
+        if plan_key != self._job.plan_key:
+            return
+        selected = self._selected()
+        self._reload(selected[0] if selected else None)
+
     def _fill(self, keep: int | None) -> None:
         assert self._stored is not None
-        lines = (look.role_line(self._job, self._stored), look.export_line(self._job, self._stored))
-        self.query_one("#bar", Static).update("\n".join(lines))
+        lines = (
+            look.role_line(self._job, self._stored),
+            look.export_line(self._job, self._stored, self._held),
+        )
+        self.query_one("#bar", Static).update(styled("\n".join(lines)))
         cv = self.query_one("#cv", OptionList)
         cv.clear_options()
         section = ""
@@ -161,7 +196,7 @@ class ReviewScreen(Screen[None]):
                 cv.add_option(Option("", disabled=True))  # one blank line between entries
             section = row.section
             cv.add_option(Option(look.row_prompt(row), id=f"row-{index}"))
-        self.select_row(keep if keep is not None else 0)
+        self.select_row(min(keep or 0, len(self.rows) - 1))  # the new version may be shorter
         self._show_detail()
 
     def _show_refusal(self, message: str) -> None:
@@ -169,9 +204,9 @@ class ReviewScreen(Screen[None]):
         self._stored = None
         self.rows = ()
         self.query_one("#cv", OptionList).clear_options()
-        self.query_one("#bar", Static).update(f"[b {PALETTE['warning']}]no CV to show[/]")
+        self.query_one("#bar", Static).update(styled(f"[b {PALETTE['warning']}]no CV to show[/]"))
         self.query_one("#detail", Static).update(
-            f"{escape(message)}\n\n[b]R[/]  retry: put this posting back in the queue"
+            styled(f"{escape(message)}\n\n[b]R[/]  retry: put this posting back in the queue")
         )
 
     def _selected(self) -> tuple[int, Row] | None:
@@ -191,7 +226,7 @@ class ReviewScreen(Screen[None]):
             return
         requirements = {r.id: r.text for r in self._stored.manifest.role.requirements}
         markup = detail_markup(selected[1], self._moves, requirements)
-        self.query_one("#detail", Static).update(markup)
+        self.query_one("#detail", Static).update(styled(markup))
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
         self._show_detail()
@@ -207,53 +242,31 @@ class ReviewScreen(Screen[None]):
         selected = self._selected()
         if selected is None or self._stored is None:
             return
-        if self._busy:
-            self.notify("working… one change at a time")
+        if self._busy():
             return
         target = self.target_for(selected[1])
         if target is None or move not in target.moves:
             self.notify(f"{move_label(move)} is not offered on this line", severity="warning")
             return
         if move is not Move.EMPHASIZE:
-            self._revise(Revision(target=target.target, move=move), selected[0])
+            self._revise(Revision(target=target.target, move=move))
             return
         allowed = target.terms.allowed if target.terms else ()
         if len(allowed) == 1:
-            self._revise(Revision(target=target.target, move=move, term=allowed[0]), selected[0])
+            self._revise(Revision(target=target.target, move=move, term=allowed[0]))
             return
 
         def chosen(term: str | None) -> None:
             if term is not None:
-                self._revise(Revision(target=target.target, move=move, term=term), selected[0])
+                self._revise(Revision(target=target.target, move=move, term=term))
 
         self.app.push_screen(TermPicker(allowed), chosen)
 
-    def _revise(self, revision: Revision, keep: int) -> None:
-        self._busy = True
+    def _revise(self, revision: Revision) -> None:
+        if self._job.plan_key is None or self._busy():
+            return
+        self._reviser.start(self._job.plan_key, revision)
         self.notify(f"{move_label(revision.move)}: asking the model…")
-        self.run_worker(lambda: self._revise_in_thread(revision, keep), thread=True)
-
-    def _revise_in_thread(self, revision: Revision, keep: int) -> None:
-        assert self._job.plan_key is not None
-        try:
-            revise_cv(
-                self._job.plan_key,
-                revision,
-                profile=self._session.profile,
-                evidence=self._session.evidence,
-                deps=self._session.deps,
-            )
-            message, severity = "done", "information"
-        except USER_ERRORS as exc:
-            message, severity = str(exc), "warning"
-        except Exception as exc:  # a bug must not kill the screen; say what it was
-            message, severity = f"{type(exc).__name__}: {exc}", "error"
-        self.app.call_from_thread(self._after_revise, message, severity, keep)
-
-    def _after_revise(self, message: str, severity: str, keep: int) -> None:
-        self._busy = False
-        self.notify(message, severity=severity)  # type: ignore[arg-type]  # one of Textual's literals
-        self._reload(keep)
 
     def action_undo(self) -> None:
         self._step(undo_cv)
@@ -262,13 +275,13 @@ class ReviewScreen(Screen[None]):
         self._step(redo_cv)
 
     def _step(self, call: Callable[..., StoredCv]) -> None:
-        if self._stored is None or self._job.plan_key is None or self._busy:
+        if self._stored is None or self._job.plan_key is None or self._busy():
             return
         keep = self._selected()
         try:
             call(self._job.plan_key, deps=self._session.deps)
         except USER_ERRORS as exc:
-            self.notify(str(exc), severity="warning")
+            self.notify(str(exc), severity="warning", markup=False)
             return
         self._reload(keep[0] if keep else None)
 
@@ -285,7 +298,7 @@ class ReviewScreen(Screen[None]):
                 out_dir=self._session.settings.out_dir,
             )
         except USER_ERRORS as exc:
-            self.notify(str(exc), severity="warning")
+            self.notify(str(exc), severity="warning", markup=False)
             return
         self._session.jobs.save(exported)
         keep = self._selected()
@@ -296,7 +309,7 @@ class ReviewScreen(Screen[None]):
         if self._stored is None or self._job.plan_key is None:
             return
         exported = self._job.exported_path
-        if exported and self._job.exported_version == self._stored.version:
+        if exported and self._read_held(self._stored) == self._stored.version:
             self._session.opener.open(Path(exported))
             return
         path = self._session.deps.cvs.pdf_path(self._job.plan_key, self._stored.version)

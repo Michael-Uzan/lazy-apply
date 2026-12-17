@@ -78,16 +78,19 @@ def role_line(job: Job, stored: StoredCv) -> str:
     return f"[b {PALETTE['role']}]{escape(role.title)}[/]{company}   {fit}   {version_text(stored)}"
 
 
-def export_line(job: Job, stored: StoredCv) -> str:
-    """Bar two: whether ``out/`` holds the live version, and where."""
-    if job.exported_version is None or job.exported_path is None:
+def export_line(job: Job, stored: StoredCv, held: int | None) -> str:
+    """Bar two: whether ``out/`` holds the live version, and where. ``held`` is
+    what the file holds now (``held_version``), not what this job last wrote."""
+    if job.exported_path is None or not Path(job.exported_path).is_file():
         return f"[{PALETTE['muted']}]○ not exported yet[/]"
     where = escape(_short(job.exported_path))
-    if job.exported_version == stored.version:
+    if held == stored.version:
         return f"[{PALETTE['fit']}]✓ exported[/]   {where}"
 
     stale = f"[{PALETTE['warning']}]● v{stored.version} not exported[/]"
-    return f"{stale}   {where} holds v{job.exported_version}"
+    holds = f"v{held}" if held is not None else "another CV"
+
+    return f"{stale}   {where} holds {holds}"
 
 
 def _short(path: str) -> str:

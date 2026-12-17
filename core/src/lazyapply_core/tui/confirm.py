@@ -14,6 +14,8 @@ from textual.binding import Binding, BindingType
 from textual.screen import ModalScreen
 from textual.widgets import Static
 
+from lazyapply_core.tui.theme import styled
+
 
 class Confirm(ModalScreen[bool]):
     DEFAULT_CSS = """
@@ -34,7 +36,7 @@ class Confirm(ModalScreen[bool]):
         self._question = question
 
     def compose(self) -> ComposeResult:
-        yield Static(f"{escape(self._question)}\n\n[b]y[/] yes   [b]n[/] no")
+        yield Static(styled(f"{escape(self._question)}\n\n[b]y[/] yes   [b]n[/] no"))
 
     def action_answer(self, yes: bool) -> None:
         self.dismiss(yes)

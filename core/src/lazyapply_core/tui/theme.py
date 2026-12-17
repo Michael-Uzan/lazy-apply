@@ -8,6 +8,7 @@ than a hex value or a Textual role that happens to share it.
 
 from __future__ import annotations
 
+from rich.text import Text
 from textual.theme import Theme
 
 PALETTE: dict[str, str] = {
@@ -48,3 +49,15 @@ AURORA = Theme(
     dark=True,
     variables={f"c-{role}": colour for role, colour in PALETTE.items()},
 )
+
+
+def styled(markup: str) -> Text:
+    """Markup whose untrusted parts went through ``rich.markup.escape``, ready
+    for a widget.
+
+    Always through here, never the string itself: a Textual widget parses a
+    string with its own markup, which also reads tags Rich's ``escape`` leaves
+    alone. "[Remote]" in a posting vanished, "[A=[b]" closed the app, and
+    "[R @click=...]" would have become a live action.
+    """
+    return Text.from_markup(markup, emoji=False)
