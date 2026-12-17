@@ -19,7 +19,7 @@ def test_a_failed_export_keeps_the_app_open(seeded_cache: Path) -> None:
     """Catches an export that expects only the service's refusals: a full disk
     or a read-only ``out/`` is an ``OSError``, and it closed the app."""
     harness = Harness(seeded_cache)
-    harness.session.settings.out_dir.write_text("a file where the folder should be")
+    harness.session.out_dir.write_text("a file where the folder should be")
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
@@ -41,7 +41,7 @@ def test_a_cv_whose_evidence_changed_is_shown_but_not_revised(seeded_cache: Path
     on disk and can still be read and exported."""
     harness = Harness(seeded_cache)
     assert harness.job.plan_key is not None
-    stored = current_cv(harness.job.plan_key, deps=harness.session.deps)
+    stored = current_cv(harness.job.plan_key, deps=harness.session.deps, profile_id="dana-levi")
     del harness.session.evidence[stored.content.all_bullets[0].evidence_ids[0]]
 
     async def scenario() -> None:

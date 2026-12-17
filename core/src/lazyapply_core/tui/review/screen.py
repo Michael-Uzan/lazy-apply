@@ -139,7 +139,11 @@ class ReviewScreen(Screen[None]):
         try:
             if self._job.plan_key is None:
                 raise ValueError("this job has no CV yet")
-            self._stored = current_cv(self._job.plan_key, deps=self._session.deps)
+            self._stored = current_cv(
+                self._job.plan_key,
+                deps=self._session.deps,
+                profile_id=self._session.profile.profile_id,
+            )
         except USER_ERRORS as exc:
             self._show_refusal(str(exc))
             return
@@ -291,7 +295,11 @@ class ReviewScreen(Screen[None]):
             return
         keep = self._selected()
         try:
-            call(self._job.plan_key, deps=self._session.deps)
+            call(
+                self._job.plan_key,
+                deps=self._session.deps,
+                profile_id=self._session.profile.profile_id,
+            )
         except USER_ERRORS as exc:
             self.notify(str(exc), severity="warning", markup=False)
             return
@@ -307,7 +315,7 @@ class ReviewScreen(Screen[None]):
                 self._job,
                 profile=self._session.profile,
                 deps=self._session.deps,
-                out_dir=self._session.settings.out_dir,
+                out_dir=self._session.out_dir,
             )
             self._session.jobs.save(exported)
         except USER_ERRORS as exc:

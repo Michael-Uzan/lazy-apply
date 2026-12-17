@@ -103,10 +103,10 @@ class Started:
         )
 
     def undo(self):
-        return undo_cv(self.key, deps=self.deps)
+        return undo_cv(self.key, deps=self.deps, profile_id=self.fit.profile.profile_id)
 
     def redo(self):
-        return redo_cv(self.key, deps=self.deps)
+        return redo_cv(self.key, deps=self.deps, profile_id=self.fit.profile.profile_id)
 
     def moves(self) -> Moves:
         return available_moves(

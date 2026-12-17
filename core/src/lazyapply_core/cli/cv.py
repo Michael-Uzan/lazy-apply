@@ -16,7 +16,7 @@ from typing import Annotated
 
 import typer
 
-from lazyapply_core.applications import save_application
+from lazyapply_core.applications import output_dir, save_application
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -52,7 +52,10 @@ Out = Annotated[
 ]
 OutDir = Annotated[
     Path | None,
-    typer.Option("--out-dir", help="Where per-application folders go. Default: out/ in the repo."),
+    typer.Option(
+        "--out-dir",
+        help="Where per-application folders go. Default: out/<profile>/ in the home folder.",
+    ),
 ]
 Preview = Annotated[
     bool,
@@ -127,6 +130,8 @@ def cv(
                 raise abort(f"role file not found: {role_file}")
 
             profile = load_profile(settings.profile_path)
+            if out is None:
+                out_dir = output_dir(settings, profile.profile_id, out_dir)
             evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
             deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
             check = check_fit(
@@ -142,13 +147,13 @@ def cv(
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
-    if out is None and check is not None and key is not None and role_file is not None:
+    if out_dir is not None and out is None and check and key and role_file:
         target = save_application(
             check,
             pdf=rendered.pdf,
             plan_key=key,
             posting_file=role_file.name,
-            out_dir=out_dir or settings.out_dir,
+            out_dir=out_dir,
         )
     else:
         target = out or Path("cv.pdf")

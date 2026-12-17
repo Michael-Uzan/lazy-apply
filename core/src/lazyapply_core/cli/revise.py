@@ -19,7 +19,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
-from lazyapply_core.applications import find_application
+from lazyapply_core.applications import find_application, output_dir
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -31,7 +31,8 @@ from lazyapply_core.cli._shared import (
     run_for,
     settings_for,
 )
-from lazyapply_core.domain import Revision
+from lazyapply_core.config import Settings
+from lazyapply_core.domain import Profile, Revision
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.service import (
@@ -62,7 +63,9 @@ Undo = Annotated[bool, typer.Option("--undo", help="Go back to the version this 
 Out = Annotated[Path | None, typer.Option("--out", help="Write the PDF to exactly this file.")]
 OutDir = Annotated[
     Path | None,
-    typer.Option("--out-dir", help="Where `cv` put its folders. Default: out/ in the repo."),
+    typer.Option(
+        "--out-dir", help="Where `cv` put its folders. Default: out/<profile>/ in the home folder."
+    ),
 ]
 
 
@@ -114,17 +117,19 @@ def _print_terms(menu: Moves) -> None:
             typer.echo(f"    not {greyed.term}: {greyed.reason}")
 
 
-def _pdf_path(out: Path | None, out_dir: Path, plan_key: str, profile_path: Path) -> Path:
+def _pdf_path(
+    out: Path | None, out_dir: Path | None, plan_key: str, settings: Settings, profile: Profile
+) -> Path:
     """Where the revised PDF goes: ``--out``, else the CV's own application
     folder, else ``cv.pdf``. The last is the pre-folder behaviour, kept for a
     CV made with an explicit ``--out``, which has no folder to find."""
     if out is not None:
         return out
-    folder = find_application(out_dir, plan_key)
+    folder = find_application(output_dir(settings, profile.profile_id, out_dir), plan_key)
     if folder is None:
         return Path("cv.pdf")
 
-    return folder / pdf_file_name(load_profile(profile_path).name)
+    return folder / pdf_file_name(profile.name)
 
 
 def revise(
@@ -160,11 +165,11 @@ def revise(
     run = run_for("revise", settings, no_telemetry=no_telemetry)
 
     try:
+        profile = load_profile(settings.profile_path)
+        pdf_path = _pdf_path(out, out_dir, plan_key, settings, profile)
         if undo:
-            stored = undo_cv(
-                plan_key, deps=build_deps(settings, fake=fake, in_memory=in_memory, run=run)
-            )
-            pdf_path = _pdf_path(out, out_dir or settings.out_dir, plan_key, settings.profile_path)
+            deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+            stored = undo_cv(plan_key, deps=deps, profile_id=profile.profile_id)
             pdf_path.write_bytes(stored.pdf)
             typer.echo(f"wrote {pdf_path}  (restored version {stored.version})")
             return
@@ -172,11 +177,9 @@ def revise(
         assert target is not None and move is not None
         revision = Revision.parse(target, move, term)
         assert_fonts_available()
-        profile = load_profile(settings.profile_path)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
         deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
         revised = revise_cv(plan_key, revision, profile=profile, evidence=evidence, deps=deps)
-        pdf_path = _pdf_path(out, out_dir or settings.out_dir, plan_key, settings.profile_path)
     except ValidationError as exc:
         raise abort(str(exc.errors()[0]["msg"]).removeprefix("Value error, ")) from exc
     except user_errors as exc:

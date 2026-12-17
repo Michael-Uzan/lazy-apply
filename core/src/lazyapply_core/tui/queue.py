@@ -204,7 +204,7 @@ class QueueRunner:
                 evidence=self._session.evidence,
                 deps=self._session.deps,
                 top_k=self._session.top_k,
-                out_dir=self._session.settings.out_dir,
+                out_dir=self._session.out_dir,
                 now=datetime.now(),
                 progress=progress,
                 named=self._save,

@@ -36,7 +36,7 @@ def ready_job(session: Session, url: str | None = None) -> Job:
         evidence=session.evidence,
         deps=session.deps,
         top_k=session.top_k,
-        out_dir=session.settings.out_dir,
+        out_dir=session.out_dir,
         now=NOW,
     )
     session.jobs.save(done)

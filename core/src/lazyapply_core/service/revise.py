@@ -78,7 +78,7 @@ def revise_cv(
             checks reject, a page that will not fit, a must-have it would
             lose. The stored CV is unchanged.
     """
-    stored = revisable_cv(plan_key, evidence, deps=deps)
+    stored = revisable_cv(plan_key, evidence, deps=deps, profile_id=profile.profile_id)
     _require_room(plan_key, deps)
 
     role = stored.manifest.role
@@ -109,16 +109,17 @@ def revise_cv(
     return RevisedCv(version, fit.rendered.pdf, fit.content, revision, reused=revised.cached)
 
 
-def undo_cv(plan_key: str, *, deps: Deps) -> StoredCv:
+def undo_cv(plan_key: str, *, deps: Deps, profile_id: str) -> StoredCv:
     """Make the version the live one was revised from live again.
 
     One step, and nothing is deleted: the revision stays on disk, counts toward
     the cap, and a later revision numbers past it.
 
     Raises:
-        RevisionRefused: there is no CV, or the live one is the first version.
+        RevisionRefused: there is no CV, it belongs to another profile, or the
+            live one is the first version.
     """
-    live = current_cv(plan_key, deps=deps)
+    live = current_cv(plan_key, deps=deps, profile_id=profile_id)
     if live.manifest.parent is None:
         raise RevisionRefused("this is the first version of the CV, so there is nothing to undo")
 
@@ -131,16 +132,16 @@ def undo_cv(plan_key: str, *, deps: Deps) -> StoredCv:
     return restored
 
 
-def redo_cv(plan_key: str, *, deps: Deps) -> StoredCv:
+def redo_cv(plan_key: str, *, deps: Deps, profile_id: str) -> StoredCv:
     """Make live the newest version revised from the live one.
 
     No model call and nothing written but the pointer, like undo.
 
     Raises:
-        RevisionRefused: there is no CV, or no version was revised from the
-            live one.
+        RevisionRefused: there is no CV, it belongs to another profile, or no
+            version was revised from the live one.
     """
-    live = current_cv(plan_key, deps=deps)
+    live = current_cv(plan_key, deps=deps, profile_id=profile_id)
     children = [
         number
         for number in deps.cvs.versions(plan_key)

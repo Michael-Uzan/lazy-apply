@@ -16,6 +16,7 @@ from typing import Annotated
 
 import typer
 
+from lazyapply_core.applications import output_dir
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -61,6 +62,7 @@ def tui(
         prepare_private(settings.jobs_dir)
         assert_fonts_available()
         profile = load_profile(settings.profile_path)
+        out_dir = output_dir(settings, profile.profile_id)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
         deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
     except user_errors as exc:
@@ -72,6 +74,7 @@ def tui(
         evidence=evidence,
         deps=deps,
         jobs=JobStore(settings.jobs_dir),
+        out_dir=out_dir,
         top_k=top_k or settings.top_k,
         opener=SystemOpener(),
     )

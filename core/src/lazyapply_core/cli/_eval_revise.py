@@ -125,7 +125,7 @@ def _run_all(
             if not line.evidence_ids or any(eid not in evidence for eid in line.evidence_ids)
         )
         if repeat is None and revision.move is not Move.DROP:
-            undo_cv(key, deps=deps)
+            undo_cv(key, deps=deps, profile_id=profile.profile_id)
             repeat = revise_cv(key, revision, profile=profile, evidence=evidence, deps=deps).reused
 
     return ReviseMetrics(role, len(revisions), tuple(refused), uncited, repeat)

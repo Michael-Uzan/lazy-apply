@@ -39,6 +39,11 @@ class Session:
     evidence: dict[str, Evidence]
     deps: Deps
     jobs: JobStore
+
+    out_dir: Path
+    """This profile's folder under ``out/``, resolved once by ``output_dir``.
+    Not ``settings.out_dir``, which holds every profile's."""
+
     top_k: int
     opener: Opener
 

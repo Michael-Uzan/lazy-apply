@@ -42,7 +42,7 @@ def make_session(cache: Path, *, opener: RecordingOpener) -> Session:
     ``cache`` should be ``seeded_cache``, so extraction returns the committed
     real requirements.
     """
-    settings = load_settings(EXAMPLE, cache).model_copy(update={"out_dir": cache / "out"})
+    settings = load_settings(EXAMPLE, cache)
 
     return Session(
         settings=settings,
@@ -50,6 +50,7 @@ def make_session(cache: Path, *, opener: RecordingOpener) -> Session:
         evidence={ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)},
         deps=build_deps(settings, fake=True, in_memory=True, run=Run.off()),
         jobs=JobStore(cache / "jobs"),
+        out_dir=cache / "out",
         top_k=5,
         opener=opener,
     )

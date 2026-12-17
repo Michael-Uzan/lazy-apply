@@ -132,7 +132,7 @@ def export_job(
     if job.plan_key is None:
         raise IllegalTransition(f"job {job.job_id} has no CV to export")
     progress(Stage.EXPORTING)
-    stored = current_cv(job.plan_key, deps=deps)
+    stored = current_cv(job.plan_key, deps=deps, profile_id=profile.profile_id)
     path = export_cv(stored, profile_name=profile.name, out_dir=out_dir, url=job.url)
     exported = advance(
         job, JobState.EXPORTED, exported_version=stored.version, exported_path=str(path)
