@@ -6,9 +6,11 @@ see exactly what will be embedded before paying to embed it.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 
-from lazyapply_core.cli._shared import DataDir, abort, settings_for
+from lazyapply_core.cli._shared import DataDir, ProfileName, abort, settings_for
 from lazyapply_core.domain import Evidence
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.parser import ParseError
@@ -16,8 +18,8 @@ from lazyapply_core.ingest.parser import ParseError
 app = typer.Typer(help="Inspect parsed evidence.", no_args_is_help=True)
 
 
-def _load(data_dir: DataDir) -> tuple[Evidence, ...]:
-    settings = settings_for(data_dir)
+def _load(data_dir: Path | None, profile_name: str | None) -> tuple[Evidence, ...]:
+    settings = settings_for(data_dir, profile_name)
     try:
         return load_evidence_dir(settings.evidence_dir)
     except ParseError as exc:
@@ -25,9 +27,9 @@ def _load(data_dir: DataDir) -> tuple[Evidence, ...]:
 
 
 @app.command("list")
-def list_evidence(data_dir: DataDir = None) -> None:
+def list_evidence(data_dir: DataDir = None, profile_name: ProfileName = None) -> None:
     """List every parsed evidence block."""
-    evidence = _load(data_dir)
+    evidence = _load(data_dir, profile_name)
 
     width = max(len(ev.evidence_id) for ev in evidence)
     for ev in evidence:
@@ -41,9 +43,11 @@ def list_evidence(data_dir: DataDir = None) -> None:
 
 
 @app.command("show")
-def show_evidence(evidence_id: str, data_dir: DataDir = None) -> None:
+def show_evidence(
+    evidence_id: str, data_dir: DataDir = None, profile_name: ProfileName = None
+) -> None:
     """Print the exact text that will be embedded for one block."""
-    evidence = _load(data_dir)
+    evidence = _load(data_dir, profile_name)
 
     match = next((ev for ev in evidence if ev.evidence_id == evidence_id), None)
     if match is None:

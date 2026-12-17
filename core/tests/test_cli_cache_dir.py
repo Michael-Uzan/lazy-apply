@@ -2,7 +2,7 @@
 
 Found the hard way: the usage log was resolved from `settings.cache_dir` while
 every other cached artefact honoured the flag, so a run with `--cache-dir
-/tmp/...` still appended to the repository's real log. Anything derived
+/tmp/...` still appended to the user's real log. Anything derived
 belongs under one root the flag controls.
 """
 
@@ -20,7 +20,7 @@ EXAMPLE = str(REPO_ROOT / "data/example")
 def run(command: str, *args: str, cache: Path) -> object:
     return runner.invoke(
         app,
-        [command, *args, "--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake", "--in-memory"],
+        [command, *args, "--data-dir", EXAMPLE, "--cache-dir", str(cache), "--fake"],
     )
 
 
@@ -42,16 +42,10 @@ class TestCommands:
         run("ingest", cache=tmp_path)  # second run produces cache hits to log
         assert (tmp_path / "usage.jsonl").is_file()
 
-    def test_nothing_is_written_outside_the_override(self, tmp_path: Path) -> None:
-        """The check that would have caught the bug: the repository's own
-        cache must be untouched by a run that was pointed elsewhere."""
-        before = _snapshot(REPO_ROOT / ".cache")
+    def test_nothing_is_written_outside_the_override(self, tmp_path: Path, _own_home: Path) -> None:
+        """The check that would have caught the bug: the home folder must not
+        even be created by a run whose data and cache both live elsewhere."""
         run("ingest", cache=tmp_path)
-        run("fit", str(REPO_ROOT / "data/example/roles/strong-match.txt"), cache=tmp_path)
-        assert _snapshot(REPO_ROOT / ".cache") == before
-
-
-def _snapshot(path: Path) -> set[tuple[str, int]]:
-    if not path.exists():
-        return set()
-    return {(str(p.relative_to(path)), p.stat().st_size) for p in path.rglob("*") if p.is_file()}
+        result = run("fit", str(REPO_ROOT / "data/example/roles/strong-match.txt"), cache=tmp_path)
+        assert result.exit_code == 0, result.output
+        assert not _own_home.exists()

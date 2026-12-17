@@ -450,6 +450,7 @@ def _manifest(state: ComposeState) -> CvManifest:
         role_title=role.title,
         role=role,
         company=role.company or "",
+        profile_id=state["profile"].profile_id,
         profile_version=state["report"].profile_version,
         template_version=TEMPLATE_VERSION,
         created_at=created,

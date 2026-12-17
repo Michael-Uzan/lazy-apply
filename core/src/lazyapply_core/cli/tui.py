@@ -16,16 +16,18 @@ from typing import Annotated
 
 import typer
 
+from lazyapply_core.applications import output_dir
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
 )
+from lazyapply_core.home import prepare_private
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.jobs.store import JobStore
@@ -39,9 +41,9 @@ TopK = Annotated[
 
 def tui(
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     top_k: TopK = None,
     no_telemetry: NoTelemetry = False,
 ) -> None:
@@ -51,14 +53,16 @@ def tui(
     from lazyapply_core.tui.opener import SystemOpener
     from lazyapply_core.tui.session import Session
 
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("tui", settings, no_telemetry=no_telemetry)
     user_errors: tuple[type[Exception], ...] = (*USER_ERRORS, FontUnavailableError)
     try:
+        prepare_private(settings.jobs_dir)
         assert_fonts_available()
         profile = load_profile(settings.profile_path)
+        out_dir = output_dir(settings, profile.profile_id)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
@@ -68,6 +72,7 @@ def tui(
         evidence=evidence,
         deps=deps,
         jobs=JobStore(settings.jobs_dir),
+        out_dir=out_dir,
         top_k=top_k or settings.top_k,
         opener=SystemOpener(),
     )

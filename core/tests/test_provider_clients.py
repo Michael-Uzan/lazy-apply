@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import importlib
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -67,12 +68,13 @@ def test_the_client_is_built_with_retries_and_a_timeout(
     [voyage],
     ids=["embed"],
 )
-def test_a_missing_key_still_fails_before_the_sdk_is_touched(module: Any) -> None:
+def test_a_missing_key_still_fails_before_the_sdk_is_touched(module: Any, _own_home: Path) -> None:
     """The new parameters must not reorder the key check. Catches a
     _build_client that constructs the client first and so raises an SDK
     import or auth error instead of the one sentence telling the user to put
-    a key in .env."""
-    with pytest.raises(Exception, match=re.escape("is not set; add it to .env")):
+    a key in the file this tool reads."""
+    expected = f"is not set; add it to {_own_home / '.env'}"
+    with pytest.raises(Exception, match=re.escape(expected)):
         module._build_client("", max_retries=1, request_timeout_s=1.0)
 
 

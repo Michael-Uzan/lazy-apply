@@ -5,6 +5,11 @@ nice-to-have split feeds straight into the verdict formula, and each
 requirement's restated text becomes a retrieval query. It therefore runs on
 the expensive model, and runs once per posting -- results are cached forever
 by a hash of the role text.
+
+The key names the posting and not who read it, so a fake's canned answer must
+not be stored: ``--fake`` on a new posting used to leave one behind, and the
+next real run judged the candidate against it. Reading stays on either way,
+because offline runs rely on the committed real extractions.
 """
 
 from __future__ import annotations
@@ -18,8 +23,13 @@ from lazyapply_core.retrieve.base import ExtractionError, Extractor
 from lazyapply_core.retrieve.schema import ExtractedRole
 
 
-def extract_role(role_text: str, *, extractor: Extractor, cache_dir: Path) -> Role:
+def extract_role(
+    role_text: str, *, extractor: Extractor, cache_dir: Path, store: bool = True
+) -> Role:
     """Extract requirements from ``role_text``, using the cache if possible.
+
+    ``store=False`` still reads the cache and never writes to it. Pass it
+    whenever ``extractor`` is a fake.
 
     Raises:
         ExtractionError: if the text is empty, or the extraction is unusable.
@@ -34,7 +44,7 @@ def extract_role(role_text: str, *, extractor: Extractor, cache_dir: Path) -> Ro
 
     extracted = _read_cache(path)
     if extracted is None:
-        extracted = _extract_and_cache(role_text, extractor, path)
+        extracted = _extract(role_text, extractor, path if store else None)
     else:
         extractor.reused(role_text, extracted)
     _validate(extracted)
@@ -51,11 +61,12 @@ def extract_role(role_text: str, *, extractor: Extractor, cache_dir: Path) -> Ro
     )
 
 
-def _extract_and_cache(role_text: str, extractor: Extractor, path: Path) -> ExtractedRole:
+def _extract(role_text: str, extractor: Extractor, path: Path | None) -> ExtractedRole:
     extracted = extractor.extract(role_text)
     _validate(extracted)
 
-    write_text_atomic(path, extracted.model_dump_json(indent=2))
+    if path is not None:
+        write_text_atomic(path, extracted.model_dump_json(indent=2))
 
     return extracted
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from lazyapply_core.config import Settings
+from lazyapply_core.home import env_file, shown
 
 
 def build_client(settings: Settings) -> Any:
@@ -29,7 +30,8 @@ def build_client(settings: Settings) -> Any:
 
     if not settings.anthropic_api_key:
         raise ValueError(
-            "ANTHROPIC_API_KEY is not set; add it to .env, or set MODEL_BACKEND=claude-code"
+            f"ANTHROPIC_API_KEY is not set; add it to {shown(env_file())}, "
+            "or set MODEL_BACKEND=claude-code"
         )
 
     import anthropic

@@ -55,7 +55,7 @@ LazyApplyApp.run = lambda self: print("loaded:", "weasyprint" in sys.modules)
 app()
 """
     )
-    options = ["--fake", "--in-memory", "--no-telemetry"]
+    options = ["--fake", "--no-telemetry"]
     paths = ["--data-dir", str(EXAMPLE), "--cache-dir", str(tmp_path / "cache")]
     result = subprocess.run(
         [sys.executable, str(probe), "tui", *options, *paths],

@@ -16,7 +16,7 @@
 4. Before asking to commit, from `core/`:
    `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`.
    Anything that touches the rendered CV: also
-   `uv run lazyapply cv ../data/example/roles/strong-match.txt --fake --in-memory --top-k 5
+   `uv run lazyapply cv ../data/example/roles/strong-match.txt --fake --top-k 5
    --data-dir ../data/example --out /tmp/check.pdf`, and open it.
 5. **Show the result first and wait for approval.** Never commit or push before the owner has
    seen it. Iterate locally so there are no "add X, revert X" pairs in the history.

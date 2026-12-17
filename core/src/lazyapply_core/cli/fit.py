@@ -18,8 +18,8 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -54,13 +54,13 @@ def fit(
     top_k: TopK = 3,
     json_out: JsonOut = None,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Decide whether the profile fits a job posting, with citations."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("fit", settings, no_telemetry=no_telemetry)
 
     if not role_file.is_file():
@@ -69,7 +69,7 @@ def fit(
     try:
         profile = load_profile(settings.profile_path)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
         check = check_fit(
             role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
         )

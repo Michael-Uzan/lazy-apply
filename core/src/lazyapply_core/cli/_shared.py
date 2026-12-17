@@ -9,23 +9,34 @@ from typing import Annotated
 import typer
 
 from lazyapply_core.config import Settings, load_settings
+from lazyapply_core.home import HomeError, choose_profile, prepare_private
+from lazyapply_core.ingest.parser import ParseError
+from lazyapply_core.ingest.profile import require_matching_id
 from lazyapply_core.telemetry import Run
 
 DataDir = Annotated[
     Path | None,
     typer.Option(
         "--data-dir",
-        help="Directory holding evidence/, profile.json and roles/. Defaults to ./data.",
+        help="Use the profile in this folder (profile.json, evidence/) instead of a named one.",
         show_default=False,
     ),
 ]
 
+ProfileName = Annotated[
+    str | None,
+    typer.Option(
+        "--profile",
+        help="Which profile in the home folder to use. See `lazyapply profile list`.",
+        show_default=False,
+    ),
+]
 
 CacheDir = Annotated[
     Path | None,
     typer.Option(
         "--cache-dir",
-        help="Where embedding vectors are cached. Defaults to ./.cache.",
+        help="Where everything derived is cached. Defaults to .cache/ in the home folder.",
         show_default=False,
     ),
 ]
@@ -33,12 +44,6 @@ CacheDir = Annotated[
 Fake = Annotated[
     bool,
     typer.Option("--fake", help="Use the fake embedder: no API key, no network, no cost."),
-]
-
-
-InMemory = Annotated[
-    bool,
-    typer.Option("--in-memory", help="Use an in-process vector store instead of Qdrant."),
 ]
 
 
@@ -61,16 +66,38 @@ def run_for(command: str, settings: Settings, *, no_telemetry: bool = False) -> 
     One id per invocation, shared by every provider call it makes -- that is
     what lets `lazyapply cost` report what a command costs rather than what a
     single API call costs.
+
+    Also the point where a home folder is first created: every command that
+    writes comes through here before it does.
     """
+    try:
+        prepare_private(settings.cache_dir)
+    except HomeError as exc:
+        raise abort(str(exc)) from exc
+
     return Run.for_command(command, settings, enabled=not no_telemetry)
 
 
-def settings_for(data_dir: Path | None, cache_dir: Path | None = None) -> Settings:
-    """Resolve both path overrides onto settings, once per command.
+def settings_for(
+    data_dir: Path | None, profile_name: str | None, cache_dir: Path | None = None
+) -> Settings:
+    """Settings pointed at one profile's folder, once per command.
 
-    After this, ``settings.cache_dir`` is authoritative -- nothing downstream
-    takes a separate cache path.
+    ``--data-dir`` is used as given. Otherwise the profile comes from the home
+    folder, and its folder has to carry its id. After this
+    ``settings.data_dir`` and ``settings.cache_dir`` are authoritative --
+    nothing downstream takes a separate path.
     """
+    if data_dir is not None and profile_name is not None:
+        raise abort("pass --profile or --data-dir, not both")
+
+    if data_dir is None:
+        try:
+            data_dir = choose_profile(profile_name)
+            require_matching_id(data_dir)
+        except (HomeError, ParseError) as exc:
+            raise abort(str(exc)) from exc
+
     return load_settings(data_dir, cache_dir)
 
 

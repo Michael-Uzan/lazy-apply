@@ -30,8 +30,8 @@ from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     run_for,
     settings_for,
@@ -41,7 +41,13 @@ from lazyapply_core.config import Settings
 from lazyapply_core.domain import EvidencePack, Profile, Role
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.base import EmbeddingError
-from lazyapply_core.evals.golden import DEFAULT_GOLDEN_PATH, GoldenCase, GoldenError, load_golden
+from lazyapply_core.evals.golden import (
+    DEFAULT_GOLDEN_PATH,
+    GoldenCase,
+    GoldenError,
+    load_golden,
+    posting_text,
+)
 from lazyapply_core.evals.runner import (
     LabelDriftError,
     MatchingScore,
@@ -53,11 +59,10 @@ from lazyapply_core.evals.runner import (
 )
 from lazyapply_core.evaluate import CitationError, EvaluationError, build_evaluator, evaluate_fit
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
 from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
-from lazyapply_core.store import build_store
 from lazyapply_core.telemetry import Run
 
 _MAX_SWEEP_K = 5
@@ -94,13 +99,15 @@ def eval_(
     cv: Cv = False,
     real: Real = False,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Score retrieval and judgment against the hand-labelled golden set."""
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
+    if golden is None and not DEFAULT_GOLDEN_PATH.is_file():
+        raise abort("eval needs a clone of the repository: the golden set is not installed")
     run = run_for("eval", settings, no_telemetry=no_telemetry)
 
     if cv:
@@ -109,7 +116,6 @@ def eval_(
             settings,
             fake=fake,
             real=real,
-            in_memory=in_memory,
             no_telemetry=no_telemetry,
         )
         return
@@ -129,7 +135,6 @@ def eval_(
             cutoffs=cutoffs,
             retrieval_only=retrieval_only,
             fake=fake,
-            in_memory=in_memory,
             run=run,
         )
     except LabelDriftError as exc:
@@ -157,7 +162,6 @@ def _eval_cv(
     *,
     fake: bool,
     real: bool,
-    in_memory: bool,
     no_telemetry: bool,
 ) -> None:
     """The ``--cv`` branch: no retrieval table, no judgment, just the page."""
@@ -168,14 +172,14 @@ def _eval_cv(
             settings,
             fake=fake,
             real=real,
-            in_memory=in_memory,
             no_telemetry=no_telemetry,
         )
         revisions = measure_revisions(cv_cases, settings)
     except LabelDriftError as exc:
         raise abort(f"{exc}{_drift_hint(fake)}") from exc
+    except GoldenError as exc:
+        raise abort(str(exc)) from exc
     except (
-        GoldenError,
         ParseError,
         ExtractionError,
         EmbeddingError,
@@ -212,13 +216,10 @@ def _measure(
     cutoffs: tuple[int, ...],
     retrieval_only: bool,
     fake: bool,
-    in_memory: bool,
     run: Run,
 ) -> tuple[list[RetrievalScore], list[MatchingScore], list[ThresholdMargin]]:
     embedder = build_embedder(settings, fake=fake, run=run)
-    store = build_store(settings, in_memory=in_memory)
-    if in_memory and store.count() == 0:
-        run_ingest(settings, embedder=embedder, store=store)
+    store = open_store(settings, embedder=embedder, fake=fake)
 
     # Loaded once: the hard facts do not change between postings, and a
     # malformed profile.json should fail before any model call is paid for.
@@ -230,9 +231,10 @@ def _measure(
 
     for case in cases:
         role = extract_role(
-            (settings.roles_dir / case.role).read_text(),
+            posting_text(settings.roles_dir, case.role),
             extractor=build_extractor(settings, fake=fake, run=run),
             cache_dir=settings.roles_cache,
+            store=not fake,
         )
         pack = build_pack(
             role,

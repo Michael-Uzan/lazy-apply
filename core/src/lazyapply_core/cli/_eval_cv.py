@@ -19,14 +19,13 @@ from lazyapply_core.compose.base import Composer
 from lazyapply_core.config import Settings
 from lazyapply_core.embed import build_embedder
 from lazyapply_core.evals.cv import CvEvalInput, CvMetrics, run_cv_evals
-from lazyapply_core.evals.golden import GoldenCvCase
+from lazyapply_core.evals.golden import GoldenCvCase, posting_text
 from lazyapply_core.evaluate import build_evaluator, evaluate_fit
 from lazyapply_core.ingest.loader import load_evidence_dir
-from lazyapply_core.ingest.pipeline import ingest as run_ingest
+from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.ingest.profile import load_profile, profile_version
 from lazyapply_core.retrieve import build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
-from lazyapply_core.store import build_store
 from lazyapply_core.telemetry import Run
 
 _CV_TOP_K = 5
@@ -44,7 +43,6 @@ def measure_cv(
     *,
     fake: bool,
     real: bool,
-    in_memory: bool,
     no_telemetry: bool,
 ) -> tuple[CvMetrics, ...]:
     """Fit-check every case, then compose and measure it.
@@ -55,9 +53,7 @@ def measure_cv(
     """
     fit_run = run_for("eval", settings, no_telemetry=no_telemetry)
     embedder = build_embedder(settings, fake=fake, run=fit_run)
-    store = build_store(settings, in_memory=in_memory)
-    if in_memory and store.count() == 0:
-        run_ingest(settings, embedder=embedder, store=store)
+    store = open_store(settings, embedder=embedder, fake=fake)
 
     profile = load_profile(settings.profile_path)
     evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
@@ -65,9 +61,10 @@ def measure_cv(
     inputs: list[CvEvalInput] = []
     for case in cases:
         role = extract_role(
-            (settings.roles_dir / case.role).read_text(),
+            posting_text(settings.roles_dir, case.role),
             extractor=build_extractor(settings, fake=fake, run=fit_run),
             cache_dir=settings.roles_cache,
+            store=not fake,
         )
         pack = build_pack(
             role,

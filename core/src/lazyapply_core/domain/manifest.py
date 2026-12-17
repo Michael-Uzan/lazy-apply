@@ -64,6 +64,12 @@ class CvManifest(BaseModel):
     """The posting in words as well as by hash. "Reuse the CV you made for
     Meridian Systems?" cannot be asked from a role_id."""
 
+    profile_id: str | None = None
+    """Whose CV this is. A key is typed by hand into ``moves`` and ``revise``,
+    and the wrong profile's evidence would rewrite it. None on a CV stored
+    before this was recorded, which is then not checked: refusing it would mean
+    composing it, and paying for it, again."""
+
     profile_version: str
     template_version: int
     created_at: str

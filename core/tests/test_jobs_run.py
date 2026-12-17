@@ -95,7 +95,7 @@ class Raising:
 @pytest.fixture
 def world(seeded_cache: Path, tmp_path: Path) -> World:
     settings = load_settings(EXAMPLE, seeded_cache)
-    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    deps = build_deps(settings, fake=True, run=Run.off())
     evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
 
     return World(
@@ -128,7 +128,7 @@ def test_a_fitting_posting_in_quick_mode_is_exported(world: World) -> None:
     assert job.state is JobState.EXPORTED
     assert job.exported_path is not None
     assert job.plan_key is not None
-    live = current_cv(job.plan_key, deps=world.deps)
+    live = current_cv(job.plan_key, deps=world.deps, profile_id="dana-levi")
     assert Path(job.exported_path).read_bytes() == live.pdf
     assert job.exported_version == live.version
 
@@ -199,7 +199,7 @@ def test_export_after_a_revision_exports_the_live_version(world: World) -> None:
     revision the owner exports what is on screen, not the first draft."""
     ready = world.run("strong-match.txt")
     assert ready.plan_key is not None
-    first = current_cv(ready.plan_key, deps=world.deps)
+    first = current_cv(ready.plan_key, deps=world.deps, profile_id="dana-levi")
     bullet = first.content.experience[0].bullets[0]
     position = world.evidence[bullet.evidence_ids[0]].position_id
     target = Target(kind=TargetKind.BULLET, position_id=position, index=0)
@@ -213,7 +213,7 @@ def test_export_after_a_revision_exports_the_live_version(world: World) -> None:
 
     exported = export_job(ready, profile=world.profile, deps=world.deps, out_dir=world.out)
 
-    live = current_cv(ready.plan_key, deps=world.deps)
+    live = current_cv(ready.plan_key, deps=world.deps, profile_id="dana-levi")
     assert exported.exported_version == live.version == 2
     assert exported.exported_path is not None
     assert Path(exported.exported_path).read_bytes() == live.pdf

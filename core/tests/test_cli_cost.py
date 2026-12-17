@@ -6,8 +6,10 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
+from lazyapply_core.config import REPO_ROOT
 
 runner = CliRunner()
+EXAMPLE = str(REPO_ROOT / "data/example")
 
 
 def log(path: Path, *rows: dict[str, object]) -> Path:
@@ -33,7 +35,9 @@ def event(**overrides: object) -> dict[str, object]:
 
 
 def run(*args: str, cache: Path) -> object:
-    return runner.invoke(app, ["cost", *args, "--cache-dir", str(cache)])
+    options = ["--data-dir", EXAMPLE, "--cache-dir", str(cache)]
+
+    return runner.invoke(app, ["cost", *args, *options])
 
 
 class TestOutput:

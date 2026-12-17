@@ -1,6 +1,5 @@
 """Names for the per-application folder and its PDF."""
 
-from lazyapply_core.config import REPO_ROOT, load_settings
 from lazyapply_core.domain import Role
 from lazyapply_core.service.application import folder_name, pdf_file_name, slugify
 
@@ -61,9 +60,3 @@ def test_pdf_file_name_cannot_leave_its_folder() -> None:
     assert "/" not in name
     assert "\\" not in name
     assert name == "..DanaLevi.pdf"
-
-
-def test_out_dir_defaults_to_out_in_the_repo() -> None:
-    """Catches a default relative to the working directory, which would
-    scatter ``out/`` wherever the command happened to run."""
-    assert load_settings().out_dir == REPO_ROOT / "out"

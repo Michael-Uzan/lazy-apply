@@ -46,7 +46,9 @@ def check_fit(
             ``USER_ERRORS``.
     """
     progress(Stage.EXTRACTING)
-    role = extract_role(role_text, extractor=deps.extractor, cache_dir=deps.roles_cache)
+    role = extract_role(
+        role_text, extractor=deps.extractor, cache_dir=deps.roles_cache, store=not deps.fake
+    )
     progress(Stage.RETRIEVING)
     pack = build_pack(
         role,

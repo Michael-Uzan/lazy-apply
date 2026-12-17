@@ -18,6 +18,12 @@ the first. The other way round matters as much: re-running the same posting
 must land on the same folder, or ``out/`` fills with ``-2`` and ``-3`` copies
 of one application. A folder whose record is missing or unreadable is treated
 as someone else's -- suffixed past, never overwritten.
+
+Each profile has its own folder under ``out/``. The posting names the folder
+and the person names the PDF, so two profiles of one person exporting the same
+posting wrote one path, and the second replaced the first. ``output_dir`` is
+the only answer to where that folder is: ``cv`` and the TUI write there and
+``revise`` looks there, and a second opinion would lose CVs between them.
 """
 
 from __future__ import annotations
@@ -28,11 +34,31 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from lazyapply_core.compose.store import CvStore, StoredCv
+from lazyapply_core.config import Settings
 from lazyapply_core.domain import Verdict
+from lazyapply_core.home import prepare_private
 from lazyapply_core.service import ApplicationRecord, FitCheck, folder_name, pdf_file_name
 
 RECORD_FILE = "role.json"
 POSTING_FILE = "posting.txt"
+
+
+def output_dir(settings: Settings, profile_id: str, explicit: Path | None = None) -> Path:
+    """Where one profile's application folders go. Does not create it.
+
+    ``explicit`` is used exactly as given.
+
+    Raises:
+        HomeError: the folder is in a home that cannot be written to. Ask
+            before composing, so nothing is paid for first.
+    """
+    if explicit is not None:
+        return explicit
+
+    folder = settings.out_dir / profile_id
+    prepare_private(folder)
+
+    return folder
 
 
 def _read_record(folder: Path) -> ApplicationRecord | None:

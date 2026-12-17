@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="700" viewBox="0 0 1040 700" role="img" aria-label="Check diagram. role.txt is sent to Claude Opus 5 which returns a requirement list. Each requirement is embedded by Voyage and searched against Qdrant to build an EvidencePack. The pack plus profile.json go to Claude Haiku 4.5 which returns a status per requirement. Our code then verifies citations and computes the verdict, producing a FitReport.">
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="700" viewBox="0 0 1040 700" role="img" aria-label="Check diagram. role.txt is sent to Claude Opus 5 which returns a requirement list. Each requirement is embedded by Voyage and searched in the vector store to build an EvidencePack. The pack plus profile.json go to Claude Haiku 4.5 which returns a status per requirement. Our code then verifies citations and computes the verdict, producing a FitReport.">
       <defs>
         <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" fill="var(--rule)"></path>
@@ -98,11 +98,11 @@
       <text class="n-edge" x="462" y="200" fill="var(--embed)">11 strings</text>
       <text class="n-edge" x="640" y="200" fill="var(--llm)">pack + facts</text>
 
-      <!-- Qdrant -->
+      <!-- vector store -->
       <g>
         <path d="M400,420 L400,478 a116,15 0 0 0 232,0 L632,420 z" fill="var(--node)" stroke="var(--store)" stroke-width="1.5"></path>
         <ellipse cx="516" cy="420" rx="116" ry="15" fill="var(--node)" stroke="var(--store)" stroke-width="1.5"></ellipse>
-        <text class="n-title" x="516" y="449" text-anchor="middle">Qdrant · evidence_v1</text>
+        <text class="n-title" x="516" y="449" text-anchor="middle">Vector store</text>
         <text class="n-sub"   x="516" y="468" text-anchor="middle">cosine · top-3</text>
       </g>
       <path d="M516,340 L516,403" stroke="var(--store)" stroke-width="1.5" fill="none"
@@ -112,7 +112,7 @@
       <g>
         <rect x="654" y="420" width="160" height="68" rx="3" fill="var(--node)" stroke="var(--facts)" stroke-width="1.5"></rect>
         <rect x="654" y="420" width="3" height="68" fill="var(--facts)"></rect>
-        <text class="n-title" x="670" y="448">data/profile.json</text>
+        <text class="n-title" x="670" y="448">profile.json</text>
         <text class="n-sub"   x="670" y="468">hard facts, verbatim</text>
       </g>
       <path d="M814,454 L1012,454 L1012,186 L940,186 L940,142"

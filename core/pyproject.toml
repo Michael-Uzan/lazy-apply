@@ -35,6 +35,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/lazyapply_core"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# The sample `lazyapply init` copies. It stays in data/example, where the README
+# and the tests use it. Works for `uv tool install` and `uv sync`, not for an
+# sdist, which cannot reach outside core/.
+"../data/example" = "lazyapply_core/example"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

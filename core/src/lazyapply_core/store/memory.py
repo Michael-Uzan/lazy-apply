@@ -1,8 +1,9 @@
 """In-memory vector store.
 
-Exists so the ingest and retrieval pipelines can be tested without a running
-Qdrant. It satisfies the same contract test as QdrantStore — brute-force
-cosine instead of HNSW, which is exact and perfectly adequate at test sizes.
+The default store, and the one the tests use. It satisfies the same contract
+test as QdrantStore — brute-force cosine instead of HNSW, which is exact, and
+instant over the few dozen blocks one profile holds. It dies with the process,
+so it is filled at start, from the embedding cache.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from collections.abc import Sequence
 
 from lazyapply_core.domain import Evidence, ScoredEvidence
 from lazyapply_core.embed.base import Vector
+from lazyapply_core.store.base import clamp_score
 
 
 class InMemoryStore:
@@ -33,7 +35,7 @@ class InMemoryStore:
 
     def search(self, vector: Vector, *, limit: int, profile_id: str) -> tuple[ScoredEvidence, ...]:
         scored = [
-            ScoredEvidence(evidence=item, score=_cosine(vector, stored))
+            ScoredEvidence(evidence=item, score=clamp_score(_cosine(vector, stored)))
             for (owner, _), (item, stored) in self._points.items()
             if owner == profile_id
         ]

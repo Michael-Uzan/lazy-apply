@@ -1,18 +1,18 @@
-"""The service layer's dependency bundle: one place reads --fake and --in-memory."""
+"""The service layer's dependency bundle: one place reads --fake."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
 from lazyapply_core.compose.base import CompositionError
 from lazyapply_core.config import REPO_ROOT, load_settings
-from lazyapply_core.embed.base import EmbeddingError
+from lazyapply_core.embed.base import EmbeddingError, Vector
+from lazyapply_core.embed.fake import FakeEmbedder
 from lazyapply_core.evaluate import CitationError, EvaluationError
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.retrieve import ExtractionError
 from lazyapply_core.service import USER_ERRORS, build_deps
-from lazyapply_core.service import deps as deps_module
-from lazyapply_core.store import build_store
 from lazyapply_core.telemetry import Run
 
 EXAMPLE = REPO_ROOT / "data/example"
@@ -29,30 +29,31 @@ def test_build_deps_with_fakes_needs_no_credentials(tmp_path: Path, monkeypatch)
         monkeypatch.delenv(name, raising=False)
     settings = _settings(tmp_path)
 
-    deps = build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    deps = build_deps(settings, fake=True, run=Run.off())
 
     assert deps.fake is True
     assert deps.composer.model_id
 
 
-def test_in_memory_ingest_runs_once_per_process(tmp_path: Path, monkeypatch) -> None:
-    """Catches an ingest that runs on every ``build_deps`` and so re-embeds the
-    profile on each command, instead of only when the store is empty."""
+def test_a_second_start_embeds_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Catches filling the store past the embedding cache: every command fills
+    a new store, so each one would pay to embed the whole profile again."""
     settings = _settings(tmp_path)
-    build_store(settings, in_memory=True).delete_profile(profile_id="dana-levi")
-    calls: list[int] = []
-    real = deps_module.run_ingest
+    sent: list[int] = []
+    real = FakeEmbedder.embed_documents
 
-    def counting(*args, **kwargs):
-        calls.append(1)
-        return real(*args, **kwargs)
+    def counting(self: FakeEmbedder, texts: Sequence[str]) -> tuple[Vector, ...]:
+        sent.append(len(texts))
+        return real(self, texts)
 
-    monkeypatch.setattr(deps_module, "run_ingest", counting)
+    monkeypatch.setattr(FakeEmbedder, "embed_documents", counting)
 
-    build_deps(settings, fake=True, in_memory=True, run=Run.off())
-    build_deps(settings, fake=True, in_memory=True, run=Run.off())
+    build_deps(settings, fake=True, run=Run.off())
+    assert sent == [8]
 
-    assert len(calls) == 1
+    deps = build_deps(settings, fake=True, run=Run.off())
+    assert sent == [8]
+    assert deps.store.count(profile_id="dana-levi") == 8
 
 
 @pytest.mark.parametrize(

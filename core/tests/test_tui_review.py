@@ -140,7 +140,7 @@ def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
     assert job is not None
     assert job.state is JobState.READY
     assert job.plan_key is not None
-    assert current_cv(job.plan_key, deps=harness.session.deps).version == 1
+    assert current_cv(job.plan_key, deps=harness.session.deps, profile_id="dana-levi").version == 1
 
 
 def test_l_opens_the_postings_link_and_says_when_there_is_none(seeded_cache: Path) -> None:
@@ -238,7 +238,7 @@ def test_the_bar_reads_what_out_really_holds(seeded_cache: Path) -> None:
             assert exported.plan_key is not None
             target = Path(exported.exported_path)
 
-            first = undo_cv(exported.plan_key, deps=deps)
+            first = undo_cv(exported.plan_key, deps=deps, profile_id="dana-levi")
             target.write_bytes(first.pdf)
             await pilot.press("U")
             await pilot.pause()

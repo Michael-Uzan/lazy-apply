@@ -16,7 +16,7 @@ from lazyapply_core.config import REPO_ROOT
 
 runner = CliRunner()
 EXAMPLE = REPO_ROOT / "data/example"
-OFFLINE = ["--fake", "--in-memory", "--no-telemetry"]
+OFFLINE = ["--fake", "--no-telemetry"]
 
 
 def where(cache: Path) -> list[str]:
@@ -149,3 +149,31 @@ def test_an_unknown_key_says_to_generate_again(made: tuple[Path, str, Path]) -> 
 
     assert result.exit_code == 1
     assert "lazyapply cv" in result.stdout
+
+
+def test_undo_needs_neither_the_evidence_nor_a_provider(
+    made: tuple[Path, str, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches undo filling the in-memory store like a command that searches:
+    it only moves a pointer, so a half-written evidence block, or no network to
+    embed an edited one, must not stand in its way."""
+    cache, key, _ = made
+    out = str(tmp_path / "x.pdf")
+    changed = revise(
+        cache, key, "--target", "bullet:northwind-trading:2", "--move", "shorter", "--out", out
+    )
+    assert changed.exit_code == 0, changed.output
+    data = tmp_path / "data"
+    shutil.copytree(EXAMPLE, data)
+    with (data / "evidence/northwind.md").open("a") as file:
+        file.write("\n## Still writing this one\n")
+
+    def no_network(*_: object) -> None:
+        raise AssertionError("undo embedded something")
+
+    monkeypatch.setattr("lazyapply_core.embed.fake.FakeEmbedder.embed_documents", no_network)
+    options = ["--data-dir", str(data), "--cache-dir", str(cache), "--out", out]
+    result = runner.invoke(app, ["revise", key, "--undo", *OFFLINE, *options])
+
+    assert result.exit_code == 0, result.output
+    assert "restored version 1" in result.output

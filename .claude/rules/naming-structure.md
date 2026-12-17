@@ -6,6 +6,8 @@
 - `embed/`, `store/`, `retrieve/`, `evaluate/`, `compose/` each own one stage. A stage holds its
   own `base.py` protocol, its real client, its fake, its `prompts.py` and its `schema.py`.
 - `config.py` holds every knob: thresholds, model ids, paths, limits.
+- Only `home.py` knows where the home folder is. Nothing the user owns hangs off `REPO_ROOT`, which
+  installed is inside uv's tool folder.
 - `service/` imports nothing from `cli/`, prints nothing, and never imports WeasyPrint at module
   scope. It takes text and loaded objects and returns domain types, so the CLI and the TUI are
   both thin callers. A command is option declarations, one service call and printing.

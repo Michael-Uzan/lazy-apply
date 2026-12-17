@@ -46,6 +46,23 @@ def profile_id_for(settings: Settings) -> str:
     return load_profile(settings.profile_path).profile_id
 
 
+def require_matching_id(folder: Path) -> None:
+    """Check that a profile's folder is named after its ``profile_id``.
+
+    Copying a folder is the natural way to start a second profile. With the id
+    left as it was, the two would share one queue and one set of stored CVs.
+
+    Raises:
+        ParseError: if they differ, or ``profile.json`` cannot be read.
+    """
+    profile_id = load_profile(folder / "profile.json").profile_id
+    if profile_id != folder.name:
+        raise ParseError(
+            f"profile folder {folder.name!r} holds profile_id {profile_id!r} "
+            "in profile.json; make them the same"
+        )
+
+
 def profile_version(profile: Profile) -> str:
     """Content hash of the facts, used to invalidate cached fit reports.
 

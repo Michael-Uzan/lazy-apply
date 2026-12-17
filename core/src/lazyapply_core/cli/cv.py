@@ -16,13 +16,13 @@ from typing import Annotated
 
 import typer
 
-from lazyapply_core.applications import save_application
+from lazyapply_core.applications import output_dir, save_application
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
     Fake,
-    InMemory,
     NoTelemetry,
+    ProfileName,
     abort,
     current_month,
     run_for,
@@ -51,7 +51,10 @@ Out = Annotated[
 ]
 OutDir = Annotated[
     Path | None,
-    typer.Option("--out-dir", help="Where per-application folders go. Default: out/ in the repo."),
+    typer.Option(
+        "--out-dir",
+        help="Where per-application folders go. Default: out/<profile>/ in the home folder.",
+    ),
 ]
 Preview = Annotated[
     bool,
@@ -80,9 +83,9 @@ def cv(
     top_k: TopK = 3,
     max_spend: MaxSpend = None,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Render a CV to PDF.
@@ -108,7 +111,7 @@ def cv(
         render_pdf,
     )
 
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("cv", settings, no_telemetry=no_telemetry)
     check = None
 
@@ -125,8 +128,10 @@ def cv(
                 raise abort(f"role file not found: {role_file}")
 
             profile = load_profile(settings.profile_path)
+            if out is None:
+                out_dir = output_dir(settings, profile.profile_id, out_dir)
             evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-            deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+            deps = build_deps(settings, fake=fake, run=run)
             check = check_fit(
                 role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
             )
@@ -140,13 +145,13 @@ def cv(
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
-    if out is None and check is not None and key is not None and role_file is not None:
+    if out_dir is not None and out is None and check and key and role_file:
         target = save_application(
             check,
             pdf=rendered.pdf,
             plan_key=key,
             posting_file=role_file.name,
-            out_dir=out_dir or settings.out_dir,
+            out_dir=out_dir,
         )
     else:
         target = out or Path("cv.pdf")
@@ -169,9 +174,9 @@ def plan(
     role_file: RoleFile,
     top_k: TopK = 3,
     data_dir: DataDir = None,
+    profile_name: ProfileName = None,
     cache_dir: CacheDir = None,
     fake: Fake = False,
-    in_memory: InMemory = False,
     no_telemetry: NoTelemetry = False,
 ) -> None:
     """Show what the composer would be asked to write, and the cache key.
@@ -181,7 +186,7 @@ def plan(
     postings that print the same plan_key will produce the same CV, which is
     visible here before any composing happens.
     """
-    settings = settings_for(data_dir, cache_dir)
+    settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("plan", settings, no_telemetry=no_telemetry)
 
     if not role_file.is_file():
@@ -190,7 +195,7 @@ def plan(
     try:
         profile = load_profile(settings.profile_path)
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, in_memory=in_memory, run=run)
+        deps = build_deps(settings, fake=fake, run=run)
         check = check_fit(
             role_file.read_text(), profile=profile, evidence=evidence, deps=deps, top_k=top_k
         )

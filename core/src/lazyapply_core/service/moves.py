@@ -73,7 +73,7 @@ def available_moves(
     Raises:
         RevisionRefused: no revisable CV is stored under ``plan_key``.
     """
-    stored = revisable_cv(plan_key, evidence, deps=deps)
+    stored = revisable_cv(plan_key, evidence, deps=deps, profile_id=profile.profile_id)
     content, role = stored.content, stored.manifest.role
     summary_terms = page_terms(content, evidence=evidence, role=role)
     found = [

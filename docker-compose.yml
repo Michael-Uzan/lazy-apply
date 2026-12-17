@@ -1,3 +1,5 @@
+# Optional. Lazy Apply searches in memory unless QDRANT_URL is set; see
+# docs/how-it-works.md, "Where evidence is searched".
 services:
   qdrant:
     image: qdrant/qdrant:v1.20.2

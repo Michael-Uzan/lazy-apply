@@ -24,7 +24,6 @@ def run(*args: str, cache: Path) -> object:
             "--cache-dir",
             str(cache),
             "--fake",
-            "--in-memory",
         ],
     )
 
@@ -66,7 +65,6 @@ class TestErrors:
                 "--cache-dir",
                 str(tmp_path),
                 "--fake",
-                "--in-memory",
             ],
         )
         assert result.exit_code != 0

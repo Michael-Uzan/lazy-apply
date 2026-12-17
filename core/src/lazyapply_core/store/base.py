@@ -14,6 +14,14 @@ from lazyapply_core.domain import Evidence, ScoredEvidence
 from lazyapply_core.embed.base import Vector
 
 
+class StoreError(ValueError):
+    """The store cannot answer. The message is for the user.
+
+    A ``ValueError``, like ``HomeError``, because every command already turns
+    one into a single line.
+    """
+
+
 class VectorStore(Protocol):
     def ensure_collection(self, *, dimensions: int) -> None:
         """Create the collection and alias if absent. Must be idempotent —
@@ -38,3 +46,13 @@ class VectorStore(Protocol):
 
     def drop(self) -> None:
         """Delete the collection. Tests and reindexing only."""
+
+
+def clamp_score(score: float) -> float:
+    """``score``, at most 1.0.
+
+    Two unit vectors can multiply to a hair over one, and ``ScoredEvidence``
+    rightly refuses a similarity above it: a rounding error would otherwise
+    fail the whole search.
+    """
+    return min(score, 1.0)
