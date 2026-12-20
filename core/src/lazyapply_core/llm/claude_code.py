@@ -87,6 +87,10 @@ TRANSIENT_STATUSES = frozenset({429})
 """API statuses worth another try, besides any 5xx: rate limits recover. A
 login or a bad model id will not, and retrying them only delays the message."""
 
+SCHEMA_GIVE_UP = "error_max_structured_output_retries"
+"""The CLI's result when the model never produced output matching the schema.
+A schema miss, not a failure of the CLI, so it is answered like one."""
+
 
 _running: set[subprocess.Popen[str]] = set()
 """The ``claude`` processes answering right now, so ``stop_running`` can end them."""
@@ -242,14 +246,24 @@ class _Messages:
         if not isinstance(body, dict):
             raise ClaudeCodeError(f"claude exited {result.exit_code} without a result")
         if body.get("is_error"):
-            message = f"claude: {body.get('result') or 'unknown error'}"
+            message = f"claude: {_reason(body)}"
             if USAGE_LIMIT.search(message):
                 raise UsageLimitError(message)
+            if body.get("subtype") == SCHEMA_GIVE_UP:
+                return body  # no structured output, so the caller sees a schema miss
             status = body.get("api_error_status")
             transient = isinstance(status, int) and (status in TRANSIENT_STATUSES or status >= 500)
             raise _Transient(message) if transient else ClaudeCodeError(message)
 
         return body
+
+
+def _reason(body: dict[str, Any]) -> str:
+    """Why the CLI says it failed, from wherever this kind of error puts it."""
+    errors = "; ".join(str(error) for error in body.get("errors") or [])
+    reason = body.get("result") or errors or body.get("subtype") or "unknown error"
+
+    return str(reason)
 
 
 def _response(body: dict[str, Any], output_format: type[BaseModel]) -> ClaudeCodeResponse:

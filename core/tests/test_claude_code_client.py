@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from claude_code_fixtures import FakeRunner, failed, ok
+from claude_code_fixtures import FakeRunner, errored, failed, ok
 from lazyapply_core.domain import RequirementCategory, RequirementKind
 from lazyapply_core.llm.base import ClaudeCodeError, RunResult, UsageLimitError
 from lazyapply_core.llm.claude_code import (
@@ -154,6 +154,18 @@ class TestResponse:
 
         assert response.parsed_output is None
 
+    def test_the_cli_giving_up_on_the_schema_is_none_too(self) -> None:
+        """Catches the CLI's own give-up raised as fatal. It is the same schema
+        miss as above under another name, and raising it skipped the composer's
+        retry: a whole CV died on one omitted field."""
+        runner = FakeRunner([errored("error_max_structured_output_retries")])
+
+        response = _parse(_client(runner, max_retries=3))
+
+        assert response.parsed_output is None
+        assert response.usage.output_tokens == 5
+        assert len(runner.calls) == 1
+
 
 class TestFailure:
     def test_missing_binary_says_to_install_claude_code(self) -> None:
@@ -174,6 +186,30 @@ class TestFailure:
         with pytest.raises(ClaudeCodeError, match="Please run /login"):
             _parse(_client(runner, max_retries=3))
         assert len(runner.calls) == 1
+
+    def test_a_reason_in_errors_is_shown(self) -> None:
+        """Catches a client that reads only ``result``: some error results
+        have none, and the run failed with "claude: unknown error" while the
+        cause sat in ``errors``."""
+        runner = FakeRunner([errored("error_during_execution", "model is not available")])
+
+        with pytest.raises(ClaudeCodeError, match="model is not available"):
+            _parse(_client(runner))
+
+    def test_an_error_with_no_text_names_its_subtype(self) -> None:
+        """Catches "unknown error" when the subtype is all the CLI said."""
+        runner = FakeRunner([errored("error_max_turns")])
+
+        with pytest.raises(ClaudeCodeError, match="error_max_turns"):
+            _parse(_client(runner))
+
+    def test_the_usage_limit_is_recognised_in_errors(self) -> None:
+        """Catches a limit check that reads only ``result``, so the queue would
+        fail every waiting job instead of pausing."""
+        runner = FakeRunner([errored("error_during_execution", "You've hit your weekly limit")])
+
+        with pytest.raises(UsageLimitError):
+            _parse(_client(runner))
 
     def test_stdout_that_is_not_json_names_the_exit_code(self) -> None:
         """Catches a ``JSONDecodeError`` traceback when the CLI crashes and
