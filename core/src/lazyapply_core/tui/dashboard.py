@@ -250,7 +250,7 @@ class DashboardScreen(Screen[None]):
         if job.state in (JobState.READY, JobState.EXPORTED):
             self.app.push_screen(ReviewScreen(self._session, job, self._reviser))
         elif job.state is JobState.DOESNT_FIT:
-            self.app.push_screen(FitResultScreen(self._session, job))
+            self.app.push_screen(FitResultScreen(self._session, job, self._queue))
         elif job.state is JobState.FAILED:
             self.app.push_screen(FailedScreen(self._session, job, self._queue))
         else:
@@ -259,7 +259,7 @@ class DashboardScreen(Screen[None]):
     def action_retry(self) -> None:
         job = self._selected()
         if job is None or not self._queue.retry(job.job_id):
-            self.notify("only a failed posting can be retried")
+            self.notify("only a posting that failed or did not fit can be retried")
             return
         self.refresh_jobs()
 

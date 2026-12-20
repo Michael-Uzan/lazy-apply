@@ -20,6 +20,8 @@ SPEC_ARROWS = {
     (JobState.RUNNING, JobState.QUEUED),
     (JobState.READY, JobState.QUEUED),
     (JobState.EXPORTED, JobState.QUEUED),
+    # tried again under thresholds changed on the settings screen:
+    (JobState.DOESNT_FIT, JobState.QUEUED),
 }
 
 

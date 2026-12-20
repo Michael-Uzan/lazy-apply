@@ -4,6 +4,10 @@ Read-only, and read from the job alone. Running ``check_fit`` again looked
 free because judgments are cached, but every open would cost an embedding
 call, and after an edit to the evidence a model call that could disagree with
 the verdict above it. The matches shown are the ones the verdict came from.
+
+``r`` puts the posting back in the queue, to be judged against the thresholds
+in force now. The judgments come from the cache, so that costs no model call
+unless the posting now fits and gets a CV.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from textual.widgets import Static
 
 from lazyapply_core.domain import Job
 from lazyapply_core.tui.fit_look import matches_view, summary_line, title_line
+from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.session import Session, open_posting
 from lazyapply_core.tui.theme import styled
 
@@ -30,24 +35,30 @@ class FitResultScreen(Screen[None]):
     #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("r", "retry", show=False),
         Binding("l", "posting", show=False),
         Binding("escape", "back", show=False),
     ]
 
-    def __init__(self, session: Session, job: Job) -> None:
+    def __init__(self, session: Session, job: Job, queue: QueueRunner) -> None:
         super().__init__()
         self._session = session
         self._job = job
+        self._queue = queue
 
     def compose(self) -> ComposeResult:
         yield Static(styled(f"{title_line(self._job)}\n{summary_line(self._job)}"), id="bar")
         with VerticalScroll(id="result") as result:
             result.border_title = "what the posting asks for"
             yield Static(matches_view(self._job, self._session.evidence), id="matches")
-        yield Static("↑↓ scroll   l open posting   esc back", id="keys")
+        yield Static("↑↓ scroll   r try again   l open posting   esc back", id="keys")
 
     def on_mount(self) -> None:
         self.query_one("#result").focus()
+
+    def action_retry(self) -> None:
+        if self._queue.retry(self._job.job_id):
+            self.app.pop_screen()
 
     def action_posting(self) -> None:
         open_posting(self, self._job, self._session.opener)

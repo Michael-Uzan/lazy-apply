@@ -133,15 +133,27 @@ class QueueRunner:
         return True
 
     def retry(self, job_id: str) -> bool:
-        """Put a failed job back in the queue and wake the worker. False if it
-        is not failed. UI thread only, like ``kick``."""
+        """Put a job that failed or did not fit back in the queue and wake the
+        worker. False for any other. UI thread only, like ``kick``.
+
+        The old verdict goes with it, so the row does not show one that may no
+        longer hold; the title and link stay, so the row is still recognisable.
+        """
         with self._lock:
             job = self._session.jobs.get(job_id)
-            if job is None or job.state is not JobState.FAILED:
+            if job is None or job.state not in (JobState.FAILED, JobState.DOESNT_FIT):
                 return False
-            self._session.jobs.save(
-                advance(job, JobState.QUEUED, error=None, started_at=None, finished_at=None)
+            requeued = advance(
+                job,
+                JobState.QUEUED,
+                error=None,
+                started_at=None,
+                finished_at=None,
+                verdict=None,
+                gaps=(),
+                matches=(),
             )
+            self._session.jobs.save(requeued)
         self._background.post(QueueChanged())
         self.kick()
 
