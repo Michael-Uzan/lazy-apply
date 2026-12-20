@@ -11,13 +11,15 @@ from __future__ import annotations
 
 from textual.app import App
 
+from lazyapply_core.home import HomeError
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Revised, Reviser
-from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.session import Session, retuned
+from lazyapply_core.tui.settings_screen import SettingsChanged
 from lazyapply_core.tui.theme import AURORA
 
 
@@ -53,6 +55,21 @@ class LazyApplyApp(App[None]):
         for screen in self.screen_stack:
             if isinstance(screen, ReviewScreen):
                 screen.revised(message.plan_key)
+
+    def on_settings_changed(self, message: SettingsChanged) -> None:
+        """One new session for everything that starts from now on. A posting
+        or a move already running keeps the one it started with."""
+        try:
+            session = retuned(self.session, message.settings)
+        except HomeError as exc:
+            self.notify(f"settings saved, not in use: {exc}", severity="error", markup=False)
+            return
+        self.session = session
+        self.queue.use(session)
+        self.reviser.use(session)
+        for screen in self.screen_stack:
+            if isinstance(screen, DashboardScreen):
+                screen.use(session)
 
     def on_queue_changed(self, message: QueueChanged) -> None:
         self._refresh_dashboards()

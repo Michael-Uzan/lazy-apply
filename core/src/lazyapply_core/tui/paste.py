@@ -1,9 +1,12 @@
 """The paste dialog: a posting, and whether to review it before export.
 
 Deep by default, because a CV the owner has not read should not reach
-``out/`` unless they asked for that. Submitting only hands the text back; the
-dashboard writes the job folder and wakes the queue, so the dialog closes at
-once instead of waiting a minute for the pipeline.
+``out/`` unless they asked for that. The settings screen may make quick the
+default; a posting being edited keeps its own mode either way.
+
+Submitting only hands the text back; the dashboard writes the job folder
+and wakes the queue, so the dialog closes at once instead of waiting a
+minute for the pipeline.
 
 A blank paste is refused here, with a notice: queued, it would fail
 extraction a minute later with a far less useful message.
@@ -66,10 +69,10 @@ class PasteScreen(ModalScreen[Pasted | None]):
         Binding("escape", "cancel", show=False),
     ]
 
-    def __init__(self, initial: Pasted | None = None) -> None:
+    def __init__(self, initial: Pasted | None = None, *, default_mode: Mode = Mode.DEEP) -> None:
         super().__init__()
         self._initial = initial
-        self.mode = initial.mode if initial else Mode.DEEP
+        self.mode = initial.mode if initial else default_mode
         self._filled = (find_url(initial.posting) or "") if initial else ""
         """What this box would put in the link field by itself. A field holding
         anything else, empty included, is the owner's and is left alone."""

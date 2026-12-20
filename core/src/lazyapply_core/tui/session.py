@@ -5,16 +5,22 @@ calls the service and the queue, and neither should reload a profile per
 keypress. The ``Opener`` is the one thing a screen does to the world outside
 the terminal -- open a PDF, its folder, a link -- so it is a protocol, and a
 test records the calls instead of launching Preview.
+
+Settings changed while the app runs give a new session through ``retuned``,
+not a rebuilt one: the evidence is loaded and embedded once per run, and a
+change to a threshold is no reason to do it again. So only what a setting
+decides is replaced, and every other object is the same one.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
 from textual.screen import Screen
 
+from lazyapply_core.applications import output_dir
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, Job, Profile
 from lazyapply_core.jobs.store import JobStore
@@ -46,6 +52,19 @@ class Session:
 
     top_k: int
     opener: Opener
+
+
+def retuned(session: Session, settings: Settings) -> Session:
+    """``session`` with ``settings`` in force: the thresholds, the limits and
+    the output folder. Nothing is reloaded.
+
+    Raises:
+        HomeError: the new output folder cannot be written to.
+    """
+    out_dir = output_dir(settings, session.profile.profile_id)
+    deps = replace(session.deps, thresholds=settings.thresholds, limits=settings.limits)
+
+    return replace(session, settings=settings, deps=deps, out_dir=out_dir)
 
 
 def open_posting(screen: Screen[None], job: Job, opener: Opener) -> None:

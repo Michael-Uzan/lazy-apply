@@ -72,6 +72,11 @@ class QueueRunner:
         self._lock = threading.Lock()
         """Held for every read-then-write of a job.json, by the worker and the screens."""
 
+    def use(self, session: Session) -> None:
+        """Settings changed: the next job uses ``session``, the running one
+        keeps the one it started with. UI thread only."""
+        self._session = session
+
     def stage_of(self, job_id: str) -> Stage | None:
         return self._stages.get(job_id)
 
@@ -186,13 +191,14 @@ class QueueRunner:
         if running.state is not JobState.RUNNING:
             return
         job_id = running.job_id
+        session = self._session  # once: the UI thread may replace it between two arguments
 
         def progress(stage: Stage) -> None:
             self._stages[job_id] = stage
             self._background.post(QueueChanged())
 
         def mode_now() -> Mode:
-            latest = self._session.jobs.get(job_id)
+            latest = session.jobs.get(job_id)
 
             return latest.mode if latest is not None else running.mode
 
@@ -200,11 +206,11 @@ class QueueRunner:
             done = run_job(
                 running,
                 posting,
-                profile=self._session.profile,
-                evidence=self._session.evidence,
-                deps=self._session.deps,
-                top_k=self._session.top_k,
-                out_dir=self._session.out_dir,
+                profile=session.profile,
+                evidence=session.evidence,
+                deps=session.deps,
+                top_k=session.top_k,
+                out_dir=session.out_dir,
                 now=datetime.now(),
                 progress=progress,
                 named=self._save,

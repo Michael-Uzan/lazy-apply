@@ -103,6 +103,10 @@ class DashboardScreen(Screen[None]):
     def on_mount(self) -> None:
         self.refresh_jobs()
 
+    def use(self, session: Session) -> None:
+        """Settings changed: screens opened from here get ``session``."""
+        self._session = session
+
     def on_screen_resume(self) -> None:
         self.refresh_jobs()
 
@@ -194,7 +198,7 @@ class DashboardScreen(Screen[None]):
             self.refresh_jobs()
             self._queue.kick()
 
-        self.app.push_screen(PasteScreen(), pasted)
+        self.app.push_screen(PasteScreen(default_mode=self._session.settings.default_mode), pasted)
 
     def action_mode(self) -> None:
         job = self._selected()
