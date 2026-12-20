@@ -60,3 +60,15 @@ def failed(message: str, *, status: int | None = None) -> RunResult:
         "usage": {"input_tokens": 0, "output_tokens": 0},
     }
     return RunResult(stdout=json.dumps(body), exit_code=1)
+
+
+def errored(subtype: str, *errors: str) -> RunResult:
+    """An error result with no ``result`` text: the reason is in ``errors``."""
+    body = {
+        "type": "result",
+        "subtype": subtype,
+        "is_error": True,
+        "errors": list(errors),
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    }
+    return RunResult(stdout=json.dumps(body), exit_code=1)
