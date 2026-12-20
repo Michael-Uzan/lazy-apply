@@ -43,6 +43,15 @@ RECORD_FILE = "role.json"
 POSTING_FILE = "posting.txt"
 
 
+def profile_folder(settings: Settings, profile_id: str) -> Path:
+    """One profile's folder under the output folder. The disk is not looked at.
+
+    For the TUI, which must open and take settings while that folder's drive is
+    away; whatever writes there checks it first.
+    """
+    return settings.out_dir / profile_id
+
+
 def output_dir(settings: Settings, profile_id: str, explicit: Path | None = None) -> Path:
     """Where one profile's application folders go. Does not create it.
 
@@ -56,7 +65,7 @@ def output_dir(settings: Settings, profile_id: str, explicit: Path | None = None
     if explicit is not None:
         return explicit
 
-    folder = settings.out_dir / profile_id
+    folder = profile_folder(settings, profile_id)
     prepare_private(folder)
     require_writable(folder)
 

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from textual.app import App
 
-from lazyapply_core.home import HomeError
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
@@ -59,11 +58,7 @@ class LazyApplyApp(App[None]):
     def on_settings_changed(self, message: SettingsChanged) -> None:
         """One new session for everything that starts from now on. A posting
         or a move already running keeps the one it started with."""
-        try:
-            session = retuned(self.session, message.settings)
-        except HomeError as exc:
-            self.notify(f"settings saved, not in use: {exc}", severity="error", markup=False)
-            return
+        session = retuned(self.session, message.settings)
         self.session = session
         self.queue.use(session)
         self.reviser.use(session)

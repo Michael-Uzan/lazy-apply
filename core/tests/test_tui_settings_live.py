@@ -222,19 +222,20 @@ def test_nothing_is_reloaded(seeded_cache: Path, _own_home: Path) -> None:
     )
 
 
-def test_an_output_folder_that_cannot_be_used_keeps_the_old_session(
+def test_an_unusable_output_folder_does_not_hold_back_the_other_settings(
     seeded_cache: Path, tmp_path: Path
 ) -> None:
-    """Catches the app swapping in a session whose folder no export can
-    write to: every quick posting after it would fail at the last step."""
+    """Catches a drive unplugged mid-session: a threshold lowered then is
+    saved, shown as changed, and silently not used."""
     harness = Harness(seeded_cache)
-    (tmp_path / "new").mkdir()
-    (tmp_path / "new" / "dana-levi").touch()  # a file where the profile's folder goes
+    folder = tmp_path / "drive"
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await retune(harness, pilot, "out_dir", str(tmp_path / "new"))
-            assert "cannot write to" in notices(harness)
-            assert harness.app.session.out_dir == seeded_cache / "out"
+            await retune(harness, pilot, "out_dir", str(folder))
+            folder.touch()  # a file where the folder was: nothing can be written under it
+            await retune(harness, pilot, "thresholds.min_score", 100)
+            assert harness.app.session.deps.thresholds.min_score == 100
+            assert harness.app.session.out_dir == folder / "dana-levi"
 
     drive(scenario)

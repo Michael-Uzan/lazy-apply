@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from lazyapply_core.domain import JobState, Move
+from lazyapply_core.jobs import run as jobs_run
 from lazyapply_core.service.stored import current_cv
 from lazyapply_core.tui.review.rows import RowKind
 from review_fixtures import Harness, settle
@@ -33,6 +36,28 @@ def test_a_failed_export_keeps_the_app_open(seeded_cache: Path) -> None:
     job = harness.session.jobs.get(harness.job.job_id)
     assert job is not None
     assert job.state is JobState.READY
+
+
+def test_a_full_disk_on_export_keeps_the_app_open(
+    seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches only the folder check being handled: a disk that fills during
+    the write raises a plain ``OSError``, which closed the app."""
+    harness = Harness(seeded_cache)
+
+    def full_disk(*args: object, **kwargs: object) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(jobs_run, "export_cv", full_disk)
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            await harness.app.push_screen(harness.screen)
+            await pilot.press("p")
+            await settle(harness, pilot)
+            assert "not exported: No space left" in _notices(harness)
+
+    drive(scenario)
 
 
 def test_a_cv_whose_evidence_changed_is_shown_but_not_revised(seeded_cache: Path) -> None:

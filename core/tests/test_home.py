@@ -146,6 +146,21 @@ def test_the_tui_makes_a_private_home_when_only_the_queue_is_in_it(
     assert stat.S_IMODE(_own_home.stat().st_mode) == 0o700
 
 
+def test_the_tui_opens_when_the_output_folder_cannot_be_written(
+    _own_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches an unplugged drive locking the owner out of the whole app,
+    the settings screen that would fix it included."""
+    monkeypatch.setattr("lazyapply_core.tui.app.LazyApplyApp.run", lambda self: None)
+    (tmp_path / "drive").touch()
+    monkeypatch.setenv("OUT_DIR", str(tmp_path / "drive" / "CVs"))
+    options = ["--data-dir", EXAMPLE, "--cache-dir", str(tmp_path), "--fake"]
+
+    result = CliRunner().invoke(app, ["tui", *options])
+
+    assert result.exit_code == 0, result.output
+
+
 class TestRequireWritable:
     """The check on a folder the user chose, which may be anywhere."""
 

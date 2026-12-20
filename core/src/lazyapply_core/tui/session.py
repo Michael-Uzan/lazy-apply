@@ -20,7 +20,7 @@ from typing import Protocol
 
 from textual.screen import Screen
 
-from lazyapply_core.applications import output_dir
+from lazyapply_core.applications import profile_folder
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, Job, Profile
 from lazyapply_core.jobs.store import JobStore
@@ -47,7 +47,8 @@ class Session:
     jobs: JobStore
 
     out_dir: Path
-    """This profile's folder under ``out/``, resolved once by ``output_dir``.
+    """This profile's folder under ``out/``, from the settings. It may not
+    be writable just now: a quick job and an export check that themselves.
     Not ``settings.out_dir``, which holds every profile's."""
 
     top_k: int
@@ -56,12 +57,10 @@ class Session:
 
 def retuned(session: Session, settings: Settings) -> Session:
     """``session`` with ``settings`` in force: the thresholds, the limits and
-    the output folder. Nothing is reloaded.
-
-    Raises:
-        HomeError: the new output folder cannot be written to.
+    the output folder. Nothing is reloaded, and the folder is not looked at, so
+    a missing drive cannot hold the other settings back.
     """
-    out_dir = output_dir(settings, session.profile.profile_id)
+    out_dir = profile_folder(settings, session.profile.profile_id)
     deps = replace(session.deps, thresholds=settings.thresholds, limits=settings.limits)
 
     return replace(session, settings=settings, deps=deps, out_dir=out_dir)
