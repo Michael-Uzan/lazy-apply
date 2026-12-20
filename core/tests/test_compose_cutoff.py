@@ -9,6 +9,7 @@ from typing import Any
 from conftest import NOW
 from lazyapply_core.compose.cutoff import apply_cutoff
 from lazyapply_core.compose.plan import build_plan
+from lazyapply_core.config import CvLimits
 from lazyapply_core.domain import (
     CutReason,
     EvidenceKind,
@@ -193,6 +194,7 @@ class TestInThePipeline:
             profile=fixtures["profile"],
             evidence={e.evidence_id: e for e in fixtures["evidence"]},
             now=NOW,
+            limits=CvLimits(),
         )
 
         assert len(_employers(plan)) == 7

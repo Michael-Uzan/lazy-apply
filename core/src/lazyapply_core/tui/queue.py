@@ -72,6 +72,11 @@ class QueueRunner:
         self._lock = threading.Lock()
         """Held for every read-then-write of a job.json, by the worker and the screens."""
 
+    def use(self, session: Session) -> None:
+        """Settings changed: the next job uses ``session``, the running one
+        keeps the one it started with. UI thread only."""
+        self._session = session
+
     def stage_of(self, job_id: str) -> Stage | None:
         return self._stages.get(job_id)
 
@@ -128,15 +133,27 @@ class QueueRunner:
         return True
 
     def retry(self, job_id: str) -> bool:
-        """Put a failed job back in the queue and wake the worker. False if it
-        is not failed. UI thread only, like ``kick``."""
+        """Put a job that failed or did not fit back in the queue and wake the
+        worker. False for any other. UI thread only, like ``kick``.
+
+        The old verdict goes with it, so the row does not show one that may no
+        longer hold; the title and link stay, so the row is still recognisable.
+        """
         with self._lock:
             job = self._session.jobs.get(job_id)
-            if job is None or job.state is not JobState.FAILED:
+            if job is None or job.state not in (JobState.FAILED, JobState.DOESNT_FIT):
                 return False
-            self._session.jobs.save(
-                advance(job, JobState.QUEUED, error=None, started_at=None, finished_at=None)
+            requeued = advance(
+                job,
+                JobState.QUEUED,
+                error=None,
+                started_at=None,
+                finished_at=None,
+                verdict=None,
+                gaps=(),
+                matches=(),
             )
+            self._session.jobs.save(requeued)
         self._background.post(QueueChanged())
         self.kick()
 
@@ -186,13 +203,14 @@ class QueueRunner:
         if running.state is not JobState.RUNNING:
             return
         job_id = running.job_id
+        session = self._session  # once: the UI thread may replace it between two arguments
 
         def progress(stage: Stage) -> None:
             self._stages[job_id] = stage
             self._background.post(QueueChanged())
 
         def mode_now() -> Mode:
-            latest = self._session.jobs.get(job_id)
+            latest = session.jobs.get(job_id)
 
             return latest.mode if latest is not None else running.mode
 
@@ -200,11 +218,11 @@ class QueueRunner:
             done = run_job(
                 running,
                 posting,
-                profile=self._session.profile,
-                evidence=self._session.evidence,
-                deps=self._session.deps,
-                top_k=self._session.top_k,
-                out_dir=self._session.out_dir,
+                profile=session.profile,
+                evidence=session.evidence,
+                deps=session.deps,
+                top_k=session.top_k,
+                out_dir=session.out_dir,
                 now=datetime.now(),
                 progress=progress,
                 named=self._save,

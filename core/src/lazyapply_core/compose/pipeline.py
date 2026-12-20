@@ -37,6 +37,7 @@ from lazyapply_core.compose.rank import rank_projects
 from lazyapply_core.compose.render.measured import RenderedCv
 from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.store import CvStore, StoredCv
+from lazyapply_core.config import SHIPPED_LIMITS, CvLimits
 from lazyapply_core.domain import (
     Evidence,
     FitReport,
@@ -97,12 +98,15 @@ def plan_for(
     profile: Profile,
     evidence: dict[str, Evidence],
     now: str,
+    limits: CvLimits,
     opening: str = "",
 ) -> SelectionPlan:
     """The plan a run composes against: grouped by position, cut to recent
     jobs, then cut to the page.
 
     ``now`` is ``YYYY-MM``, passed in because the cutoff never reads the clock.
+    ``limits`` has no default, here and in ``with_projects``: a caller that
+    forgot it would compute another key than ``compose_cv`` does.
 
     Guarantees one answer to "what will this CV be asked to say": the gate, the
     cache keys and the graph all read this object, so a caller that wants the
@@ -119,7 +123,15 @@ def plan_for(
         evidence=tuple(evidence.values()),
         opening=opening,
     )
-    recent = apply_cutoff(planned, profile=profile, role=role, now=now)
+    recent = apply_cutoff(
+        planned,
+        profile=profile,
+        role=role,
+        now=now,
+        max_positions=limits.max_positions,
+        max_years_back=limits.max_years_back,
+    )
+
     return recent.model_copy(update={"positions": apply_quota(recent.positions)})
 
 
@@ -130,6 +142,7 @@ def with_projects(
     profile: Profile,
     evidence: dict[str, Evidence],
     composer: Composer,
+    limits: CvLimits,
     ranks: ProjectRankCache | None = None,
 ) -> SelectionPlan:
     """``plan`` with the profile's projects ranked for ``role`` and the floor applied.
@@ -143,7 +156,9 @@ def with_projects(
         role, unplanned_projects(plan, everything), composer=composer, cache=ranks
     )
 
-    return apply_floor(plan, order=order, profile=profile, evidence=everything)
+    return apply_floor(
+        plan, order=order, profile=profile, evidence=everything, minimum=limits.min_projects
+    )
 
 
 def compose_cv(
@@ -154,6 +169,7 @@ def compose_cv(
     evidence: dict[str, Evidence],
     composer: Composer,
     now: str,
+    limits: CvLimits = SHIPPED_LIMITS,
     max_spend: float | None = None,
     cache: BulletCache | None = None,
     store: CvStore | None = None,
@@ -166,6 +182,7 @@ def compose_cv(
 
     Args:
         now: the current month, ``YYYY-MM``, for the position cutoff.
+        limits: how many jobs and projects, and how far back.
         max_spend: refuse to start if the worst case exceeds this, in USD.
             ``None`` disables the gate, which is the default: the number is
             still computed and reported either way.
@@ -199,12 +216,19 @@ def compose_cv(
     opening = opening_for(role, profile, composer=composer, cache=titles)
     plan = with_projects(
         plan_for(
-            report=report, role=role, profile=profile, evidence=evidence, now=now, opening=opening
+            report=report,
+            role=role,
+            profile=profile,
+            evidence=evidence,
+            now=now,
+            limits=limits,
+            opening=opening,
         ),
         role=role,
         profile=profile,
         evidence=evidence,
         composer=composer,
+        limits=limits,
         ranks=ranks,
     )
     key = compute_plan_key(plan, by_id=evidence, model_id=composer.model_id)

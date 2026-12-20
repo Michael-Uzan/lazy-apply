@@ -15,6 +15,9 @@ details, pasted postings, finished CVs and the key. Anything else under `data/` 
   details and real employment history.** Never commit it,
   never paste it into a document, a commit message, a PR body or an issue, and never send it
   anywhere other than the model call that needs it.
+- Finished CVs go to the output folder the owner chose on the settings screen. By default that is
+  `~/LazyApply/out`; moved elsewhere, it may be synced or readable by other accounts, and the
+  screen says so. Never point a test or a demo at it: tests run in a temporary home.
 - `data/example/` is fictional, committed and runnable. Every example in a README, a doc, a
   docstring or a test uses it — that is what it is for, and it is why anyone can clone this repo
   and run it.

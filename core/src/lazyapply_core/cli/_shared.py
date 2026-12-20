@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
-from lazyapply_core.config import Settings, load_settings
+from lazyapply_core.config import BadSettings, Settings, load_settings
 from lazyapply_core.home import HomeError, choose_profile, prepare_private
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.profile import require_matching_id
@@ -79,7 +80,11 @@ def run_for(command: str, settings: Settings, *, no_telemetry: bool = False) -> 
 
 
 def settings_for(
-    data_dir: Path | None, profile_name: str | None, cache_dir: Path | None = None
+    data_dir: Path | None,
+    profile_name: str | None,
+    cache_dir: Path | None = None,
+    *,
+    saved: Mapping[str, Any] | None = None,
 ) -> Settings:
     """Settings pointed at one profile's folder, once per command.
 
@@ -87,6 +92,8 @@ def settings_for(
     folder, and its folder has to carry its id. After this
     ``settings.data_dir`` and ``settings.cache_dir`` are authoritative --
     nothing downstream takes a separate path.
+
+    ``saved`` stands in for ``settings.json``, as in ``load_settings``.
     """
     if data_dir is not None and profile_name is not None:
         raise abort("pass --profile or --data-dir, not both")
@@ -98,7 +105,10 @@ def settings_for(
         except (HomeError, ParseError) as exc:
             raise abort(str(exc)) from exc
 
-    return load_settings(data_dir, cache_dir)
+    try:
+        return load_settings(data_dir, cache_dir, saved=saved)
+    except BadSettings as exc:
+        raise abort(str(exc)) from exc
 
 
 def abort(message: str) -> typer.Exit:

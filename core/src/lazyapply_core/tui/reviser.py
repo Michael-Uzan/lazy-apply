@@ -36,6 +36,10 @@ class Reviser:
         self._session = session
         self._running: set[str] = set()
 
+    def use(self, session: Session) -> None:
+        """Settings changed: the next move uses ``session``. UI thread only."""
+        self._session = session
+
     @property
     def running(self) -> bool:
         return bool(self._running)
@@ -57,13 +61,14 @@ class Reviser:
 
     def _revise(self, plan_key: str, revision: Revision) -> None:
         label = revision.move.value.replace("_", " ")
+        session = self._session  # once: the UI thread may replace it meanwhile
         try:
             revise_cv(
                 plan_key,
                 revision,
-                profile=self._session.profile,
-                evidence=self._session.evidence,
-                deps=self._session.deps,
+                profile=session.profile,
+                evidence=session.evidence,
+                deps=session.deps,
             )
             text, severity = f"{label}: done", "information"
         except USER_ERRORS as exc:

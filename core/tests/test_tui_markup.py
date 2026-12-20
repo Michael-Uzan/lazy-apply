@@ -49,7 +49,7 @@ def _screens(harness: Harness, job: Job) -> dict[str, Screen[Any]]:
     return {
         "posting": PostingView(job, NASTY, harness.opener),
         "failed": FailedScreen(harness.session, failed, harness.app.queue),
-        "fit": FitResultScreen(harness.session, skipped),
+        "fit": FitResultScreen(harness.session, skipped, harness.app.queue),
         "confirm": Confirm(NASTY),
     }
 

@@ -45,6 +45,7 @@ from lazyapply_core.compose.schema import PositionBullets
 from lazyapply_core.compose.store import CvStore
 from lazyapply_core.compose.verify.content import verify_content
 from lazyapply_core.compose.vocab import build_vocabulary
+from lazyapply_core.config import SHIPPED_LIMITS
 from lazyapply_core.domain import (
     Evidence,
     FitReport,
@@ -145,11 +146,19 @@ def evaluate_cv(
 
     by_id = dict(evidence)
     plan = with_projects(
-        plan_for(report=report, role=role, profile=profile, evidence=by_id, now=now),
+        plan_for(
+            report=report,
+            role=role,
+            profile=profile,
+            evidence=by_id,
+            now=now,
+            limits=SHIPPED_LIMITS,
+        ),
         role=role,
         profile=profile,
         evidence=by_id,
         composer=composer,
+        limits=SHIPPED_LIMITS,
     )
     keys = {
         position.position_id: position_key(position, by_id=by_id, model_id=composer.model_id)
@@ -159,6 +168,7 @@ def evaluate_cv(
 
     result = compose_cv(
         now=now,
+        limits=SHIPPED_LIMITS,
         report=report,
         role=role,
         profile=profile,

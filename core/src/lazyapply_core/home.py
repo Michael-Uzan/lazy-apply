@@ -57,6 +57,11 @@ def env_file() -> Path:
     return home_dir() / ".env"
 
 
+def settings_file() -> Path:
+    """The file the settings screen saves to. Beside ``.env`` and never in it."""
+    return home_dir() / "settings.json"
+
+
 def shown(path: Path) -> str:
     """``path`` as a message prints it, with the user's own folder as ``~``."""
     try:
@@ -86,6 +91,25 @@ def prepare_private(path: Path) -> None:
 
     if not os.access(home, os.W_OK | os.X_OK):
         raise HomeError(f"cannot write to {shown(home)}")
+
+
+def require_writable(folder: Path) -> None:
+    """Make sure ``folder`` can be written to, or created. Creates nothing.
+
+    For a folder the user chose, which may be on a drive that is not plugged
+    in. A link to one counts as existing, though what it points at does not:
+    looking past it to the parent would call the folder one that can be made.
+
+    Raises:
+        HomeError: if it, or its nearest existing parent, is not a folder
+            that can be written to.
+    """
+    nearest = folder
+    while not os.path.lexists(nearest) and nearest != nearest.parent:
+        nearest = nearest.parent
+
+    if not os.path.isdir(nearest) or not os.access(nearest, os.W_OK | os.X_OK):
+        raise HomeError(f"cannot write to {shown(folder)}")
 
 
 def open_to_others() -> bool:

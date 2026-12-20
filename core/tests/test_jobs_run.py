@@ -256,3 +256,32 @@ def test_the_mode_is_read_when_the_cv_is_done(world: World) -> None:
     job = world.run("strong-match.txt", Mode.DEEP, mode_now=lambda: Mode.QUICK)
 
     assert (job.state, job.mode) == (JobState.EXPORTED, Mode.QUICK)
+
+
+def test_a_quick_posting_stops_before_a_model_call_when_nothing_can_be_written(
+    world: World,
+) -> None:
+    """Catches a CV paid for and then dropped: the drive is unplugged, and
+    quick mode would only find out at the export."""
+    world.out.touch()  # a file where the folder goes
+    world.deps = dataclasses.replace(
+        world.deps, evaluator=Raising(AssertionError("a model was asked"))
+    )
+
+    job = world.run("strong-match.txt", Mode.QUICK)
+
+    assert job.state is JobState.FAILED
+    assert job.error is not None
+    assert job.error.startswith("cannot write to")
+
+
+def test_a_deep_posting_does_not_need_the_folder_until_it_is_exported(world: World) -> None:
+    """Catches review blocked by a missing drive, and an export that fails
+    with a bare ``errno`` instead of the folder's name."""
+    world.out.touch()
+
+    job = world.run("strong-match.txt")
+
+    assert job.state is JobState.READY
+    with pytest.raises(ValueError, match="cannot write to"):
+        export_job(job, profile=world.profile, deps=world.deps, out_dir=world.out)

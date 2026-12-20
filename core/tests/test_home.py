@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import stat
 from pathlib import Path
 
@@ -10,7 +11,14 @@ from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
 from lazyapply_core.config import REPO_ROOT, load_settings
-from lazyapply_core.home import HomeError, env_file, home_dir, prepare_private, shown
+from lazyapply_core.home import (
+    HomeError,
+    env_file,
+    home_dir,
+    prepare_private,
+    require_writable,
+    shown,
+)
 
 EXAMPLE = str(REPO_ROOT / "data/example")
 
@@ -136,3 +144,46 @@ def test_the_tui_makes_a_private_home_when_only_the_queue_is_in_it(
 
     assert result.exit_code == 0, result.output
     assert stat.S_IMODE(_own_home.stat().st_mode) == 0o700
+
+
+def test_the_tui_opens_when_the_output_folder_cannot_be_written(
+    _own_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches an unplugged drive locking the owner out of the whole app,
+    the settings screen that would fix it included."""
+    monkeypatch.setattr("lazyapply_core.tui.app.LazyApplyApp.run", lambda self: None)
+    (tmp_path / "drive").touch()
+    monkeypatch.setenv("OUT_DIR", str(tmp_path / "drive" / "CVs"))
+    options = ["--data-dir", EXAMPLE, "--cache-dir", str(tmp_path), "--fake"]
+
+    result = CliRunner().invoke(app, ["tui", *options])
+
+    assert result.exit_code == 0, result.output
+
+
+class TestRequireWritable:
+    """The check on a folder the user chose, which may be anywhere."""
+
+    def test_a_folder_to_be_created_is_fine_and_is_not_created(self, tmp_path: Path) -> None:
+        """Catches a check that makes the folder: asking would leave an empty
+        one behind for every path that was tried."""
+        require_writable(tmp_path / "a/b")
+
+        assert list(tmp_path.iterdir()) == []
+
+    @pytest.mark.parametrize("place", ["a file", "under a file", "read-only", "a dangling link"])
+    def test_what_cannot_be_written_is_one_sentence(self, place: str, tmp_path: Path) -> None:
+        """Catches looking only at whether the folder exists. The link is an
+        output folder pointing at a drive that is not plugged in: it looks
+        missing, but creating a folder there fails."""
+        target = tmp_path / "CVs"
+        if place == "read-only":
+            target.mkdir(mode=0o500)
+        elif place == "a dangling link":
+            target.symlink_to(tmp_path / "unplugged/CVs")
+        else:
+            target.write_text("")
+        asked = target / "dana-levi" if place == "under a file" else target
+
+        with pytest.raises(HomeError, match=f"^cannot write to {re.escape(str(asked))}$"):
+            require_writable(asked)

@@ -47,6 +47,7 @@ def plan_cv(fit: FitCheck, *, deps: Deps, now: str, model_id: str) -> CvPlan:
         evidence=fit.evidence,
         now=now,
         opening=opening,
+        limits=deps.limits,
     )
     if generate:
         selection = with_projects(
@@ -56,6 +57,7 @@ def plan_cv(fit: FitCheck, *, deps: Deps, now: str, model_id: str) -> CvPlan:
             evidence=fit.evidence,
             composer=deps.composer,
             ranks=deps.ranks,
+            limits=deps.limits,
         )
 
     key = plan_key(selection, by_id=fit.evidence, model_id=model_id)

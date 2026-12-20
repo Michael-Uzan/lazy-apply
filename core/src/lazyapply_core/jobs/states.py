@@ -1,10 +1,11 @@
 """Which job state may follow which, as one table.
 
-The spec draws the diagram; this is it, plus the four arrows back to
+The spec draws the diagram; this is it, plus the five arrows back to
 ``queued`` that the diagram implies: retry after a failure, a job found
 ``running`` at start-up (the process died mid-job) or paused by the usage
-limit, and retry of a ``ready`` or ``exported`` job whose stored CV was deleted
-from ``.cache/``. ``exported -> exported`` is a re-export after a revision.
+limit, retry of a ``ready`` or ``exported`` job whose stored CV was deleted
+from ``.cache/``, and another try at a posting that did not fit.
+``exported -> exported`` is a re-export after a revision.
 
 A table rather than ``if`` chains so the test can compare it with the spec's
 arrows as a set, in both directions.
@@ -24,10 +25,14 @@ TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     _S.READY: frozenset({_S.EXPORTED, _S.QUEUED}),
     _S.EXPORTED: frozenset({_S.EXPORTED, _S.QUEUED}),
     _S.FAILED: frozenset({_S.QUEUED}),
-    _S.DOESNT_FIT: frozenset(),
+    _S.DOESNT_FIT: frozenset({_S.QUEUED}),
 }
-"""State -> the states it may move to. ``doesnt_fit`` is final: the verdict
-comes back from the cache, so running it again would say the same thing."""
+"""State -> the states it may move to.
+
+``doesnt_fit`` was final once: the judgments come back from the cache, so
+running it again said the same thing. That held while the thresholds could not
+change. Now the settings screen can lower them, and the same judgments may
+then give a CV, so it can go back in the queue like a failure can."""
 
 
 class IllegalTransition(ValueError):

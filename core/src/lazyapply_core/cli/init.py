@@ -24,7 +24,7 @@ from pydantic import ValidationError
 
 from lazyapply_core import checks
 from lazyapply_core.cli._shared import abort
-from lazyapply_core.config import load_settings
+from lazyapply_core.config import BadSettings, load_settings
 from lazyapply_core.domain import Profile
 from lazyapply_core.home import (
     HomeError,
@@ -182,11 +182,8 @@ def _print_created(created: tuple[Path, ...]) -> None:
 def _print_checks(renderer: checks.Check) -> None:
     try:
         settings = load_settings()
-    except ValidationError as exc:
-        # The message only: pydantic's own report quotes the value, which may be a key.
-        error = exc.errors()[0]
-        name = ".".join(str(part) for part in error["loc"])
-        raise abort(f"{name}: {error['msg']} (check {shown(env_file())})") from exc
+    except BadSettings as exc:
+        raise abort(str(exc)) from exc
 
     for check in (checks.model_check(settings), renderer, checks.key_check(settings)):
         typer.echo(f"{'ok' if check.ok else 'missing':<10}{check.text}")

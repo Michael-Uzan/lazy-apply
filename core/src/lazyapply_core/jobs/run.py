@@ -37,6 +37,7 @@ from lazyapply_core.domain import (
     Verdict,
     no_progress,
 )
+from lazyapply_core.home import require_writable
 from lazyapply_core.jobs.states import IllegalTransition, advance, annotate
 from lazyapply_core.llm.base import ClaudeCodeError, UsageLimitError
 from lazyapply_core.service import USER_ERRORS, Deps, FitCheck, check_fit, generate_cv
@@ -81,6 +82,8 @@ def run_job(
     """
     known: dict[str, Any] = {}
     try:
+        if job.mode is Mode.QUICK:
+            require_writable(out_dir)  # before the model calls: its export is certain to need it
         check = check_fit(
             posting, profile=profile, evidence=evidence, deps=deps, top_k=top_k, progress=progress
         )
@@ -127,10 +130,12 @@ def export_job(
 
     Raises:
         RevisionRefused: the stored CV is gone from ``.cache/``.
+        HomeError: ``out_dir`` cannot be written to.
         IllegalTransition: the job has no CV.
     """
     if job.plan_key is None:
         raise IllegalTransition(f"job {job.job_id} has no CV to export")
+    require_writable(out_dir)
     progress(Stage.EXPORTING)
     stored = current_cv(job.plan_key, deps=deps, profile_id=profile.profile_id)
     path = export_cv(stored, profile_name=profile.name, out_dir=out_dir, url=job.url)

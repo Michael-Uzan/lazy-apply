@@ -129,6 +129,7 @@ nothing is kept beside the code.
 ```
 ~/LazyApply/
   .env                 the Voyage key, and optional settings
+  settings.json        what was changed on the settings screen, and nothing else
   default-profile      the profile used when none is named
   profiles/<name>/     profile.json, evidence/*.md
   jobs/                the TUI queue; each job names its profile
@@ -141,6 +142,29 @@ The name of the folder must equal the `profile_id` inside it: a copied folder
 that kept its old id would share a queue and a cache with the original.
 Commands take `--profile <name>`, or `--data-dir <folder>` for a profile that
 lives elsewhere, such as `data/example` in a clone.
+
+## Which value wins
+
+`s` on the TUI's dashboard changes nine settings shared by every profile: the
+output folder, the mode new postings open in, years back, max jobs, minimum
+projects, revisions per CV and the three fit thresholds. They are saved in
+`settings.json`, and every command reads them, so the TUI and the CLI agree.
+
+A value can come from five places, and the first that has it wins: a command
+option, an environment variable, `settings.json`, `.env`, the default. The file
+is above `.env` so a change on the screen takes effect even where an older value
+was once written by hand. A row set by an environment variable is locked on the
+screen, because saving it would change nothing. `eval` ignores the file, so its
+numbers stay comparable.
+
+The app never writes `.env`, which holds the key. A setting that is out of range,
+or a key in `settings.json` that is not a setting, stops every command with one
+sentence that names the setting and its file, and never its value.
+
+A change counts from the next posting: the one running finishes with the values
+it started with. A posting that did not fit can be tried again with `r`, against
+the thresholds in force now; its judgments come from the cache, so only a CV, if
+it now fits, costs a model call.
 
 ## Where evidence is searched
 

@@ -30,6 +30,7 @@ from lazyapply_core.evaluate.schema import JudgedRequirement, Judgment
 from lazyapply_core.ingest.parser import parse_evidence
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.ingest.profile import profile_version as _profile_version
+from lazyapply_core.tui import folder_picker
 
 EXAMPLE_DIR = REPO_ROOT / "data/example"
 EXAMPLE_CACHE = EXAMPLE_DIR / "cache/roles"
@@ -46,6 +47,12 @@ def _own_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monk
     monkeypatch.delenv("QDRANT_URL", raising=False)
 
     return home
+
+
+@pytest.fixture(autouse=True)
+def _no_folder_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may open a real Finder window; one that wants it brings a stand-in."""
+    monkeypatch.setattr(folder_picker, "available", lambda: False)
 
 
 @pytest.fixture
@@ -308,31 +315,37 @@ def content_fixtures(
     }
 
 
-@pytest.fixture
-def career(fit_fixtures_weak: dict[str, Any]) -> Any:
-    """Builds the weak-match fixtures with extra jobs added, through real code.
+def with_jobs(fixtures: dict[str, Any], jobs: list[tuple[str, str, str]]) -> dict[str, Any]:
+    """``fixtures`` with extra jobs added, through real code.
 
     Each ``(company, start, end)`` becomes a profile position and one parsed
     evidence block, so ``build_plan`` gives every job a history entry the way
     it would for a real candidate.
     """
+    profile = fixtures["profile"]
+    evidence = list(fixtures["evidence"])
+    positions = list(profile.positions)
+    for company, start, end in jobs:
+        text = (
+            f"---\ncompany: {company}\nrole: Engineer\nstart: {start}\nend: {end}\n---\n\n"
+            f"## Work at {company}\ntags: [python]\n\nBuilt things at {company}.\n"
+        )
+        slug = company.lower().replace(" ", "-")
+        evidence.extend(parse_evidence(text, source_file=f"evidence/{slug}.md"))
+        positions.append(Position(company=company, title="Engineer", start=start, end=end))
+
+    return {
+        **fixtures,
+        "profile": profile.model_copy(update={"positions": tuple(positions)}),
+        "evidence": tuple(evidence),
+    }
+
+
+@pytest.fixture
+def career(fit_fixtures_weak: dict[str, Any]) -> Any:
+    """Builds the weak-match fixtures with extra jobs added."""
 
     def make(jobs: list[tuple[str, str, str]]) -> dict[str, Any]:
-        profile = fit_fixtures_weak["profile"]
-        evidence = list(fit_fixtures_weak["evidence"])
-        positions = list(profile.positions)
-        for company, start, end in jobs:
-            text = (
-                f"---\ncompany: {company}\nrole: Engineer\nstart: {start}\nend: {end}\n---\n\n"
-                f"## Work at {company}\ntags: [python]\n\nBuilt things at {company}.\n"
-            )
-            slug = company.lower().replace(" ", "-")
-            evidence.extend(parse_evidence(text, source_file=f"evidence/{slug}.md"))
-            positions.append(Position(company=company, title="Engineer", start=start, end=end))
-        return {
-            **fit_fixtures_weak,
-            "profile": profile.model_copy(update={"positions": tuple(positions)}),
-            "evidence": tuple(evidence),
-        }
+        return with_jobs(fit_fixtures_weak, jobs)
 
     return make

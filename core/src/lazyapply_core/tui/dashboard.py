@@ -40,11 +40,12 @@ from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Reviser
 from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.settings_screen import SettingsScreen
 from lazyapply_core.tui.theme import PALETTE, styled
 
 KEY_HELP = (
     "n paste a posting   e edit / view   t deep / quick   enter open   l open posting\n"
-    "r retry   D remove   p pause / resume   q quit"
+    "r retry   D remove   p pause / resume   s settings   q quit"
 )
 
 
@@ -74,6 +75,7 @@ class DashboardScreen(Screen[None]):
         Binding("r", "retry", show=False),
         Binding("D", "remove", show=False),
         Binding("p", "pause", show=False),
+        Binding("s", "settings", show=False),
         Binding("q", "quit", show=False),
     ]
 
@@ -100,6 +102,10 @@ class DashboardScreen(Screen[None]):
 
     def on_mount(self) -> None:
         self.refresh_jobs()
+
+    def use(self, session: Session) -> None:
+        """Settings changed: screens opened from here get ``session``."""
+        self._session = session
 
     def on_screen_resume(self) -> None:
         self.refresh_jobs()
@@ -192,7 +198,7 @@ class DashboardScreen(Screen[None]):
             self.refresh_jobs()
             self._queue.kick()
 
-        self.app.push_screen(PasteScreen(), pasted)
+        self.app.push_screen(PasteScreen(default_mode=self._session.settings.default_mode), pasted)
 
     def action_mode(self) -> None:
         job = self._selected()
@@ -244,7 +250,7 @@ class DashboardScreen(Screen[None]):
         if job.state in (JobState.READY, JobState.EXPORTED):
             self.app.push_screen(ReviewScreen(self._session, job, self._reviser))
         elif job.state is JobState.DOESNT_FIT:
-            self.app.push_screen(FitResultScreen(self._session, job))
+            self.app.push_screen(FitResultScreen(self._session, job, self._queue))
         elif job.state is JobState.FAILED:
             self.app.push_screen(FailedScreen(self._session, job, self._queue))
         else:
@@ -253,7 +259,7 @@ class DashboardScreen(Screen[None]):
     def action_retry(self) -> None:
         job = self._selected()
         if job is None or not self._queue.retry(job.job_id):
-            self.notify("only a failed posting can be retried")
+            self.notify("only a posting that failed or did not fit can be retried")
             return
         self.refresh_jobs()
 
@@ -281,6 +287,9 @@ class DashboardScreen(Screen[None]):
             self._queue.pause()
         else:
             self._queue.resume()
+
+    def action_settings(self) -> None:
+        self.app.push_screen(SettingsScreen(self._session.settings))
 
     def action_quit(self) -> None:
         self.app.exit()

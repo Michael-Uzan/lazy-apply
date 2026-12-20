@@ -35,6 +35,7 @@ def generate_cv(
         role=fit.role,
         profile=fit.profile,
         evidence=fit.evidence,
+        limits=deps.limits,
         composer=deps.composer,
         # The fake makes no request, so there is none for a cache to save.
         run=None if deps.fake else deps.run,

@@ -237,6 +237,7 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
         profile=profile,
         evidence={ev.evidence_id: ev for ev in evidence},
         now=current_month(),
+        limits=settings.limits,
     )
     expected = plan_key(
         selection,

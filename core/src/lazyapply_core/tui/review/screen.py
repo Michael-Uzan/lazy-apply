@@ -37,6 +37,7 @@ from textual.widgets.option_list import Option
 from lazyapply_core.applications import held_version
 from lazyapply_core.compose.store import StoredCv
 from lazyapply_core.domain import Job, JobState, Move, Revision
+from lazyapply_core.home import HomeError
 from lazyapply_core.jobs.run import export_job
 from lazyapply_core.jobs.states import advance
 from lazyapply_core.service import (
@@ -318,11 +319,11 @@ class ReviewScreen(Screen[None]):
                 out_dir=self._session.out_dir,
             )
             self._session.jobs.save(exported)
+        except (HomeError, OSError) as exc:  # a missing drive, a full disk
+            self.notify(f"not exported: {exc}", severity="error", markup=False)
+            return
         except USER_ERRORS as exc:
             self.notify(str(exc), severity="warning", markup=False)
-            return
-        except OSError as exc:  # a full disk, a read-only folder
-            self.notify(f"not exported: {exc}", severity="error", markup=False)
             return
         keep = self._selected()
         self._reload(keep[0] if keep else None)
