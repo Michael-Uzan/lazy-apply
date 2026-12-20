@@ -28,7 +28,10 @@ core/src/lazyapply_core/
   home.py         where ~/LazyApply is (LAZYAPPLY_HOME moves it), and which profile is chosen
   scaffold.py     the files `init` creates, each once, never overwritten; evidence_guide.md is one
   checks.py       what `init` reports: renderer, claude, keys. No model call, never shows a key
-  config.py       settings, thresholds, model ids — every knob lives here
+  config.py       settings, thresholds, model ids — every knob lives here. Values come from an
+                  option, the environment, settings.json, .env, the default, first one wins
+  settings_file.py  settings.json: read, write in one step, and the nine names it may hold
+  preferences.py  change or reset one setting: reread, alter, load the whole, then write
   hashing.py      the two hashes: evidence content, and role identity
   domain/         pure types. Imports no sibling package, touches no network
   ingest/         evidence markdown -> blocks -> Evidence, profile loading, open_store (a store ready
@@ -55,8 +58,13 @@ core/src/lazyapply_core/
   applications.py the out/ folder of one application: claim, write, find, export a stored CV
   atomic.py       write-then-replace, for the caches and job.json: two threads may write at once
   jobs/           pasted postings on disk (jobs/<id>/posting.txt + job.json), the state table, and
-                  run_job: one posting through fit, CV and export. No screen, prints nothing
-  tui/            Textual screens: dashboard, paste, fit result, failed, review/. queue.py runs
+                  run_job: one posting through fit, CV and export. No screen, prints nothing.
+                  A failed posting and one that did not fit may go back to queued (`r`)
+  tui/            Textual screens: dashboard, paste, fit result, failed, review/, settings (`s`;
+                  settings_menu.py holds its words and parsing, no widgets; folder_picker.py
+                  is Finder's window for the output folder, macOS only). A saved setting is
+                  SettingsChanged to the app, which hands a retuned session (nothing reloaded) to
+                  the queue, the reviser and the dashboard, from the next posting on. queue.py runs
                   the jobs, reviser.py the moves, both on background.py's threads, which a quit drops.
                   Screens decide nothing the service or the state table decides. Text from a posting
                   or a model reaches a widget through theme.styled or markup=False, never as markup
@@ -125,5 +133,7 @@ own spec and gates:
 2. TUI — built (`jobs/`, `tui/`): paste queue, review, revise, undo/redo, export
 3. Home folder — built (`home.py`, `scaffold.py`): `~/LazyApply`, several profiles, `lazyapply init`,
    in-memory search with no Docker, `uv tool install` from GitHub
+3½. Settings screen — built (`settings_file.py`, `preferences.py`, `tui/settings_*`): nine values
+   shared by every profile in `~/LazyApply/settings.json`, used from the next posting on
 4. Inbox batch run: postings pasted into `inbox/` → fit each → CV where it fits → `out/<date>/`
 5. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

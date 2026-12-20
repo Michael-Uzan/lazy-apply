@@ -63,7 +63,10 @@ Out = Annotated[Path | None, typer.Option("--out", help="Write the PDF to exactl
 OutDir = Annotated[
     Path | None,
     typer.Option(
-        "--out-dir", help="Where `cv` put its folders. Default: out/<profile>/ in the home folder."
+        "--out-dir",
+        help=(
+            "Where `cv` put its folders. Default: the output folder from settings, then <profile>/."
+        ),
     ),
 ]
 

@@ -53,7 +53,10 @@ OutDir = Annotated[
     Path | None,
     typer.Option(
         "--out-dir",
-        help="Where per-application folders go. Default: out/<profile>/ in the home folder.",
+        help=(
+            "Where per-application folders go. "
+            "Default: the output folder from settings, then <profile>/."
+        ),
     ),
 ]
 Preview = Annotated[
