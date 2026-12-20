@@ -91,23 +91,32 @@ def test_undo_restores_the_pdf_in_its_application_folder(
     assert pdf_in(out).read_bytes() == before
 
 
-def test_a_cv_with_no_folder_still_writes_cv_pdf(tmp_path: Path, monkeypatch) -> None:
-    """Catches a lookup that fails when nothing matches: a CV made with an
-    explicit ``--out`` has no folder, and revising it must work as before."""
-    cache = tmp_path / "cache"
-    shutil.copytree(EXAMPLE / "cache/roles", cache / "roles")
-    key = make_cv(cache, "--out", str(tmp_path / "first.pdf"))
-    workdir = tmp_path / "work"
-    workdir.mkdir()
-    monkeypatch.chdir(workdir)
+@pytest.mark.parametrize("action", [SHORTER, ["--undo"]], ids=["move", "undo"])
+def test_a_key_no_folder_holds_is_refused_and_writes_nothing(
+    made: tuple[Path, Path, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    action: list[str],
+) -> None:
+    """Catches a fallback to ``cv.pdf`` in the working directory. A later
+    ``cv`` run on the same posting takes the folder's record, and from a clone
+    the old key then dropped a real CV inside the repo. The refusal has to
+    come before the move, or a version is stored that was never written."""
+    cache, out, key = made
+    record = pdf_in(out).parent / "role.json"
+    record.write_text(record.read_text().replace(key, "0" * 16))
+    before = pdf_in(out).read_bytes()
+    monkeypatch.chdir(tmp_path)
 
     result = runner.invoke(
-        app,
-        ["revise", key, *SHORTER, "--out-dir", str(tmp_path / "out"), *OFFLINE, *where(cache)],
+        app, ["revise", key, *action, "--out-dir", str(out), *OFFLINE, *where(cache)]
     )
 
-    assert result.exit_code == 0, result.stdout
-    assert (workdir / "cv.pdf").read_bytes().startswith(b"%PDF-")
+    assert result.exit_code == 1
+    assert "--out" in result.output
+    assert not (tmp_path / "cv.pdf").exists()
+    assert pdf_in(out).read_bytes() == before
+    assert not list(cache.rglob(f"{key}/v2"))
 
 
 def test_a_damaged_neighbour_folder_does_not_stop_the_revision(

@@ -39,6 +39,7 @@ from lazyapply_core.service import (
     Moves,
     available_moves,
     build_deps,
+    current_cv,
     pdf_file_name,
     revise_cv,
     undo_cv,
@@ -122,13 +123,18 @@ def _pdf_path(
     out: Path | None, out_dir: Path | None, plan_key: str, settings: Settings, profile: Profile
 ) -> Path:
     """Where the revised PDF goes: ``--out``, else the CV's own application
-    folder, else ``cv.pdf``. The last is the pre-folder behaviour, kept for a
-    CV made with an explicit ``--out``, which has no folder to find."""
+    folder. With neither it refuses. It used to write ``cv.pdf`` into the
+    working directory, which from a clone put a real CV inside the repo: a
+    later ``cv`` run on the same posting takes the folder's record, so an old
+    key finds nothing."""
     if out is not None:
         return out
     folder = find_application(output_dir(settings, profile.profile_id, out_dir), plan_key)
     if folder is None:
-        return Path("cv.pdf")
+        raise abort(
+            f"no application folder holds {plan_key}: a later `cv` run on the same posting "
+            "takes its place, and `cv --out` makes none. Pass --out FILE to say where to write."
+        )
 
     return folder / pdf_file_name(profile.name)
 
@@ -166,9 +172,13 @@ def revise(
 
     try:
         profile = load_profile(settings.profile_path)
-        pdf_path = _pdf_path(out, out_dir, plan_key, settings, profile)
+        # The path is settled before the move, so a refusal stores nothing, and
+        # after ``current_cv``, so an unknown key or another profile's CV is
+        # reported as that and not as a missing folder.
         if undo:
             deps = build_deps(settings, fake=fake, run=run, search=False)
+            current_cv(plan_key, deps=deps, profile_id=profile.profile_id)
+            pdf_path = _pdf_path(out, out_dir, plan_key, settings, profile)
             stored = undo_cv(plan_key, deps=deps, profile_id=profile.profile_id)
             pdf_path.write_bytes(stored.pdf)
             typer.echo(f"wrote {pdf_path}  (restored version {stored.version})")
@@ -179,6 +189,8 @@ def revise(
         assert_fonts_available()
         evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
         deps = build_deps(settings, fake=fake, run=run)
+        current_cv(plan_key, deps=deps, profile_id=profile.profile_id)
+        pdf_path = _pdf_path(out, out_dir, plan_key, settings, profile)
         revised = revise_cv(plan_key, revision, profile=profile, evidence=evidence, deps=deps)
     except ValidationError as exc:
         raise abort(str(exc.errors()[0]["msg"]).removeprefix("Value error, ")) from exc
