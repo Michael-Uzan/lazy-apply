@@ -40,11 +40,12 @@ from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Reviser
 from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.settings_screen import SettingsScreen
 from lazyapply_core.tui.theme import PALETTE, styled
 
 KEY_HELP = (
     "n paste a posting   e edit / view   t deep / quick   enter open   l open posting\n"
-    "r retry   D remove   p pause / resume   q quit"
+    "r retry   D remove   p pause / resume   s settings   q quit"
 )
 
 
@@ -74,6 +75,7 @@ class DashboardScreen(Screen[None]):
         Binding("r", "retry", show=False),
         Binding("D", "remove", show=False),
         Binding("p", "pause", show=False),
+        Binding("s", "settings", show=False),
         Binding("q", "quit", show=False),
     ]
 
@@ -281,6 +283,9 @@ class DashboardScreen(Screen[None]):
             self._queue.pause()
         else:
             self._queue.resume()
+
+    def action_settings(self) -> None:
+        self.app.push_screen(SettingsScreen(self._session.settings))
 
     def action_quit(self) -> None:
         self.app.exit()

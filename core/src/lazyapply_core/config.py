@@ -143,6 +143,25 @@ SHIPPED_LIMITS = CvLimits()
 ``compose_cv`` uses for a caller with no settings."""
 
 
+COVERAGE_ORDER = "generate_at must not be below skip_below"
+"""The refusal for a pair of thresholds that disagree. A constant, so the
+settings screen can recognise it and say it with the labels it shows."""
+
+
+def absolute_folder(folder: str | Path) -> Path:
+    """``folder`` with ``~`` expanded.
+
+    Raises:
+        ValueError: if it is not a full path, so it would depend on where a
+            command was started.
+    """
+    expanded = Path(os.path.expanduser(folder))
+    if not str(folder).strip() or not expanded.is_absolute():
+        raise ValueError("must be a full path, or start with ~/")
+
+    return expanded
+
+
 class Thresholds(BaseModel):
     """Verdict boundaries. See ``evaluate.verdict`` for how they combine."""
 
@@ -159,7 +178,7 @@ class Thresholds(BaseModel):
         """Below ``skip_below`` the verdict is SKIP already, so a lower
         ``generate_at`` would be accepted and change nothing."""
         if self.generate_at < self.skip_below:
-            raise ValueError("generate_at must not be below skip_below")
+            raise ValueError(COVERAGE_ORDER)
 
         return self
 
@@ -291,11 +310,7 @@ class Settings(BaseSettings):
         """Expand ``~``, and refuse a path that depends on where a command was
         started. The disk is not looked at: an unplugged drive is no reason to
         stop a command that writes no CV."""
-        expanded = Path(os.path.expanduser(folder))
-        if not expanded.is_absolute():
-            raise ValueError("must be a full path, or start with ~/")
-
-        return expanded
+        return absolute_folder(folder)
 
     @property
     def limits(self) -> CvLimits:
