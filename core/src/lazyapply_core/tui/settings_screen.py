@@ -9,6 +9,11 @@ While a field is open, every printable key is text, so a folder called
 ``jdks`` is typed and does not move the cursor or reset the row; up and down
 do nothing, so an open field is never left behind.
 
+On a Mac the output folder is chosen in Finder's window, and cancelling it
+opens the field, for a typed or dragged path. The window is waited for on its
+own thread, and keys that would change a row wait with it; ``esc`` still
+leaves, and an answer that comes after is dropped.
+
 A row whose value comes from the environment is locked. Saving it would work
 and change nothing, because the environment is read first, which is the one
 kind of setting the spec forbids: one that looks changed and is not.
@@ -21,7 +26,9 @@ is told when they differ, so what is shown is what the next posting uses.
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Callable
+from pathlib import Path
 from typing import ClassVar
 
 from rich.markup import escape
@@ -33,10 +40,11 @@ from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import Input, Static
 
-from lazyapply_core.config import Settings, Source, load_settings
+from lazyapply_core.config import Settings, Source, absolute_folder, load_settings
 from lazyapply_core.domain import Mode
 from lazyapply_core.home import home_dir, shown
 from lazyapply_core.preferences import change, reset, sources, value_of
+from lazyapply_core.tui import folder_picker
 from lazyapply_core.tui.settings_menu import (
     ITEMS,
     Item,
@@ -51,6 +59,9 @@ from lazyapply_core.tui.theme import PALETTE, styled
 KEYS = "enter change   d back to default   esc close"
 REWRITES = "The next CV for a posting may be written again, which uses your Claude subscription."
 OUTSIDE = "This folder is outside {home}, so it may be synced or readable by other accounts."
+FINDER = "enter opens Finder. Cancel there to type a path or drag a folder in."
+DRAG = "You can drag a folder into the field."
+WAITING = "Choose the folder in the Finder window…"
 
 
 class SettingsChanged(Message):
@@ -59,6 +70,14 @@ class SettingsChanged(Message):
     def __init__(self, settings: Settings) -> None:
         super().__init__()
         self.settings = settings
+
+
+class FolderChosen(Message):
+    """Finder's window closed; ``folder`` is None if nothing was chosen."""
+
+    def __init__(self, folder: str | None) -> None:
+        super().__init__()
+        self.folder = folder
 
 
 class SettingRow(Horizontal):
@@ -144,6 +163,8 @@ class SettingsScreen(Screen[None]):
         self._editing: str | None = None
         self._shown_before = ""
         """What the open field started with: ``enter`` on it unchanged saves nothing."""
+        self.picking = False
+        """True while Finder's window is open."""
         self._problem: str | None = None
         """The last refusal, shown under the help until the cursor moves or a save works."""
 
@@ -184,7 +205,7 @@ class SettingsScreen(Screen[None]):
         return str(self.query_one("#help", Static).render())
 
     def select(self, name: str) -> None:
-        if self._editing is not None:
+        if self._editing is not None or self.picking:
             return
         self._index = next(i for i, item in enumerate(ITEMS) if item.name == name)
         self._problem = None
@@ -228,6 +249,11 @@ class SettingsScreen(Screen[None]):
         ]
         if item.rewrites:
             lines.append(escape(REWRITES))
+        if item.name == "out_dir":
+            if self.picking:
+                lines.append(escape(WAITING))
+            else:
+                lines.append(escape(FINDER if folder_picker.available() else DRAG))
         if item.name == "out_dir" and not _inside_home(self._settings):
             lines.append(escape(OUTSIDE.format(home=shown(home_dir()))))
         if self._problem is not None:
@@ -238,7 +264,7 @@ class SettingsScreen(Screen[None]):
     # -- keys --------------------------------------------------------------
 
     def action_cursor(self, step: int) -> None:
-        if self._editing is not None:
+        if self._editing is not None or self.picking:
             return
         self._index = min(max(self._index + step, 0), len(ITEMS) - 1)
         self._problem = None
@@ -249,15 +275,43 @@ class SettingsScreen(Screen[None]):
             self._submit(self.row(self._editing).query_one(Input).value)
             return
         item = self._item()
-        if self._locked(item):
+        if self.picking or self._locked(item):
             return
         current = value_of(self._settings, item.name)
         if item.name == "default_mode":
             self._save(item.name, Mode.QUICK if current is Mode.DEEP else Mode.DEEP)
             return
-        self._editing = item.name
-        self._shown_before = shown_value(item.name, current)
-        self.row(item.name).edit(self._shown_before)
+        if item.name == "out_dir" and folder_picker.available():
+            self._pick(absolute_folder(str(current)))
+            return
+        self._open_field(item.name)
+
+    def _open_field(self, name: str) -> None:
+        self._editing = name
+        self._shown_before = shown_value(name, value_of(self._settings, name))
+        self.row(name).edit(self._shown_before)
+
+    def _pick(self, start: Path) -> None:
+        self.picking = True
+        self._problem = None
+        self._draw()
+
+        def wait() -> None:
+            self.post_message(FolderChosen(folder_picker.choose_folder(start)))
+
+        # A daemon, so a window left open does not keep the app from closing.
+        threading.Thread(target=wait, daemon=True).start()
+
+    def on_folder_chosen(self, event: FolderChosen) -> None:
+        event.stop()
+        self.picking = False
+        if event.folder is None:
+            self._open_field("out_dir")
+            self._draw()
+        elif Path(event.folder) == absolute_folder(str(value_of(self._settings, "out_dir"))):
+            self._draw()  # a look in Finder is not a choice
+        else:
+            self._save("out_dir", event.folder)
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         event.stop()
@@ -279,7 +333,7 @@ class SettingsScreen(Screen[None]):
 
     def action_reset(self) -> None:
         item = self._item()
-        if self._editing is not None or self._locked(item):
+        if self._editing is not None or self.picking or self._locked(item):
             return
         if self._sources[item.name] is not Source.SAVED:
             self.notify("nothing was changed here, so there is nothing to undo")

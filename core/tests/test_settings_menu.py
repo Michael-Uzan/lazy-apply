@@ -7,7 +7,16 @@ from pathlib import Path
 import pytest
 
 from lazyapply_core.config import BadSettings, load_settings
-from lazyapply_core.domain import Mode
+from lazyapply_core.domain import (
+    MatchStatus,
+    Mode,
+    Requirement,
+    RequirementCategory,
+    RequirementKind,
+    RequirementMatch,
+    Role,
+)
+from lazyapply_core.evaluate.verdict import fit_score
 from lazyapply_core.settings_file import OFFERED
 from lazyapply_core.tui.settings_menu import (
     ITEMS,
@@ -131,7 +140,32 @@ def test_a_bad_pair_is_explained_with_the_labels() -> None:
 
     message = explained(str(caught.value))
 
-    assert "Write a CV from coverage" in message
-    assert "Borderline from coverage" in message
+    assert "Must-haves for a CV" in message
+    assert "Must-haves for borderline" in message
     assert "generate_at" not in message
     assert explained("cannot write to ~/CVs") == "cannot write to ~/CVs"
+
+
+def test_the_score_example_is_what_the_verdict_computes() -> None:
+    """Catches help that promises a score the code does not give: the user
+    would set the line by it."""
+    help_text = next(item.help for item in ITEMS if item.name == "thresholds.min_score")
+    musts = [(RequirementKind.MUST_HAVE, i < 4) for i in range(5)]
+    nices = [(RequirementKind.NICE_TO_HAVE, i < 3) for i in range(10)]
+    requirements = tuple(
+        Requirement(id=f"r{i}", text="x", kind=kind, category=RequirementCategory.SKILL)
+        for i, (kind, _) in enumerate(musts + nices)
+    )
+    matches = tuple(
+        RequirementMatch(
+            requirement_id=f"r{i}",
+            status=MatchStatus.STRONG if met else MatchStatus.NONE,
+            rationale="x",
+        )
+        for i, (_, met) in enumerate(musts + nices)
+    )
+    role = Role(role_id="r", title="t", company="c", raw_text="x", requirements=requirements)
+
+    assert fit_score(matches, role) == 70
+    assert "must-haves count 80, nice-to-haves 20" in help_text
+    assert "80% of must-haves gives 64, so 70 needs 30% of the nice-to-haves" in help_text

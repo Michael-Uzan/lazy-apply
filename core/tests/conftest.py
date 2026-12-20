@@ -30,6 +30,7 @@ from lazyapply_core.evaluate.schema import JudgedRequirement, Judgment
 from lazyapply_core.ingest.parser import parse_evidence
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.ingest.profile import profile_version as _profile_version
+from lazyapply_core.tui import folder_picker
 
 EXAMPLE_DIR = REPO_ROOT / "data/example"
 EXAMPLE_CACHE = EXAMPLE_DIR / "cache/roles"
@@ -46,6 +47,12 @@ def _own_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monk
     monkeypatch.delenv("QDRANT_URL", raising=False)
 
     return home
+
+
+@pytest.fixture(autouse=True)
+def _no_folder_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test may open a real Finder window; one that wants it brings a stand-in."""
+    monkeypatch.setattr(folder_picker, "available", lambda: False)
 
 
 @pytest.fixture

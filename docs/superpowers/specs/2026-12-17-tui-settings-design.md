@@ -93,9 +93,9 @@ long fictional bullets and eight spare projects, on a posting that matches well 
 | Max jobs | 7 | 1–7 | Only the newest are kept. Seven is the most that fits one page. |
 | Minimum projects | 2 | 0–3 | Tried for even if the posting asks for none. A full page may show fewer. |
 | Revisions per CV | 20 | 1–100 | After this many, generate the CV again. |
-| Write a CV from coverage | 80% | 0–100% | The share of must-haves met, a partial match counting half. |
-| and from score | 70 | 0–100 | Must-haves and nice-to-haves together. Both must pass. |
-| Borderline from coverage | 60% | 0–100% | Below this it says "doesn't fit". Borderline gets no CV either. |
+| Must-haves for a CV | 80% | 0–100% | How many of the posting's must-haves your evidence must meet. A partial match counts half, so 4 full and 1 partial of 5 is 90%. The score below must pass too. |
+| and score for a CV | 70 | 0–100 | A 0–100 total: must-haves count 80, nice-to-haves 20. Example: 80% of must-haves gives 64, so 70 needs 30% of the nice-to-haves. |
+| Must-haves for borderline | 60% | 0–100% | Short of a CV but at least this: "borderline". Below it: "doesn't fit". Neither gets a CV. |
 
 The screen also shows common values, so nobody has to guess what a number means (asked for by the owner).
 They are suggestions, not measurements:
@@ -108,17 +108,23 @@ They are suggestions, not measurements:
 | Max jobs | 4–5 more lines per job · 7 full history |
 | Minimum projects | 0–1 experience first · 2 normal · 3 few jobs, strong projects |
 | Revisions per CV | 10–20 is plenty |
-| Write a CV from coverage | 70% more CVs · 80% normal · 90% strong fits only |
-| and from score | 60 nice-to-haves barely count · 70 normal · 80 picky |
-| Borderline from coverage | 50–60%, never above "Write a CV from" |
+| Must-haves for a CV | 70% more CVs · 80% normal · 90% strong fits only |
+| and score for a CV | 60 nice-to-haves barely count · 70 normal · 80 picky |
+| Must-haves for borderline | 50–60%, never above "Must-haves for a CV" |
 
 - **Minimum projects stops at 3 (call)**, from the table above: 4 uses every trim on a seven-job CV and 5
   fails. Zero does not mean no projects, because spare room on the page is still filled with them.
-- "Borderline from" only changes what a refusal is called. It is offered because "Write a CV from" has no
+- "Must-haves for borderline" only changes what a refusal is called. It is offered because "Must-haves for a CV" has no
   effect below it, so the screen refuses that combination and says so.
 - The file keeps coverage as `0.8`, as `Thresholds` does. Only the screen shows a percentage.
 - **Not offered (call):** the keys; the model names, backend, Qdrant address and timeouts, which stay in
   `.env`; total bullets, matched projects and top-k, which were measured and not chosen by taste.
+
+### Choosing the output folder
+
+On macOS, `enter` on the row opens Finder's "Choose folder" window (`osascript`). Cancel opens the field,
+for a typed or dragged path. Elsewhere `enter` opens the field. Asked for by the owner at gate 3, over a
+folder tree inside the screen or completion of a typed path.
 
 ### The screen
 
@@ -132,9 +138,9 @@ They are suggestions, not measurements:
    Minimum projects            2
    Revisions per CV            20
 
-   Write a CV from coverage    80%
-     and from score            70
-   Borderline from coverage    60%
+   Must-haves for a CV         80%
+     and score for a CV        70
+   Must-haves for borderline   60%
 
  Jobs that ended longer ago are left off. 1 to 50, default 15.
  Common: 10 focused · 15 normal · 20+ long career

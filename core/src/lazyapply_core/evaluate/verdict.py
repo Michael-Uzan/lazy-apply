@@ -31,7 +31,7 @@ _WEIGHT = {MatchStatus.STRONG: 1.0, MatchStatus.PARTIAL: 0.5, MatchStatus.NONE: 
 """A partial counts as half. Zero would reject candidates who can argue the
 point in an interview; one would send them in unprepared."""
 
-_MUST_HAVE_WEIGHT = 0.8
+MUST_HAVE_WEIGHT = 0.8
 """Must-haves carry most of the score. Nice-to-haves only separate two
 candidates who have both already cleared the hard requirements."""
 
@@ -58,7 +58,7 @@ def fit_score(matches: tuple[RequirementMatch, ...], role: Role) -> int:
     nice = role.nice_to_haves
     if not nice:
         return round(100 * must)
-    weighted = _MUST_HAVE_WEIGHT * must + (1 - _MUST_HAVE_WEIGHT) * _weighted(matches, nice)
+    weighted = MUST_HAVE_WEIGHT * must + (1 - MUST_HAVE_WEIGHT) * _weighted(matches, nice)
     return round(100 * weighted)
 
 

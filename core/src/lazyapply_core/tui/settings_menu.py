@@ -27,7 +27,11 @@ from pydantic.fields import FieldInfo
 
 from lazyapply_core.config import COVERAGE_ORDER, Settings, Thresholds, absolute_folder
 from lazyapply_core.domain import Mode
+from lazyapply_core.evaluate.verdict import MUST_HAVE_WEIGHT
 from lazyapply_core.home import home_dir, shown
+
+_MUST = round(100 * MUST_HAVE_WEIGHT)
+"""Points of the score that must-haves give, as the help says it."""
 
 
 @dataclass(frozen=True)
@@ -82,21 +86,26 @@ ITEMS: tuple[Item, ...] = (
     ),
     Item(
         "thresholds.generate_at",
-        "Write a CV from coverage",
-        "The share of must-haves met, a partial match counting half.",
+        "Must-haves for a CV",
+        "How many of the posting's must-haves your evidence must meet. A partial "
+        "match counts half, so 4 full and 1 partial of 5 is 90%. The score below "
+        "must pass too.",
         "70% more CVs · 80% normal · 90% strong fits only",
     ),
     Item(
         "thresholds.min_score",
-        "and from score",
-        "Must-haves and nice-to-haves together. Both must pass.",
+        "and score for a CV",
+        f"A 0–100 total: must-haves count {_MUST}, nice-to-haves {100 - _MUST}. "
+        f"Example: 80% of must-haves gives {round(0.8 * _MUST)}, so 70 needs 30% of the "
+        "nice-to-haves.",
         "60 nice-to-haves barely count · 70 normal · 80 picky",
     ),
     Item(
         "thresholds.skip_below",
-        "Borderline from coverage",
-        'Below this it says "doesn\'t fit". Borderline gets no CV either.',
-        '50–60%, never above "Write a CV from"',
+        "Must-haves for borderline",
+        'Short of a CV but at least this: "borderline". Below it: "doesn\'t fit". '
+        "Neither gets a CV.",
+        '50–60%, never above "Must-haves for a CV"',
     ),
 )
 """One per offered setting, in the order ``settings_file.OFFERED`` gives."""
