@@ -6,7 +6,9 @@ removes from the bottom. Deterministic, free, and it keeps exactly the
 content that justifies the verdict.
 """
 
-from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_once
+from lazyapply_core.compose.floor import FILL_RANK
+from lazyapply_core.compose.history import HISTORY_RANK
+from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_extra, trim_once
 from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link
 
 
@@ -196,6 +198,42 @@ class TestMustHaves:
         trimmed = trim_once(cv, covers)
 
         assert [b.text for b in trimmed.all_bullets] == ["Northwind bullet 0"]
+
+
+class TestExtras:
+    def test_a_floor_bullet_goes_before_a_job_history_line(self) -> None:
+        """Catches a floor ranked level with, or above, history: the trim
+        would cut a job's only line to keep a project nobody asked about."""
+        page = CvContent(
+            summary="A summary.",
+            experience=(entry("Northwind", 0, HISTORY_RANK),),
+            projects=(entry("Atlas", FILL_RANK),),
+        )
+
+        trimmed = trim_once(page)
+
+        assert [b.rank for e in trimmed.experience for b in e.bullets] == [0, HISTORY_RANK]
+
+    def test_trim_extra_removes_a_floor_bullet(self) -> None:
+        """Catches an extras pass that does nothing, leaving the hobbies line
+        to go first."""
+        page = CvContent(
+            summary="A summary.",
+            experience=(entry("Northwind", 0),),
+            projects=(entry("Atlas", FILL_RANK, FILL_RANK),),
+        )
+
+        trimmed = trim_extra(page)
+
+        assert trimmed is not None
+        assert [b.rank for p in trimmed.projects for b in p.bullets] == [FILL_RANK]
+
+    def test_trim_extra_never_touches_work_the_plan_asked_for(self) -> None:
+        """Catches an extras pass that is just ``trim_once``: with no floor
+        bullet left it would cut real evidence without counting the trim."""
+        page = content(entry("Northwind", 0, 3, HISTORY_RANK))
+
+        assert trim_extra(page) is None
 
 
 class TestLimit:

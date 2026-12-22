@@ -41,7 +41,7 @@ from lazyapply_core.compose.fingerprints import (
 from lazyapply_core.domain import Evidence, EvidenceKind, Move, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
-TEMPLATE_VERSION = 6
+TEMPLATE_VERSION = 7
 """Bumped whenever the CV template, or what the render loop removes to fit it,
 changes. In the plan key so either one invalidates every stored CV."""
 
