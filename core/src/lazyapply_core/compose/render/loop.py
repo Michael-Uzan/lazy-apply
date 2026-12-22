@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from lazyapply_core.compose.render.assemble import assemble
-from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_once
+from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_extra, trim_once
 from lazyapply_core.compose.render.weasy import RenderedCv, render_pdf
 from lazyapply_core.compose.verify.layout import verify_layout
 from lazyapply_core.domain import CvContent, Profile, Violation, ViolationKind
@@ -64,8 +64,9 @@ def render_to_fit(
 ) -> FitResult:
     """Render ``content``, dropping the weakest bullet until it fits one page.
 
-    The hobbies line goes first, and costs no trim: it is the one thing on the
-    page that says nothing about the work. ``covers`` is ``trim_once``'s.
+    Bullets of projects the floor added go first and cost no trim, then the
+    hobbies line, which costs none either: it says nothing about the work.
+    ``covers`` is ``trim_once``'s.
 
     A ``while True`` rather than the obvious ``for trims in range(...)``: the
     loop body always renders and verifies *before* it can return, so
@@ -96,13 +97,20 @@ def render_to_fit(
         violations = verify_layout(rendered, urls, found_urls=pdf_urls(rendered))
         if not violations or any(v.kind not in _TRIMMABLE for v in violations):
             return FitResult(rendered, content, trims, violations, profile, html)
+        linked = {str(link.url) for link in profile.links}
+        # Before the hobbies and before the count: an added project is an
+        # extra, and costs the page nothing the plan asked for.
+        extra = trim_extra(content, linked=linked)
+        if extra is not None:
+            content = extra
+            continue
         if profile.hobbies:
             profile = profile.model_copy(update={"hobbies": ""})
             continue
         if trims >= TRIM_LIMIT:
             return FitResult(rendered, content, trims, violations, profile, html)
 
-        smaller = trim_once(content, covers, linked={str(link.url) for link in profile.links})
+        smaller = trim_once(content, covers, linked=linked)
         if smaller is None:
             return FitResult(rendered, content, trims, violations, profile, html)
         content = smaller

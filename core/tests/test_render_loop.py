@@ -16,6 +16,7 @@ from collections.abc import Sequence
 
 import pytest
 
+from lazyapply_core.compose.floor import FILL_RANK
 from lazyapply_core.compose.render.assemble import assemble
 from lazyapply_core.compose.render.loop import expected_urls, render_to_fit
 from lazyapply_core.compose.render.trim import TRIM_LIMIT
@@ -130,6 +131,46 @@ class TestHobbies:
         result = render_to_fit(roomy, cv(3))
 
         assert "Hobbies" in result.html
+
+
+class TestExtraProjects:
+    def test_an_added_project_is_trimmed_before_hobbies_or_real_bullets(self, profile) -> None:
+        """Catches the floor's project costing the page what the plan asked for.
+        Measured on a real CV: the hobbies line, a job's line and a real bullet
+        all went to make room for a project that was then trimmed anyway."""
+        crowded = profile.model_copy(update={"hobbies": "Bouldering."})
+        real = cv(PAGEFUL - 14, ranks=[1] * (PAGEFUL - 14))
+        extra = CvEntry(
+            label="Atlas",
+            period="",
+            detail="",
+            bullets=tuple(CvBullet(text=SHORT, rank=FILL_RANK) for _ in range(20)),
+        )
+        page = real.model_copy(update={"projects": (extra,)})
+
+        result = render_to_fit(crowded, page)
+
+        assert result.violations == ()
+        assert "Hobbies" in result.html
+        assert len(result.content.experience[0].bullets) == PAGEFUL - 14
+        assert result.trims == 0
+
+    def test_a_project_with_no_room_at_all_is_named_on_the_link_line(self, profile) -> None:
+        """Catches the project vanishing when every bullet goes: the floor's
+        promise on a full page is its name, not its prose."""
+        extra = CvEntry(
+            label="Atlas",
+            period="",
+            detail="",
+            bullets=(CvBullet(text=SHORT, rank=FILL_RANK),),
+        )
+        page = cv(PAGEFUL, ranks=[1] * PAGEFUL).model_copy(update={"projects": (extra,)})
+
+        result = render_to_fit(profile, page)
+
+        assert result.violations == ()
+        assert result.content.projects == ()
+        assert [entry.label for entry in result.content.more_projects] == ["Atlas"]
 
 
 class TestTrims:

@@ -77,10 +77,11 @@ def test_no_unplanned_projects_leaves_the_plan_unchanged(fit_fixtures_strong) ->
     assert floored.positions == plan.positions
 
 
-def test_promoted_entries_rank_below_matched_work_and_above_history(fit_fixtures_strong) -> None:
+def test_promoted_entries_rank_below_matched_work_and_history(fit_fixtures_strong) -> None:
     """Catches a floor ranked 0 (it would outlast must-have bullets in the
-    trim loop) or ranked past history (it would be the first thing trimmed,
-    which defeats a floor)."""
+    trim loop) or ranked above history, where a project nobody asked for
+    costs the page a job's line, and then the hobbies, before it is itself
+    trimmed. The link line still names it when every bullet goes."""
     extra = _project("alpha", "One", "Two", "Three")
     plan, evidence = _plan(fit_fixtures_strong, *extra)
 
@@ -89,7 +90,7 @@ def test_promoted_entries_rank_below_matched_work_and_above_history(fit_fixtures
     )
     alpha = next(p for p in floored.positions if p.position_id == "alpha")
 
-    assert FILL_RANK < HISTORY_RANK
+    assert FILL_RANK > HISTORY_RANK
     assert len(alpha.entries) == PROJECT_BULLETS
     assert all(entry.rank == FILL_RANK for entry in alpha.entries)
     assert all(is_fill_id(entry.requirement_id) for entry in alpha.entries)

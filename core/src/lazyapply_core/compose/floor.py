@@ -13,16 +13,18 @@ not counted against ``MAX_TOTAL_BULLETS``, so the trim loop may have to
 remove something. That is the loop's job.
 
 A promoted project's bullets rank ``FILL_RANK``: below every matched
-requirement, above a job's history line. Ranked 0 it would outlast must-have
-bullets in the trim loop; ranked past history it would be trimmed first and
-the floor would guarantee nothing. It can still be trimmed on a very full
-page, in which case the link line (``compose.link_line``) is what keeps the
-project visible.
+requirement and below a job's history line. Ranked 0 they would outlast
+must-have bullets in the trim loop. Ranked above history, as they once were,
+a project nobody asked about cost the page its hobbies line, a job's line and
+a real bullet before it was itself trimmed. On a full page the project goes
+first and the link line (``compose.link_line``) is what keeps it visible, so
+the floor guarantees a name, not prose.
 """
 
 from __future__ import annotations
 
 from lazyapply_core.compose.base import ProjectDigest
+from lazyapply_core.compose.history import HISTORY_RANK
 from lazyapply_core.compose.plan import position_plan
 from lazyapply_core.compose.quota import PROJECT_BULLETS
 from lazyapply_core.config import MIN_PROJECTS
@@ -33,9 +35,9 @@ FILL_PREFIX = "project_fill_"
 ``compose.content`` ranks a bullet by its id: two lines under one id are two
 lines the model cannot tell apart."""
 
-FILL_RANK = 3
-"""Same as a nice-to-have PARTIAL match, the weakest matched requirement; see
-the module docstring for why neither end of the scale is right."""
+FILL_RANK = HISTORY_RANK + 1
+"""Past every matched requirement and every history line, so the trim loop
+removes these first; see the module docstring."""
 
 
 def is_fill_id(requirement_id: str) -> bool:

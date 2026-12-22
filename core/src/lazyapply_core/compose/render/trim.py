@@ -30,6 +30,7 @@ from collections import Counter
 from collections.abc import Collection, Mapping
 
 from lazyapply_core.compose.ceiling import NEWEST_JOB_FLOOR
+from lazyapply_core.compose.floor import FILL_RANK
 from lazyapply_core.domain import CvBullet, CvContent, CvEntry
 
 TRIM_LIMIT = 5
@@ -78,6 +79,20 @@ def trim_once(
             "more_projects": (*emptied, *content.more_projects),
         }
     )
+
+
+def trim_extra(content: CvContent, *, linked: Collection[str] = frozenset()) -> CvContent | None:
+    """Remove one bullet of a project the floor or the fill added, if any.
+
+    ``None`` when the weakest bullet is anything else: this never cuts what the
+    plan asked for. It is separate from ``trim_once`` so the loop can spend
+    these first, and without counting them against ``TRIM_LIMIT``.
+    """
+    victim = _weakest(content, {})
+    if victim is None or victim.rank != FILL_RANK:
+        return None
+
+    return trim_once(content, linked=linked)
 
 
 def _named(entry: CvEntry) -> CvEntry:
