@@ -32,6 +32,26 @@ def test_preview_writes_a_one_page_pdf(tmp_path: Path) -> None:
     assert "1 page" in result.stdout
 
 
+def test_preview_without_out_writes_to_the_output_folder_not_the_cwd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches a preview that falls back to ``cv.pdf`` in the working
+    directory. The page carries the profile's real contact details, and run
+    from ``core/`` that is inside the repo, one ``git add`` from a commit."""
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    monkeypatch.chdir(workdir)
+
+    result = runner.invoke(app, ["cv", "--preview", "--data-dir", str(EXAMPLE)])
+
+    assert result.exit_code == 0, result.stdout
+    assert list(workdir.iterdir()) == []
+    written = Path(result.stdout.split("wrote ")[1].split("  (")[0])
+    assert written.name == "preview.pdf"
+    assert written.read_bytes().startswith(b"%PDF-")
+    assert load_settings().out_dir in written.parents
+
+
 def test_preview_runs_with_no_credentials_configured(tmp_path: Path, monkeypatch) -> None:
     """Trip-wire, not a live discriminator.
 

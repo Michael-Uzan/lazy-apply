@@ -45,6 +45,9 @@ from lazyapply_core.service import (
     plan_cv,
 )
 
+PREVIEW_FILE = "preview.pdf"
+"""What ``--preview`` writes into the output folder when ``--out`` is not given."""
+
 Out = Annotated[
     Path | None,
     typer.Option("--out", help="Write the PDF to exactly this file. No folder, no record."),
@@ -143,12 +146,21 @@ def cv(
             estimate, reused, key = result.estimate, result.reused, result.plan_key
         else:
             profile = load_profile(settings.profile_path)
+            if out is None:
+                # Never the working directory: the page carries real contact
+                # details, and from ``core/`` that is inside the repo.
+                folder = output_dir(settings, profile.profile_id, out_dir)
+                folder.mkdir(parents=True, exist_ok=True)
+                out = folder / PREVIEW_FILE
             rendered, trims = render_pdf(assemble(profile, placeholder_content(profile))), 0
             estimate, reused, key = None, False, None
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
-    if out_dir is not None and out is None and check and key and role_file:
+    if out is not None:
+        target = out
+        target.write_bytes(rendered.pdf)
+    elif out_dir is not None and check and key and role_file:
         target = save_application(
             check,
             pdf=rendered.pdf,
@@ -157,8 +169,7 @@ def cv(
             out_dir=out_dir,
         )
     else:
-        target = out or Path("cv.pdf")
-        target.write_bytes(rendered.pdf)
+        raise abort("nowhere to write the PDF")
 
     # Before the PDF line, not after: the cost is what the user came to this
     # command uncertain about, and --preview has none to report.
