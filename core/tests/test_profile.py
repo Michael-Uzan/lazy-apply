@@ -172,6 +172,16 @@ class TestHardFactsSchema:
         del raw["location"]
         assert Profile.model_validate(raw).location == ""
 
+    def test_a_hand_edited_blank_company_is_refused_naming_the_field(self, tmp_path: Path) -> None:
+        """Catches a model that takes "" for a required text fact, so a blank
+        employer loads and prints on every CV."""
+        raw = json.loads(EXAMPLE.read_text())
+        raw["positions"][0]["company"] = ""
+        path = tmp_path / "profile.json"
+        path.write_text(json.dumps(raw))
+        with pytest.raises(ParseError, match="company"):
+            load_profile(path)
+
     def test_a_sixth_link_is_refused_naming_links(self, tmp_path: Path) -> None:
         """Catches a cap enforced only in the form: a hand-edited profile.json
         with too many links would load and overflow the one-line header."""

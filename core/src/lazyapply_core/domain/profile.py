@@ -25,6 +25,7 @@ from pydantic import (
 
 from lazyapply_core.domain.evidence import EndDate, YearMonth
 from lazyapply_core.domain.links import Link
+from lazyapply_core.domain.text import NonEmpty
 
 ProfileId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
 """A lowercase slug. It reaches a vector-store filter and a cache path, so
@@ -41,8 +42,8 @@ longer set of labels, or a sixth link, may wrap it."""
 class Education(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    degree: str
-    institution: str
+    degree: NonEmpty
+    institution: NonEmpty
     graduated: YearMonth
     url: HttpUrl | None = None
     honours: str = ""
@@ -51,8 +52,8 @@ class Education(BaseModel):
 class Position(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    company: str
-    title: str
+    company: NonEmpty
+    title: NonEmpty
     start: YearMonth
     end: EndDate
     url: HttpUrl | None = None
@@ -66,7 +67,7 @@ class TargetRole(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    title: NonEmpty
     years: int = Field(ge=0)
 
 
@@ -76,15 +77,15 @@ class Profile(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     profile_id: ProfileId
-    name: str
-    headline: str
+    name: NonEmpty
+    headline: NonEmpty
     location: str = ""
     email: EmailStr
     phone: str = ""
     links: tuple[Link, ...] = Field(default=(), max_length=MAX_LINKS)
     education: tuple[Education, ...] = ()
     positions: tuple[Position, ...] = ()
-    stack: tuple[str, ...] = ()
+    stack: tuple[NonEmpty, ...] = ()
 
     looking_for: tuple[TargetRole, ...] = ()
     """Read only to open the CV summary. The fit check never sees it."""
