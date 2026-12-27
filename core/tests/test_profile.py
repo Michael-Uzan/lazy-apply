@@ -175,7 +175,7 @@ class TestHardFactsSchema:
         ]
         path = tmp_path / "profile.json"
         path.write_text(json.dumps(raw))
-        with pytest.raises(ParseError, match="links"):
+        with pytest.raises(ParseError, match=rf"links.*at most {MAX_LINKS}"):
             load_profile(path)
 
     def test_five_links_load(self, tmp_path: Path) -> None:

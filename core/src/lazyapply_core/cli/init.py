@@ -46,10 +46,13 @@ _QUESTIONS = (
     ("profile_id", "--profile", "Profile name"),
     ("name", "--full-name", "Full name"),
     ("email", "--email", "Email"),
-    ("location", "--location", "Location"),
     ("headline", "--headline", "Headline"),
 )
-"""Each field of a new profile, with its option and its prompt, as asked."""
+"""Each field of a new profile that is asked for, with its option and its prompt.
+Location is not here: it is optional, so it is an option only."""
+
+_OPTIONS = {field: option for field, option, _ in _QUESTIONS} | {"location": "--location"}
+"""Every field's option, for naming it in a refusal."""
 
 NewProfile = Annotated[
     str | None,
@@ -59,7 +62,12 @@ FullName = Annotated[
     str | None, typer.Option("--full-name", help="Your name, as the CV prints it.")
 ]
 Email = Annotated[str | None, typer.Option("--email", help="Printed on the CV.")]
-Location = Annotated[str | None, typer.Option("--location", help="Printed on the CV.")]
+Location = Annotated[
+    str | None,
+    typer.Option(
+        "--location", help="Where you live. Not printed; used for relocation and permit lines."
+    ),
+]
 Headline = Annotated[
     str | None, typer.Option("--headline", help="Your title, such as 'Senior Engineer'.")
 ]
@@ -138,8 +146,7 @@ def _checked_option(field: str, value: str) -> str:
     """One option's value. A script cannot be asked again, so this stops."""
     problem = _problem(field, value)
     if problem is not None:
-        option = next(option for name, option, _ in _QUESTIONS if name == field)
-        raise abort(f"{option}: {problem}")
+        raise abort(f"{_OPTIONS[field]}: {problem}")
 
     return value.strip()
 

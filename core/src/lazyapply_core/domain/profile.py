@@ -7,7 +7,7 @@ part of the system that can invent.
 
 ``location`` is optional because the CV never prints it. It only answers a
 relocation or work-permit line in a posting, and many candidates have nothing
-useful to put there; requiring it made the profile form invent filler.
+useful to put there; a required field invites filler.
 """
 
 from __future__ import annotations
@@ -32,9 +32,10 @@ spaces, capitals and underscores are refused at load rather than escaped later."
 
 
 MAX_LINKS = 5
-"""The most links a profile may hold: the CV header stays one line with email,
-phone and this many links at the current font (measured when the header was
-laid out). A sixth would wrap the header onto a second line."""
+"""The most links a profile may hold. Measured with WeasyPrint's layout on the
+example profile with a phone and five links labelled LinkedIn, GitHub, Website,
+Portfolio and Behance: the contact line stayed one line, 563 of 602 px wide. A
+longer set of labels, or a sixth link, may wrap it."""
 
 
 class Education(BaseModel):
