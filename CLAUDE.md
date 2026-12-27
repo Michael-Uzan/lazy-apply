@@ -135,5 +135,6 @@ own spec and gates:
    in-memory search with no Docker, `uv tool install` from GitHub
 3½. Settings screen — built (`settings_file.py`, `preferences.py`, `tui/settings_*`): nine values
    shared by every profile in `~/LazyApply/settings.json`, used from the next posting on
-4. Inbox batch run: postings pasted into `inbox/` → fit each → CV where it fits → `out/<date>/`
+4. Dropped, 2026-12-27: an `inbox/` batch run. The paste queue already runs a round of 10-15
+   postings unattended, and a drop folder would only be a second way to add jobs
 5. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)
