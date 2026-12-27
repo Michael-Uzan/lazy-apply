@@ -4,6 +4,10 @@ These never pass through retrieval and are never paraphrased by a model. They
 are injected verbatim into every prompt. Dates, degrees and job titles are
 exactly the things an LLM invents most confidently, so they are kept out of the
 part of the system that can invent.
+
+``location`` is optional because the CV never prints it. It only answers a
+relocation or work-permit line in a posting, and many candidates have nothing
+useful to put there; requiring it made the profile form invent filler.
 """
 
 from __future__ import annotations
@@ -27,6 +31,12 @@ ProfileId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*
 spaces, capitals and underscores are refused at load rather than escaped later."""
 
 
+MAX_LINKS = 5
+"""The most links a profile may hold: the CV header stays one line with email,
+phone and this many links at the current font (measured when the header was
+laid out). A sixth would wrap the header onto a second line."""
+
+
 class Education(BaseModel):
     model_config = ConfigDict(frozen=True)
 
@@ -34,6 +44,7 @@ class Education(BaseModel):
     institution: str
     graduated: YearMonth
     url: HttpUrl | None = None
+    honours: str = ""
 
 
 class Position(BaseModel):
@@ -66,10 +77,10 @@ class Profile(BaseModel):
     profile_id: ProfileId
     name: str
     headline: str
-    location: str
+    location: str = ""
     email: EmailStr
     phone: str = ""
-    links: tuple[Link, ...] = ()
+    links: tuple[Link, ...] = Field(default=(), max_length=MAX_LINKS)
     education: tuple[Education, ...] = ()
     positions: tuple[Position, ...] = ()
     stack: tuple[str, ...] = ()

@@ -32,7 +32,13 @@ from lazyapply_core.domain.plan import (
     PositionPlan,
     SelectionPlan,
 )
-from lazyapply_core.domain.profile import Education, Position, Profile, TargetRole
+from lazyapply_core.domain.profile import (
+    MAX_LINKS,
+    Education,
+    Position,
+    Profile,
+    TargetRole,
+)
 from lazyapply_core.domain.progress import Progress, Stage, no_progress
 from lazyapply_core.domain.revision import (
     ALLOWED_MOVES,
@@ -52,6 +58,7 @@ from lazyapply_core.domain.violation import Violation, ViolationKind
 
 __all__ = [
     "ALLOWED_MOVES",
+    "MAX_LINKS",
     "TERM_MOVES",
     "AiKind",
     "CutReason",

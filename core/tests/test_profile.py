@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from lazyapply_core.config import REPO_ROOT, load_settings
+from lazyapply_core.domain import MAX_LINKS, Education, Profile
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
 
@@ -146,3 +147,44 @@ class TestProfileId:
         hard-coded value instead of the profile the settings point at."""
         settings = load_settings(data_dir=REPO_ROOT / "data/example")
         assert profile_id_for(settings) == "dana-levi"
+
+
+class TestHardFactsSchema:
+    def test_honours_is_optional_and_kept(self) -> None:
+        """Catches an honours field that is required (every stored profile
+        would stop loading) or one that is dropped on validation."""
+        edu = Education(
+            degree="B.Sc", institution="Technion", graduated="2018-06", honours="cum laude"
+        )
+        assert edu.honours == "cum laude"
+        assert Education(degree="B.Sc", institution="Technion", graduated="2018-06").honours == ""
+
+    def test_location_may_be_left_out(self) -> None:
+        """Catches a location that is still required: a profile written by the
+        form with no location would be refused at load."""
+        raw = json.loads(EXAMPLE.read_text())
+        del raw["location"]
+        assert Profile.model_validate(raw).location == ""
+
+    def test_a_sixth_link_is_refused_naming_links(self, tmp_path: Path) -> None:
+        """Catches a cap enforced only in the form: a hand-edited profile.json
+        with too many links would load and overflow the one-line header."""
+        raw = json.loads(EXAMPLE.read_text())
+        raw["links"] = [
+            {"label": f"L{i}", "url": f"https://e{i}.example"} for i in range(MAX_LINKS + 1)
+        ]
+        path = tmp_path / "profile.json"
+        path.write_text(json.dumps(raw))
+        with pytest.raises(ParseError, match="links"):
+            load_profile(path)
+
+    def test_five_links_load(self, tmp_path: Path) -> None:
+        """Catches an off-by-one cap (max_length=MAX_LINKS - 1) that refuses
+        exactly the number of links the header is sized for."""
+        raw = json.loads(EXAMPLE.read_text())
+        raw["links"] = [
+            {"label": f"L{i}", "url": f"https://e{i}.example"} for i in range(MAX_LINKS)
+        ]
+        path = tmp_path / "profile.json"
+        path.write_text(json.dumps(raw))
+        assert len(load_profile(path).links) == MAX_LINKS
