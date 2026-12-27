@@ -48,9 +48,9 @@ def ready_job(session: Session, url: str | None = None) -> Job:
 class Harness:
     """A session with a READY job, and helpers to read the screen."""
 
-    def __init__(self, cache: Path, url: str | None = None) -> None:
+    def __init__(self, cache: Path, url: str | None = None, data: Path = EXAMPLE) -> None:
         self.opener = RecordingOpener()
-        self.session = make_session(cache, opener=self.opener)
+        self.session = make_session(cache, opener=self.opener, data=data)
         self.job = ready_job(self.session, url)
         self.app = LazyApplyApp(self.session)
         self.screen = self.review(self.job)

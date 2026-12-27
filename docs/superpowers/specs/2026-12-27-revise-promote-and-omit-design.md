@@ -1,6 +1,6 @@
 # Revise: promote a link-line project, omit a summary phrase
 
-Bug #9(c). Status: draft, awaiting owner approval. Nothing is built.
+Bug #9(c). Status: built.
 
 ## Intent
 

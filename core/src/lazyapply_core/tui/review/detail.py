@@ -25,8 +25,12 @@ MOVE_KEYS: dict[Move, str] = {
     Move.DIFFERENT_EXAMPLE: "d",
     Move.REGENERATE: "r",
     Move.DROP: "x",
+    Move.PROMOTE: "P",
+    Move.OMIT: "O",
 }
-"""Move -> its key, in menu order. One table for the panel and the bindings."""
+"""Move -> its key, in menu order. One table for the panel and the bindings.
+
+``P`` and ``O`` are capitals because ``p`` exports and ``o`` opens the PDF."""
 
 MOVE_COLOURS: dict[Move, str] = {
     move: PALETTE[f"move-{move.value.replace('_', '-')}"] for move in MOVE_KEYS
@@ -67,6 +71,7 @@ def detail_markup(row: Row, moves: Moves, requirements: Mapping[str, str] | None
     if target is not None:
         lines += ["", _heading("MOVES"), _moves_line(target)]
         lines += _terms(target)
+        lines += _phrases(target)
     lines += _suggestions(row, moves)
 
     return "\n".join(lines)
@@ -114,6 +119,14 @@ def _terms(target: TargetMoves) -> list[str]:
     ]
 
     return lines
+
+
+def _phrases(target: TargetMoves) -> list[str]:
+    if Move.OMIT not in target.moves:
+        return []
+    names = "  ".join(f"[{PALETTE['move-omit']}]{escape(phrase)}[/]" for phrase in target.phrases)
+
+    return ["", _heading("OMIT"), names]
 
 
 def _suggestions(row: Row, moves: Moves) -> list[str]:

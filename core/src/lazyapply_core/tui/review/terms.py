@@ -1,4 +1,4 @@
-"""Which term to emphasize, when the service allows more than one.
+"""Which term to emphasize or phrase to omit, when the service allows more than one.
 
 A modal list over exactly the allowed terms, so a term the service would
 refuse cannot be picked.
@@ -23,13 +23,14 @@ class TermPicker(ModalScreen[str | None]):
     """
     BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "cancel", "cancel")]
 
-    def __init__(self, terms: tuple[str, ...]) -> None:
+    def __init__(self, terms: tuple[str, ...], title: str = "emphasize with") -> None:
         super().__init__()
         self._terms = terms
+        self._title = title
 
     def compose(self) -> ComposeResult:
         picker = OptionList(*self._terms, markup=False)
-        picker.border_title = "emphasize with"
+        picker.border_title = self._title
         yield picker
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:

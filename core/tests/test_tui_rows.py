@@ -95,3 +95,20 @@ def test_a_fact_row_says_where_it_comes_from(started: Started) -> None:
 
     assert "profile.json" in markup
     assert "MOVES" not in markup
+
+
+def test_a_link_line_name_shared_with_a_full_entry_takes_no_spec(started: Started) -> None:
+    """Catches link-line rows matched to specs by label alone: a name that also
+    heads a full entry would inherit that entry's DROP, and 'x' on the link
+    line would drop the real project."""
+    stored = started.deps.cvs.get(started.key)
+    assert stored is not None
+    full = stored.content.projects[0]
+    twin = full.model_copy(update={"bullets": ()})
+    content = stored.content.model_copy(update={"more_projects": (twin,)})
+
+    rows = build_rows(content, started.fit.profile, started.moves())
+
+    linked = [row for row in rows if row.detail == "named on the link line"]
+    assert [row.spec for row in linked] == [""]
+    assert linked[0].kind is RowKind.FACT

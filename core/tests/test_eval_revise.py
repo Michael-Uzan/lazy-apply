@@ -40,3 +40,31 @@ def test_a_refused_move_is_reported_not_swallowed(settings, monkeypatch) -> None
     metrics = measure_revisions(load_golden().cv_cases, settings)
 
     assert all(item.refused for item in metrics if item.tried)
+
+
+def test_eval_accepts_every_offered_move_including_promote_and_omit(tmp_path: Path) -> None:
+    """Catches a menu that offers PROMOTE or OMIT the service then refuses: the
+    example plus extra projects leaves names on the link line, so the move is
+    offered and run for real, and no entry may be in ``refused``."""
+    import shutil
+
+    from service_fixtures import _PROJECT, EXAMPLE
+
+    data = tmp_path / "data"
+    shutil.copytree(EXAMPLE, data)
+    for name in (
+        "Vector Search CLI",
+        "Budget App",
+        "Chess Clock",
+        "Alpha Tool",
+        "Beta Tool",
+        "Gamma Tool",
+        "Delta Tool",
+    ):
+        slug = name.lower().replace(" ", "-")
+        (data / "evidence" / f"{slug}.md").write_text(_PROJECT.format(name=name, slug=slug))
+
+    metrics = measure_revisions(load_golden().cv_cases, load_settings(data, tmp_path / "cache"))
+
+    assert any(item.tried for item in metrics)
+    assert all(item.refused == () for item in metrics), [m.refused for m in metrics]

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from lazyapply_core.compose.render.assemble import contact_items
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link, Profile, TargetKind
+from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link, Move, Profile, TargetKind
 from lazyapply_core.service import Moves
 
 
@@ -53,9 +53,12 @@ def build_rows(content: CvContent, profile: Profile, moves: Moves) -> tuple[Row,
     """Every selectable line of the CV, top to bottom as the PDF prints it."""
     bullet_specs: dict[str, deque[str]] = defaultdict(deque)
     project_specs: dict[str, str] = {}
+    link_specs: dict[str, str] = {}
     for item in moves.targets:
         if item.target.kind is TargetKind.BULLET:
             bullet_specs[item.label].append(item.target.spec())
+        elif item.target.kind is TargetKind.PROJECT and Move.PROMOTE in item.moves:
+            link_specs[item.label] = item.target.spec()
         elif item.target.kind is TargetKind.PROJECT:
             project_specs[item.label] = item.target.spec()
     summary_spec = (
@@ -72,8 +75,7 @@ def build_rows(content: CvContent, profile: Profile, moves: Moves) -> tuple[Row,
         spec = project_specs.get(entry.label, "")
         rows.append(Row(**{**head.__dict__, "spec": spec, "kind": RowKind.PROJECT}))
         rows.extend(_bullet(bullet, "projects", bullet_specs) for bullet in entry.bullets)
-    if content.more_projects:
-        rows.append(_more_projects(content.more_projects))
+    rows.extend(_more_projects(content.more_projects, link_specs))
     if profile.hobbies:
         rows.append(Row("", RowKind.FACT, "hobbies", profile.hobbies))
 
@@ -140,8 +142,20 @@ def _education(profile: Profile) -> list[Row]:
     ]
 
 
-def _more_projects(entries: tuple[CvEntry, ...]) -> Row:
-    text = " | ".join(entry.label for entry in entries)
-    links = tuple(link for entry in entries for link in entry.links)
+def _more_projects(entries: tuple[CvEntry, ...], specs: dict[str, str]) -> list[Row]:
+    """One row per link-line name, so a name can be selected and promoted.
 
-    return Row("", RowKind.FACT, "projects", text, links=links)
+    Printed as one line, listed as one row each: the pane is where a person
+    picks a project, and a single row cannot say which of them.
+    """
+    return [
+        Row(
+            specs.get(entry.label, ""),
+            RowKind.PROJECT if entry.label in specs else RowKind.FACT,
+            "projects",
+            entry.label,
+            links=entry.links,
+            detail="named on the link line",
+        )
+        for entry in entries
+    ]

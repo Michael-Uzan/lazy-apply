@@ -36,13 +36,13 @@ class RecordingOpener:
         self.calls.append(("url", url))
 
 
-def make_session(cache: Path, *, opener: RecordingOpener) -> Session:
+def make_session(cache: Path, *, opener: RecordingOpener, data: Path = EXAMPLE) -> Session:
     """Fakes, the example profile, ``top_k=5``, and jobs and ``out/`` under ``cache``.
 
     ``cache`` should be ``seeded_cache``, so extraction returns the committed
-    real requirements.
+    real requirements. ``data`` is the example unless a test adds to a copy.
     """
-    settings = load_settings(EXAMPLE, cache)
+    settings = load_settings(data, cache)
 
     return Session(
         settings=settings,

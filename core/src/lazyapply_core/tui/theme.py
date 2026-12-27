@@ -31,6 +31,8 @@ PALETTE: dict[str, str] = {
     "move-different-example": "#a6e05a",
     "move-regenerate": "#b28dff",
     "move-drop": "#ff5c7a",
+    "move-promote": "#6cb6ff",
+    "move-omit": "#ff8fb1",
 }
 """Spec role -> colour. Rich markup in a widget reads these by role too."""
 
