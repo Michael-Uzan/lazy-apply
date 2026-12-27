@@ -15,6 +15,7 @@ from lazyapply_core.tui.profile.facts_menu import (
     SECTIONS,
     STACK_WARNING,
     FieldError,
+    blank_record,
     form_from,
     readable,
     to_profile,
@@ -295,3 +296,36 @@ def test_the_hints_say_what_the_spec_requires() -> None:
     assert "not printed" in location and "relocat" in location and "permit" in location
     assert "diploma" in FIELDS["honours"].hint
     assert "header" in SECTIONS[5].help
+
+
+def test_a_blank_record_has_every_field_of_its_model_empty() -> None:
+    """Catches a "+ add" that starts a position without its end date (or any
+    field), so the form shows a card with an input missing and the user cannot
+    type what the model requires."""
+    assert blank_record("positions") == {
+        "company": "",
+        "title": "",
+        "start": "",
+        "end": "",
+        "url": "",
+    }
+
+
+def test_every_placeholder_reads_as_an_example() -> None:
+    """Catches a placeholder that is a bare value ("Northwind Trading"), which
+    looks like text the user already typed."""
+    for key, words in FIELDS.items():
+        assert words.placeholder == "" or words.placeholder.startswith("e.g. "), key
+    assert FIELDS["company"].placeholder == "e.g. Northwind Trading"
+
+
+def test_an_error_names_the_example_without_the_placeholder_prefix() -> None:
+    """Catches deriving the error text from the placeholder: it would read
+    "such as e.g. 2022-03"."""
+    form = form_from(example())
+    form["positions"][1]["start"] = "march"
+    error = to_profile(form, profile_id="dana-levi")
+
+    assert isinstance(error, FieldError)
+    assert "such as 2022-03" in error.message
+    assert "e.g." not in error.message

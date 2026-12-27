@@ -17,6 +17,7 @@ PALETTE: dict[str, str] = {
     "bars": "#1a2029",
     "text": "#dfe7ef",
     "muted": "#5f6b7a",
+    "placeholder": "#3f4956",
     "selection": "#1d2a38",
     "accent": "#4fd6e8",
     "company": "#a6e05a",
@@ -34,7 +35,9 @@ PALETTE: dict[str, str] = {
     "move-promote": "#6cb6ff",
     "move-omit": "#ff8fb1",
 }
-"""Spec role -> colour. Rich markup in a widget reads these by role too."""
+"""Spec role -> colour. Rich markup in a widget reads these by role too.
+
+``placeholder`` is dimmer than ``muted``: an example in an empty box must not read as typed text."""
 
 AURORA = Theme(
     name="aurora",

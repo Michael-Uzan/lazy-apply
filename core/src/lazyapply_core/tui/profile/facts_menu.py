@@ -40,8 +40,14 @@ class Section:
 @dataclass(frozen=True)
 class FieldWords:
     label: str
-    placeholder: str = ""
+    example: str = ""
+    """A sample value, raw: error text says "such as <example>"."""
     hint: str = ""
+
+    @property
+    def placeholder(self) -> str:
+        """What an empty box shows: an example, never a bare value that could pass for typing."""
+        return f"e.g. {self.example}" if self.example else ""
 
 
 @dataclass(frozen=True)
@@ -85,7 +91,7 @@ FIELDS: Mapping[str, FieldWords] = {
     "name": FieldWords("Name", "Dana Levi"),
     "headline": FieldWords("Headline", "Full-Stack & AI Engineer", "one line under your name"),
     "email": FieldWords("Email", "dana.levi@example.com"),
-    "phone": FieldWords("Phone", "optional: 054-…"),
+    "phone": FieldWords("Phone", "054-555-0137", "optional"),
     "location": FieldWords(
         "Location",
         "Tel Aviv, Israel",
@@ -101,17 +107,17 @@ FIELDS: Mapping[str, FieldWords] = {
     ),
     "start": FieldWords("From", "2022-03", "YYYY-MM"),
     "end": FieldWords("To", "present", "YYYY-MM, or present"),
-    "url": FieldWords("Website", "optional", "optional"),
+    "url": FieldWords("Website", "https://www.example.com", "optional"),
     "degree": FieldWords("Degree", "B.Sc. Computer Science", "as on the diploma"),
     "institution": FieldWords("Institution", "Technion"),
     "graduated": FieldWords("Graduated", "2018-06", "YYYY-MM"),
     "honours": FieldWords(
         "Honours / grade",
-        "optional: cum laude · GPA 92 · Dean's list 2017",
+        "cum laude · GPA 92 · Dean's list 2017",
         "only what's on your diploma or transcript. Printed after the degree: "
         "“B.Sc. Computer Science, cum laude”. Leave empty if you'd rather not show it",
     ),
-    "stack": FieldWords("Stack", "type a tool, enter"),
+    "stack": FieldWords("Stack", "Python", "type a tool, then enter"),
     "years": FieldWords(
         "Years",
         "8",
@@ -125,7 +131,7 @@ FIELDS: Mapping[str, FieldWords] = {
     "looking_for.title": FieldWords("Role", "Full-Stack & AI Engineer"),
     "links.url": FieldWords("URL", "https://linkedin.com/in/example-dana", "the click target"),
 }
-"""Label, placeholder and hint per field, keyed by the field's last name. ``section.field``
+"""Label, example and hint per field, keyed by the field's last name. ``section.field``
 wins where one name means two things: a role's title is not a job's title."""
 
 HELP: Mapping[str, str] = {
@@ -193,6 +199,11 @@ def form_from(profile: Profile) -> dict[str, Any]:
     return form
 
 
+def blank_record(section: str) -> dict[str, str]:
+    """A new, empty record for a list section: every field of its model, as ``""``."""
+    return {name: "" for name in _LISTS[section].model_fields}
+
+
 def to_profile(form: Mapping[str, Any], *, profile_id: str) -> Profile | FieldError:
     """The ``Profile`` the form means, or the first thing wrong with it.
 
@@ -236,7 +247,7 @@ def _message(kind: str, path: str, text: str) -> str:
         return "cannot be empty"
     if kind in ("string_pattern_mismatch", "literal_error"):
         words = _words(path.split(".")[0], path.split(".")[-1])
-        example = "" if words.placeholder in words.hint else f", such as {words.placeholder}"
+        example = "" if words.example in words.hint else f", such as {words.example}"
 
         return f"use {words.hint}{example}"
 

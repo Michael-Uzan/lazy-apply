@@ -1,0 +1,212 @@
+"""The hard-facts form, as widgets.
+
+Widgets only. Every sentence comes from ``facts_menu`` and every rule about what
+was typed is ``facts_menu.to_profile``'s; this module lays the form out and
+reads it back as the same dict of strings ``form_from`` produced.
+
+The form is rebuilt (``recompose``) when a card or a chip is added or removed,
+and always from ``values()``, never from the file: rebuilding from the file
+threw away every unsaved edit in the other fields.
+
+Text from the profile reaches a widget only as an ``Input`` value, a ``Text``
+or a ``Content``, never as markup: a link labelled ``[b]x[/b]`` is printed so.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection
+from typing import Any
+
+from rich.markup import escape
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.content import Content
+from textual.css.query import NoMatches
+from textual.widgets import Button, Input, Static, TextArea
+
+from lazyapply_core.domain import MAX_LINKS
+from lazyapply_core.tui.profile.facts_menu import (
+    CONTACT_FIELDS,
+    FIELDS,
+    SECTIONS,
+    STACK_WARNING,
+    FieldError,
+    FieldWords,
+    blank_record,
+)
+from lazyapply_core.tui.theme import PALETTE, styled
+
+LISTS = ("positions", "education", "looking_for", "links")
+"""The sections made of cards, in the order the form shows them."""
+
+NOUNS = {
+    "positions": "position",
+    "education": "education",
+    "looking_for": "role",
+    "links": "link",
+}
+"""What a card is called, for ``+ add <noun>`` and the card's heading."""
+
+NO_EVIDENCE = "no evidence file for this job yet"
+
+
+def field_id(*parts: object) -> str:
+    """The DOM id of a field: ``("positions", 1, "start")`` is ``f-positions-1-start``."""
+    return "-".join(("f", *map(str, parts)))
+
+
+def _preview(form: dict[str, Any]) -> str:
+    """The CV header's contact line as typed: email, phone, then each link's label.
+
+    The same order as ``contact_items``, which needs a valid Profile; a test compares them."""
+    labels = [link["label"] for link in form["links"]]
+    items = [each for each in (form["email"], form["phone"], *labels) if each]
+
+    return "Header preview: " + " | ".join(items)
+
+
+def _words(section: str | None, name: str) -> FieldWords:
+    return FIELDS.get(f"{section}.{name}") or FIELDS[name]
+
+
+class FactsTab(VerticalScroll):
+    def __init__(
+        self, form: dict[str, Any], unmatched: Collection[str] = (), *, id: str | None = None
+    ) -> None:
+        super().__init__(id=id)
+        self._form = form
+        self._unmatched = frozenset(unmatched)
+        """Companies in the saved profile that no evidence file is filed under."""
+
+    # -- layout --------------------------------------------------------------
+
+    def compose(self) -> ComposeResult:
+        for section in SECTIONS:
+            title = f"[b {PALETTE['accent']}]{escape(section.title)}[/]  [{PALETTE['muted']}]"
+            yield Static(
+                styled(f"{title}{escape(section.help)}[/]"),
+                id=f"sec-{section.key}",
+                classes="section",
+            )
+            if section.key == "contact":
+                for name in CONTACT_FIELDS:
+                    yield from self._input(None, name, self._form[name], field_id(name))
+            elif section.key in LISTS:
+                yield from self._cards(section.key)
+            elif section.key == "stack":
+                yield from self._stack()
+            else:
+                area = TextArea(self._form["hobbies"], id=field_id("hobbies"), compact=True)
+                area.placeholder = FIELDS["hobbies"].placeholder
+                yield area
+
+    def _input(self, section: str | None, name: str, value: str, dom_id: str) -> ComposeResult:
+        words = _words(section, name)
+        yield Static(Text(words.label), classes="label")
+        yield Input(value, placeholder=words.placeholder, compact=True, id=dom_id)
+        if words.hint:
+            yield Static(Text(words.hint), classes="hint")
+
+    def _cards(self, key: str) -> ComposeResult:
+        records = self._form[key]
+        if key == "links":
+            yield Static(Text(f"{len(records)} of {MAX_LINKS}"), id="links-count")
+            yield Static(Text(_preview(self._form)), id="preview")
+        for index, record in enumerate(records):
+            with Vertical(classes="card"):
+                with Horizontal(classes="card-head"):
+                    yield Static(Text(f"{NOUNS[key].capitalize()} {index + 1}"), classes="grow")
+                    yield Button("delete", id=f"del-{key}-{index}", compact=True)
+                if key == "positions" and record["company"] in self._unmatched:
+                    yield Static(Text(NO_EVIDENCE), classes="flag")
+                for name, value in record.items():
+                    yield from self._input(key, name, value, field_id(key, index, name))
+        if key != "links" or len(records) < MAX_LINKS:
+            yield Button(f"+ add {NOUNS[key]}", id=f"add-{key}", compact=True)
+
+    def _stack(self) -> ComposeResult:
+        with Horizontal(id="chips"):
+            for index, tool in enumerate(self._form["stack"]):
+                yield Button(
+                    Content(f"{tool} \N{MULTIPLICATION SIGN}"), id=f"rm-stack-{index}", compact=True
+                )
+        yield Input(
+            placeholder=FIELDS["stack"].placeholder, compact=True, id=field_id("stack", "new")
+        )
+        warning, way_out = STACK_WARNING
+        yield Static(Text(f"{warning}\n{way_out}"), classes="flag")
+
+    # -- reading and changing ---------------------------------------------------
+
+    def values(self) -> dict[str, Any]:
+        """The form as typed, in the shape ``form_from`` returns."""
+        out: dict[str, Any] = {name: self._typed(field_id(name)) for name in CONTACT_FIELDS}
+        for key in LISTS:
+            out[key] = [
+                {name: self._typed(field_id(key, i, name)) for name in record}
+                for i, record in enumerate(self._form[key])
+            ]
+        pending = self._typed(field_id("stack", "new")).strip()
+        out["stack"] = [*self._form["stack"], *([pending] if pending else [])]
+        out["hobbies"] = self.query_one(f"#{field_id('hobbies')}", TextArea).text
+
+        return out
+
+    def _typed(self, dom_id: str) -> str:
+        return self.query_one(f"#{dom_id}", Input).value
+
+    def show_error(self, error: FieldError) -> None:
+        """Mark the field the error is about, scroll to it and focus it."""
+        for each in self.query(".bad"):
+            each.remove_class("bad")
+        target = self.query(f"#{field_id(*error.field.split('.'))}")
+        if target:
+            target.first().add_class("bad")
+            target.first().focus()
+            target.first().scroll_visible(animate=False)
+
+    async def load(self, form: dict[str, Any], unmatched: Collection[str]) -> None:
+        """Show ``form`` (what a save wrote) and which companies have no evidence file."""
+        self._form = form
+        self._unmatched = frozenset(unmatched)
+        await self.recompose()
+
+    async def _rebuild(self, change: Any) -> None:
+        self._form = self.values()
+        change(self._form)
+        await self.recompose()
+
+    # -- events ---------------------------------------------------------------
+
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
+        event.stop()
+        kind, _, rest = (event.button.id or "").partition("-")
+        if kind == "add":
+            await self._rebuild(lambda form: form[rest].append(blank_record(rest)))
+        elif kind == "del":
+            key, _, index = rest.rpartition("-")
+            await self._rebuild(lambda form: form[key].pop(int(index)))
+        elif kind == "rm":
+            position = int(rest.rpartition("-")[2])
+            await self._rebuild(lambda form: form["stack"].pop(position))
+
+    async def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        if event.input.id != field_id("stack", "new") or not event.value.strip():
+            return
+        text = event.value.strip()
+        event.input.value = ""
+        await self._rebuild(lambda form: form["stack"].append(text))
+        self.query_one(f"#{field_id('stack', 'new')}", Input).focus()
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        """Keep the header preview current as email, phone or a label is typed."""
+        dom_id = event.input.id or ""
+        if dom_id in (field_id("email"), field_id("phone")) or "links" in dom_id:
+            try:
+                form = self.values()
+                preview = self.query_one("#preview", Static)
+            except NoMatches:  # a rebuild is under way and the form is half there
+                return
+            preview.update(Text(_preview(form)))
