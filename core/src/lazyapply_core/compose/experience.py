@@ -49,6 +49,29 @@ def opening_for(
 
     titles = tuple(target.title for target in targets)
     picked = _picked(role, titles, composer=composer, cache=cache)
+
+    return _opening_of(picked, profile)
+
+
+def cached_opening_for(
+    role: Role, profile: Profile, *, composer: Composer, cache: TitleCache
+) -> str | None:
+    """``opening_for`` from the cache alone: ``None`` when it would need a model.
+
+    For a menu, which must not spend a call to be drawn.
+    """
+    targets = profile.looking_for
+    if not any(target.years >= MIN_YEARS for target in targets):
+        return ""
+
+    titles = tuple(target.title for target in targets)
+    picked = cache.get(pick_key(role.role_id, titles, model_id=composer.model_id))
+
+    return None if picked is None else _opening_of(picked, profile)
+
+
+def _opening_of(picked: PickedTitle, profile: Profile) -> str:
+    targets = profile.looking_for
     if picked.entry is None or not 1 <= picked.entry <= len(targets):
         return ""
 

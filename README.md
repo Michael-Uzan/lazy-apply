@@ -210,9 +210,10 @@ A second run of the same posting reuses the cache: 28.5s and $0.035 become 3.2s 
 
 ## Revising a CV
 
-Shorten a line, push a term your evidence backs, swap the example, rewrite, or drop. Each
-revision is a new version that passes the same checks, and no free text reaches a model. Do it
-in the terminal UI, or with `moves <plan_key>` and `revise` (`cv` prints the key).
+Shorten a line, push a term your evidence backs, swap the example, rewrite, drop, promote a
+project from the link line to a full entry, or omit a phrase from the summary. Each revision is
+a new version that passes the same checks, and no free text reaches a model. Do it in the
+terminal UI, or with `moves <plan_key>` and `revise` (`cv` prints the key).
 
 ## Where things are
 

@@ -28,6 +28,7 @@ from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.service import (
     Deps,
+    TargetMoves,
     available_moves,
     build_deps,
     check_fit,
@@ -86,7 +87,7 @@ def measure_revisions(
                 Revision(
                     target=item.target,
                     move=move,
-                    term=item.terms.allowed[0] if move is Move.EMPHASIZE and item.terms else None,
+                    term=_term(item, move),
                 )
                 for item in menu.targets
                 for move in item.moves
@@ -95,6 +96,16 @@ def measure_revisions(
             found.append(_run_all(case.role, key, revisions, master, work, profile, evidence))
 
     return tuple(found)
+
+
+def _term(item: TargetMoves, move: Move) -> str | None:
+    """The first thing the menu offered to give ``move``, or None if it takes none."""
+    if move is Move.OMIT:
+        return item.phrases[0] if item.phrases else None
+    if move is Move.EMPHASIZE and item.terms:
+        return item.terms.allowed[0]
+
+    return None
 
 
 def _run_all(

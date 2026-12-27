@@ -36,7 +36,7 @@ from textual.widgets.option_list import Option
 
 from lazyapply_core.applications import held_version
 from lazyapply_core.compose.store import StoredCv
-from lazyapply_core.domain import Job, JobState, Move, Revision
+from lazyapply_core.domain import TERM_MOVES, Job, JobState, Move, Revision
 from lazyapply_core.home import HomeError
 from lazyapply_core.jobs.run import export_job
 from lazyapply_core.jobs.states import advance
@@ -265,10 +265,12 @@ class ReviewScreen(Screen[None]):
         if target is None or move not in target.moves:
             self.notify(f"{move_label(move)} is not offered on this line", severity="warning")
             return
-        if move is not Move.EMPHASIZE:
+        if move not in TERM_MOVES:
             self._revise(Revision(target=target.target, move=move))
             return
-        allowed = target.terms.allowed if target.terms else ()
+        allowed = (
+            target.phrases if move is Move.OMIT else target.terms.allowed if target.terms else ()
+        )
         if len(allowed) == 1:
             self._revise(Revision(target=target.target, move=move, term=allowed[0]))
             return
@@ -277,7 +279,11 @@ class ReviewScreen(Screen[None]):
             if term is not None:
                 self._revise(Revision(target=target.target, move=move, term=term))
 
-        self.app.push_screen(TermPicker(allowed), chosen)
+        if not allowed:
+            self.notify(f"nothing to choose for {move_label(move)}", severity="warning")
+            return
+        title = "omit" if move is Move.OMIT else "emphasize with"
+        self.app.push_screen(TermPicker(allowed, title), chosen)
 
     def _revise(self, revision: Revision) -> None:
         if self._job.plan_key is None or self._busy():

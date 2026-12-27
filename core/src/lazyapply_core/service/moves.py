@@ -19,9 +19,11 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel, ConfigDict
 
+from lazyapply_core.compose.experience import cached_opening_for
 from lazyapply_core.compose.revise import apply
 from lazyapply_core.compose.revise.coverage import unanswered
-from lazyapply_core.compose.revise.locate import entry_position
+from lazyapply_core.compose.revise.locate import entry_position, link_position
+from lazyapply_core.compose.revise.phrases import omit_phrases
 from lazyapply_core.compose.revise.terms import (
     Suggestion,
     TermList,
@@ -34,6 +36,7 @@ from lazyapply_core.domain import (
     CvContent,
     CvEntry,
     Evidence,
+    EvidenceKind,
     Move,
     Profile,
     Role,
@@ -57,6 +60,9 @@ class TargetMoves(BaseModel):
     terms: TermList | None
     """What ``EMPHASIZE`` may be given here, and what is greyed and why."""
 
+    phrases: tuple[str, ...] = ()
+    """What ``OMIT`` may be given here: the names the summary actually carries."""
+
 
 class Moves(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -76,17 +82,29 @@ def available_moves(
     stored = revisable_cv(plan_key, evidence, deps=deps, profile_id=profile.profile_id)
     content, role = stored.content, stored.manifest.role
     summary_terms = page_terms(content, evidence=evidence, role=role)
+    opening = cached_opening_for(role, profile, composer=deps.composer, cache=deps.titles)
+    phrases = (
+        ()
+        if opening is None
+        else omit_phrases(content, evidence=evidence, profile=profile, opening=opening)
+    )
     found = [
         TargetMoves(
             target=Target(kind=TargetKind.SUMMARY),
             label="Summary",
-            moves=tuple(_ordered(TargetKind.SUMMARY, with_term=bool(summary_terms.allowed))),
+            moves=tuple(
+                _ordered(
+                    TargetKind.SUMMARY, with_term=bool(summary_terms.allowed), omit=bool(phrases)
+                )
+            ),
             terms=summary_terms,
+            phrases=phrases,
         )
     ]
     for section in ("experience", "projects"):
         for entry in getattr(content, section):
             found.extend(_entry_targets(content, entry, section, evidence, role))
+    found.extend(_link_line_targets(content, evidence))
 
     return Moves(
         targets=tuple(found),
@@ -129,6 +147,29 @@ def _entry_targets(
     return found
 
 
+def _link_line_targets(content: CvContent, evidence: Mapping[str, Evidence]) -> list[TargetMoves]:
+    """``PROMOTE`` for each project named only on the link line.
+
+    Asked of ``link_position`` and the evidence, the two things the service
+    asks, so a name two entries share, or one with nothing to write from, is
+    left off rather than offered and refused.
+    """
+    found: list[TargetMoves] = []
+    positions = {
+        block.position_id for block in evidence.values() if block.kind is EvidenceKind.PROJECT
+    }
+    for position_id in sorted(positions):
+        try:
+            place = link_position(content, evidence, position_id)
+        except ValueError:
+            continue
+        target = Target(kind=TargetKind.PROJECT, position_id=position_id)
+        label = content.more_projects[place].label
+        found.append(TargetMoves(target=target, label=label, moves=(Move.PROMOTE,), terms=None))
+
+    return found
+
+
 def _may_drop(
     content: CvContent,
     entry: CvEntry,
@@ -143,17 +184,16 @@ def _may_drop(
     return not unanswered(content, apply.drop_bullet(content, evidence, target), role)
 
 
-_NOT_YET_OFFERED = frozenset({Move.PROMOTE, Move.OMIT})
-"""On the menu but not built: offering them would offer a move the service refuses.
-Removed in the task that builds each; see the revise-promote-and-omit plan."""
+def _ordered(kind: TargetKind, *, with_term: bool, omit: bool = False) -> list[Move]:
+    """The kind's moves in menu order, ``EMPHASIZE`` and ``OMIT`` only with a list.
 
-
-def _ordered(kind: TargetKind, *, with_term: bool) -> list[Move]:
-    """The kind's moves in menu order, ``EMPHASIZE`` only when it has a term."""
+    ``PROMOTE`` is never here: a bullet or an entry cannot take it, and the
+    link-line targets are built with it by ``_link_line_targets``."""
     return [
         move
         for move in Move
         if move in ALLOWED_MOVES[kind]
-        and move not in _NOT_YET_OFFERED
+        and move is not Move.PROMOTE
         and (move is not Move.EMPHASIZE or with_term)
+        and (move is not Move.OMIT or omit)
     ]
