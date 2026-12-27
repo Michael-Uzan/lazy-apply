@@ -10,14 +10,16 @@ offending field.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from lazyapply_core.config import Settings
-from lazyapply_core.domain import Profile
+from lazyapply_core.domain import Evidence, Position, Profile
 from lazyapply_core.hashing import content_hash
 from lazyapply_core.ingest.parser import ParseError
+from lazyapply_core.ingest.slug import slugify
 
 
 def load_profile(path: Path) -> Profile:
@@ -72,6 +74,18 @@ def profile_version(profile: Profile) -> str:
     """
     canonical = profile.model_dump_json()
     return content_hash(json.dumps(json.loads(canonical), sort_keys=True))
+
+
+def unmatched_positions(profile: Profile, evidence: Iterable[Evidence]) -> tuple[Position, ...]:
+    """Positions no evidence is filed under, in profile order.
+
+    Evidence reaches a position through ``slugify(company)`` (see
+    ``compose.plan``), so a renamed company silently orphans its evidence.
+    """
+    filed = {item.position_id for item in evidence}
+    return tuple(
+        position for position in profile.positions if slugify(position.company) not in filed
+    )
 
 
 def _describe(exc: ValidationError) -> str:

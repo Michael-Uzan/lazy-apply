@@ -12,8 +12,14 @@ import pytest
 
 from lazyapply_core.config import REPO_ROOT, load_settings
 from lazyapply_core.domain import MAX_LINKS, Education, Profile
+from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
+from lazyapply_core.ingest.profile import (
+    load_profile,
+    profile_id_for,
+    profile_version,
+    unmatched_positions,
+)
 
 EXAMPLE = REPO_ROOT / "data/example/profile.json"
 
@@ -188,3 +194,21 @@ class TestHardFactsSchema:
         path = tmp_path / "profile.json"
         path.write_text(json.dumps(raw))
         assert len(load_profile(path).links) == MAX_LINKS
+
+
+class TestUnmatchedPositions:
+    def test_names_those_with_no_evidence(self) -> None:
+        """Catches a check that compares raw company names to evidence ids, or
+        reports every position, instead of the slug match the composer uses."""
+        profile = load_profile(EXAMPLE)
+        renamed = profile.model_copy(
+            update={
+                "positions": (
+                    profile.positions[0].model_copy(update={"company": "Contoso Ltd"}),
+                    profile.positions[1],
+                )
+            }
+        )
+        evidence = load_evidence_dir(EXAMPLE.parent / "evidence")
+        assert [p.company for p in unmatched_positions(renamed, evidence)] == ["Contoso Ltd"]
+        assert unmatched_positions(profile, evidence) == ()
