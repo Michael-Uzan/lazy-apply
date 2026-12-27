@@ -1,6 +1,6 @@
 """Prompt text for revising a finished CV.
 
-One system prompt per move and per kind of text, six in all, and the user
+One system prompt per move and per kind of text, seven in all, and the user
 never writes a word of any of them. A revision is a button: the model is told
 what the button means, shown the current text and the blocks it may draw on,
 and for ``EMPHASIZE`` one term from a list code built. Free text from a user
@@ -127,6 +127,16 @@ most {max_words} words.\
 """
 )
 
+_SUMMARY_OMIT = (
+    _SUMMARY_FRAME
+    + """\
+Instruction: rewrite the summary without the phrase in <emphasis>. It must not \
+appear in any form, and nothing else may take its place as a new claim. Keep \
+the rest of what <current> says and keep the sentences readable. At most \
+{max_words} words.\
+"""
+)
+
 REVISE_BULLET_SYSTEM: dict[Move, str] = {
     Move.SHORTER: _BULLET_SHORTER,
     Move.EMPHASIZE: _BULLET_EMPHASIZE,
@@ -160,6 +170,7 @@ REVISE_SUMMARY_SYSTEM: dict[Move, str] = {
     Move.SHORTER: _SUMMARY_SHORTER.format(max_words=SHORTER_SUMMARY_WORDS),
     Move.EMPHASIZE: _SUMMARY_EMPHASIZE.format(max_words=SUMMARY_MAX_WORDS),
     Move.REGENERATE: _SUMMARY_REGENERATE.format(max_words=SUMMARY_MAX_WORDS),
+    Move.OMIT: _SUMMARY_OMIT.format(max_words=SUMMARY_MAX_WORDS),
 }
 """The system prompt for each move the summary accepts."""
 

@@ -104,6 +104,22 @@ class TestFakeSummary:
         assert shorter.text == "First sentence."
         assert again.text != text
 
+    def test_omit_removes_the_phrase_and_nothing_else(self) -> None:
+        """Catches an OMIT that falls through to the regenerate answer, which
+        rewrites the whole summary and would still 'succeed'."""
+        text = "Engineer on Google Cloud Platform. Ships services."
+
+        omitted = FakeComposer().revise_summary(
+            Move.OMIT,
+            text=text,
+            bullets=(),
+            term="Google Cloud Platform",
+            role=ROLE,
+            profile=PROFILE,
+        )
+
+        assert omitted.text == "Engineer on. Ships services."
+
 
 class TestClaudeRevise:
     def bullet(self) -> ComposedBullet:
@@ -160,6 +176,25 @@ class TestClaudeRevise:
         call = client.messages.calls[0]
         assert call["system"] == REVISE_SUMMARY_SYSTEM[Move.SHORTER]
         assert call["output_format"] is ComposedSummary
+
+    def test_omit_sends_the_omit_prompt_and_the_phrase(self) -> None:
+        """Catches OMIT sent under another move's prompt, or with the phrase
+        left out of the brief: the model would be asked to shorten, or to
+        remove nothing."""
+        client = FakeClient(ComposedSummary(text="Short."))
+
+        composer(client).revise_summary(
+            Move.OMIT,
+            text="Long summary.",
+            bullets=(),
+            term="Kubernetes",
+            role=ROLE,
+            profile=PROFILE,
+        )
+
+        call = client.messages.calls[0]
+        assert call["system"] == REVISE_SUMMARY_SYSTEM[Move.OMIT]
+        assert "<emphasis>\nKubernetes\n</emphasis>" in call["messages"][0]["content"]
 
     def test_drop_has_no_prompt_and_makes_no_call(self) -> None:
         """Catches DROP reaching a model. It asks nothing of one, and a call

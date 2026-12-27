@@ -393,3 +393,86 @@ def test_a_summary_claiming_a_span_no_line_states_is_refused(
             revision,
             materials=materials(content_fixtures, tmp_path, composer),
         )
+
+
+class TestOmit:
+    """A phrase taken out of the summary, and only the summary."""
+
+    PHRASE = "Google Cloud Platform"
+    SUMMARY = "Engineer on Google Cloud Platform. Ships services."
+
+    def _setup(self, fixtures: dict[str, Any]) -> tuple[dict[str, Any], Any]:
+        profile = fixtures["profile"].model_copy(update={"stack": (self.PHRASE,)})
+        content = fixtures["content"].model_copy(update={"summary": self.SUMMARY})
+
+        return {**fixtures, "profile": profile}, content
+
+    def _omit(self, phrase: str) -> Revision:
+        return Revision(target=Target(kind=TargetKind.SUMMARY), move=Move.OMIT, term=phrase)
+
+    def test_omit_changes_the_summary_and_nothing_else(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches an omit that rebuilds the page: the bullets and headings
+        are not its to touch, even where they name the phrase."""
+        fixtures, content = self._setup(content_fixtures)
+
+        revised = revise_content(
+            content,
+            self._omit(self.PHRASE),
+            materials=materials(fixtures, tmp_path, FakeComposer()),
+        )
+
+        assert revised.content.summary == "Engineer on. Ships services."
+        assert revised.content.model_copy(update={"summary": content.summary}) == content
+
+    def test_a_phrase_not_on_the_list_is_refused_before_any_call(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches skipping the list: a free phrase is a free instruction to a
+        model, and a refusal that came after the call would still cost it."""
+        fixtures, content = self._setup(content_fixtures)
+        composer = Scripted()
+
+        with pytest.raises(RevisionRefused, match="Kubernetes"):
+            revise_content(
+                content,
+                self._omit("Kubernetes"),
+                materials=materials(fixtures, tmp_path, composer),
+            )
+
+        assert composer.summary_calls == 0
+
+    def test_a_rewrite_that_keeps_the_phrase_is_refused(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches trusting the model: an answer that still names the phrase
+        has done nothing, and must not be stored as a new version."""
+        fixtures, content = self._setup(content_fixtures)
+        composer = Scripted(summary="Engineer on Google Cloud Platform.")
+
+        with pytest.raises(RevisionRefused, match="still names"):
+            revise_content(
+                content,
+                self._omit(self.PHRASE),
+                materials=materials(fixtures, tmp_path, composer),
+            )
+
+    def test_the_declared_opening_is_never_rewritten(
+        self, content_fixtures: dict[str, Any], tmp_path: Path
+    ) -> None:
+        """Catches an omit that hands the model the opening: it is code's
+        declared words, and the revised summary must still begin with it."""
+        fixtures, content = self._setup(content_fixtures)
+        content = content.model_copy(update={"summary": f"Staff engineer. {self.SUMMARY}"})
+
+        revised = revise_content(
+            content,
+            self._omit(self.PHRASE),
+            materials=materials(
+                fixtures, tmp_path, Scripted(summary="Ships services."), opening="Staff engineer."
+            ),
+        )
+
+        assert revised.content.summary.startswith("Staff engineer.")
+        assert self.PHRASE not in revised.content.summary

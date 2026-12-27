@@ -13,13 +13,15 @@ import pytest
 from lazyapply_core.compose.revise.apply import (
     drop_bullet,
     drop_project,
+    promote_project,
     replace_bullet,
     replace_summary,
 )
+from lazyapply_core.compose.revise.locate import link_position
 from lazyapply_core.compose.revise.offered import verify_offered
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
 from lazyapply_core.compose.verify.content import verify_content
-from lazyapply_core.domain import CvBullet, Target, TargetKind, ViolationKind
+from lazyapply_core.domain import CvBullet, CvEntry, Target, TargetKind, ViolationKind
 
 NORTHWIND = "northwind-trading"
 LAZY = "lazy-apply"
@@ -183,6 +185,71 @@ def test_replacing_the_summary_changes_only_the_summary(
 
     assert after.summary == "New summary."
     assert after.experience == content.experience
+
+
+def _on_the_link_line(content: Any, *, twice: bool = False) -> Any:
+    """The page with its project reduced to a name on the link line."""
+    project = content.projects[0]
+    named = CvEntry(label=project.label, period="", detail="", links=project.links)
+    more = (named, named) if twice else (named,)
+
+    return content.model_copy(update={"projects": (), "more_projects": more})
+
+
+class TestLinkLine:
+    def test_a_link_line_project_is_found_by_its_label(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a lookup that reads the entry's bullets, as ``entry_position``
+        does: a link-line entry has none, so it would name no position at all."""
+        page = _on_the_link_line(content_fixtures["content"])
+
+        assert link_position(page, content_fixtures["by_id"], LAZY) == 0
+
+    def test_a_project_already_on_the_page_is_not_on_the_link_line(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a lookup that answers for any project, which would let
+        PROMOTE run on a project that is already a full entry."""
+        with pytest.raises(ValueError, match="link line"):
+            link_position(content_fixtures["content"], content_fixtures["by_id"], LAZY)
+
+    def test_two_link_entries_with_one_label_name_no_position(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a first-match lookup: a label is all a link entry carries,
+        so two of them cannot be told apart and promoting either could promote
+        the wrong project."""
+        page = _on_the_link_line(content_fixtures["content"], twice=True)
+
+        with pytest.raises(ValueError, match="more than one"):
+            link_position(page, content_fixtures["by_id"], LAZY)
+
+
+class TestPromoteProject:
+    def test_moves_the_entry_and_nothing_else(self, content_fixtures: dict[str, Any]) -> None:
+        """Catches a promote that rebuilds the page: the summary, the jobs and
+        the header are not the move's to touch."""
+        original = content_fixtures["content"]
+        page = _on_the_link_line(original)
+
+        after = promote_project(page, original.projects[0], label=original.projects[0].label)
+
+        assert after.more_projects == ()
+        assert after.projects == original.projects
+        assert after.summary == original.summary
+        assert after.experience == original.experience
+
+    def test_the_new_entry_goes_last(self, content_fixtures: dict[str, Any]) -> None:
+        """Catches an insert at the front, which would put an owner-chosen
+        extra above the projects the plan ranked."""
+        original = content_fixtures["content"]
+        other = original.projects[0].model_copy(update={"label": "Other"})
+        page = _on_the_link_line(original).model_copy(update={"projects": (other,)})
+
+        after = promote_project(page, original.projects[0], label=original.projects[0].label)
+
+        assert [entry.label for entry in after.projects] == ["Other", original.projects[0].label]
 
 
 class TestOffered:

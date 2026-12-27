@@ -7,7 +7,7 @@ LangGraph; a later slice wires the same steps as nodes.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
 from lazyapply_core.compose.render.assemble import assemble
@@ -60,13 +60,17 @@ class FitResult:
 
 
 def render_to_fit(
-    profile: Profile, content: CvContent, *, covers: Mapping[str, frozenset[str]] | None = None
+    profile: Profile,
+    content: CvContent,
+    *,
+    covers: Mapping[str, frozenset[str]] | None = None,
+    keep: Collection[str] = frozenset(),
 ) -> FitResult:
     """Render ``content``, dropping the weakest bullet until it fits one page.
 
     Bullets of projects the floor added go first and cost no trim, then the
     hobbies line, which costs none either: it says nothing about the work.
-    ``covers`` is ``trim_once``'s.
+    ``covers`` and ``keep`` are ``trim_once``'s.
 
     A ``while True`` rather than the obvious ``for trims in range(...)``: the
     loop body always renders and verifies *before* it can return, so
@@ -100,7 +104,7 @@ def render_to_fit(
         linked = {str(link.url) for link in profile.links}
         # Before the hobbies and before the count: an added project is an
         # extra, and costs the page nothing the plan asked for.
-        extra = trim_extra(content, linked=linked)
+        extra = trim_extra(content, linked=linked, keep=keep)
         if extra is not None:
             content = extra
             continue
@@ -110,7 +114,7 @@ def render_to_fit(
         if trims >= TRIM_LIMIT:
             return FitResult(rendered, content, trims, violations, profile, html)
 
-        smaller = trim_once(content, covers, linked=linked)
+        smaller = trim_once(content, covers, linked=linked, keep=keep)
         if smaller is None:
             return FitResult(rendered, content, trims, violations, profile, html)
         content = smaller

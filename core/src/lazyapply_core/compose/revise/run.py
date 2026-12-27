@@ -26,6 +26,7 @@ from the plan:
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
@@ -35,12 +36,15 @@ from lazyapply_core.compose.experience import join_summary
 from lazyapply_core.compose.keys import bullet_revision_key, summary_revision_key
 from lazyapply_core.compose.revise import apply
 from lazyapply_core.compose.revise.coverage import require_covered
-from lazyapply_core.compose.revise.locate import Section, find_entry
+from lazyapply_core.compose.revise.locate import Section, find_entry, link_position
 from lazyapply_core.compose.revise.offered import verify_offered
+from lazyapply_core.compose.revise.phrases import model_part, omit_phrases
+from lazyapply_core.compose.revise.promote import promote_to_page
 from lazyapply_core.compose.revise.refused import RevisionRefused
 from lazyapply_core.compose.revise.terms import emphasis_terms, page_terms
 from lazyapply_core.compose.schema import ComposedBullet, ComposedSummary, PositionBullets
 from lazyapply_core.compose.verify.content import verify_content
+from lazyapply_core.compose.verify.omitted import verify_omitted
 from lazyapply_core.compose.verify.prose import verify_summary
 from lazyapply_core.compose.vocab import build_vocabulary
 from lazyapply_core.domain import (
@@ -61,9 +65,6 @@ OtherBlocks = Callable[[str, str, frozenset[str]], tuple[Evidence, ...]]
 """(requirement id, position id, evidence ids already on the page) -> the blocks
 ``DIFFERENT_EXAMPLE`` may show, best first. Injected because choosing them needs
 an embedder and a store, which this module has no business knowing about."""
-
-_JOINT = " .,;:"
-"""What sits between the opening and the model's part of a stored summary."""
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,12 @@ class Revised:
     """True when every answer came from the cache. False for ``DROP``, which
     asked nothing."""
 
+    keep: frozenset[str] = frozenset()
+    """Lines the fit may not trim: the ones ``PROMOTE`` has just written."""
+
+    position_keys: Mapping[str, str] = field(default_factory=dict)
+    """Manifest keys of positions this page gained, by position id."""
+
 
 @dataclass
 class _Work:
@@ -119,7 +126,10 @@ def revise_content(content: CvContent, revision: Revision, *, materials: Materia
     if target.kind is TargetKind.SUMMARY:
         return _revise_summary(content, revision, materials)
 
-    section, entry = _entry(content, target, materials)
+    if revision.move is Move.PROMOTE:
+        return _promote(content, target, materials)
+
+    section, entry = _entry(content, target, materials, linked=revision.move is Move.DROP)
     work = _Work()
     if target.kind is TargetKind.PROJECT:
         if section != "projects":
@@ -192,10 +202,32 @@ def _rewrite(
     return _settle(content, after, m, work)
 
 
+def _promote(content: CvContent, target: Target, m: Materials) -> Revised:
+    promoted = promote_to_page(
+        content,
+        target.position_id or "",
+        role=m.role,
+        profile=m.profile,
+        evidence=m.evidence,
+        composer=m.composer,
+    )
+    settled = _settle(content, promoted.content, m, _Work())
+
+    return dataclasses.replace(
+        settled,
+        keep=promoted.keep,
+        position_keys={target.position_id or "": promoted.position_key},
+    )
+
+
 def _revise_summary(content: CvContent, revision: Revision, m: Materials) -> Revised:
     if revision.move is Move.EMPHASIZE:
         allowed = page_terms(content, evidence=m.evidence, role=m.role)
         _require_term(revision.term, allowed.allowed, "on this CV")
+    if revision.move is Move.OMIT:
+        phrases = omit_phrases(content, evidence=m.evidence, profile=m.profile, opening=m.opening)
+        if revision.term not in phrases:
+            raise RevisionRefused(f"the summary does not name {revision.term!r}")
 
     work = _Work()
     summary = _ask_summary(content, revision.move, revision.term, m, work)
@@ -206,7 +238,7 @@ def _revise_summary(content: CvContent, revision: Revision, m: Materials) -> Rev
 def _settle(before: CvContent, after: CvContent, m: Materials, work: _Work) -> Revised:
     """Coverage, then the summary, for a page whose bullets just changed."""
     require_covered(before, after, m.role)
-    part = _model_part(after.summary, m.opening)
+    part = model_part(after.summary, m.opening)
     if verify_summary(part, _page(after)):
         after = apply.replace_summary(after, _ask_summary(after, Move.REGENERATE, None, m, work))
 
@@ -217,7 +249,7 @@ def _ask_summary(
     content: CvContent, move: Move, term: str | None, m: Materials, work: _Work
 ) -> str:
     """The summary after ``move``, verified against ``content``'s lines."""
-    part = _model_part(content.summary, m.opening)
+    part = model_part(content.summary, m.opening)
     lines = _lines(content)
     key = summary_revision_key(
         role_id=m.role.role_id,
@@ -244,6 +276,8 @@ def _ask_summary(
         work.hits += 1
 
     found = verify_summary(written.text, _page(content))
+    if move is Move.OMIT and term is not None:
+        found = (*found, *verify_omitted(written.text, term))
     if found:
         raise RevisionRefused("; ".join(violation.detail for violation in found))
 
@@ -298,14 +332,30 @@ def _require_term(term: str | None, allowed: tuple[str, ...], where: str) -> Non
         raise RevisionRefused(f"{term!r} is not a term the evidence backs {where}")
 
 
-def _entry(content: CvContent, target: Target, m: Materials) -> tuple[Section, CvEntry]:
+def _entry(
+    content: CvContent, target: Target, m: Materials, *, linked: bool = False
+) -> tuple[Section, CvEntry]:
+    position_id = target.position_id or ""
     try:
-        section, index = find_entry(content, m.evidence, target.position_id or "")
+        section, index = find_entry(content, m.evidence, position_id)
     except ValueError as error:
+        if linked and _on_link_line(content, m, position_id):
+            raise RevisionRefused(
+                f"{position_id} is only named on the link line; promote it to drop it"
+            ) from error
         raise RevisionRefused(str(error)) from error
     entry: CvEntry = getattr(content, section)[index]
 
     return section, entry
+
+
+def _on_link_line(content: CvContent, m: Materials, position_id: str) -> bool:
+    try:
+        link_position(content, m.evidence, position_id)
+    except ValueError:
+        return False
+
+    return True
 
 
 def _place(entry: CvEntry, target: Target) -> int:
@@ -314,10 +364,6 @@ def _place(entry: CvEntry, target: Target) -> int:
         raise RevisionRefused(f"{entry.label} has no line {place}")
 
     return place
-
-
-def _model_part(summary: str, opening: str) -> str:
-    return summary.removeprefix(opening).lstrip(_JOINT) if opening else summary
 
 
 def _lines(content: CvContent) -> tuple[ComposedBullet, ...]:

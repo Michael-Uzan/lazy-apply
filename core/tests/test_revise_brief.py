@@ -99,13 +99,13 @@ class TestPrompts:
         assert set(REVISE_BULLET_SYSTEM) == ALLOWED_MOVES[TargetKind.BULLET] - {Move.DROP}
         assert set(REVISE_SUMMARY_SYSTEM) == ALLOWED_MOVES[TargetKind.SUMMARY]
 
-    def test_there_are_six_different_prompts(self) -> None:
+    def test_there_are_seven_different_prompts(self) -> None:
         """Catches two moves silently sharing a prompt they should not. The
         one sharing that is intended -- REGENERATE and DIFFERENT_EXAMPLE on a
-        bullet -- is why seven buttons give six texts."""
+        bullet -- is why eight buttons give seven texts."""
         distinct = {*REVISE_BULLET_SYSTEM.values(), *REVISE_SUMMARY_SYSTEM.values()}
 
-        assert len(distinct) == 6
+        assert len(distinct) == 7
         assert REVISE_BULLET_SYSTEM[Move.REGENERATE] == REVISE_BULLET_SYSTEM[Move.DIFFERENT_EXAMPLE]
 
     def test_every_number_in_a_prompt_came_from_a_constant(self) -> None:

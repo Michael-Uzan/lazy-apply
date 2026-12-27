@@ -8,8 +8,10 @@ content that justifies the verdict.
 
 from lazyapply_core.compose.floor import FILL_RANK
 from lazyapply_core.compose.history import HISTORY_RANK
+from lazyapply_core.compose.render import loop
+from lazyapply_core.compose.render.loop import render_to_fit
 from lazyapply_core.compose.render.trim import TRIM_LIMIT, trim_extra, trim_once
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link
+from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Link, Violation, ViolationKind
 
 
 def entry(label: str, *ranks: int, period: str = "2022 - present") -> CvEntry:
@@ -234,6 +236,78 @@ class TestExtras:
         page = content(entry("Northwind", 0, 3, HISTORY_RANK))
 
         assert trim_extra(page) is None
+
+
+class TestKept:
+    """Lines a revision has just put on the page and must not trim away."""
+
+    def _page(self) -> CvContent:
+        return CvContent(
+            summary="A summary.",
+            experience=(entry("Northwind", 0, 1),),
+            projects=(entry("Atlas", FILL_RANK, FILL_RANK), entry("Beta", FILL_RANK)),
+        )
+
+    def test_a_kept_fill_line_is_not_trimmed_first(self) -> None:
+        """Catches protecting ``trim_once`` only. A promoted project is written
+        at ``FILL_RANK``, which ``trim_extra`` removes first and uncounted, so
+        an unprotected extras pass trims the project straight back out."""
+        kept = frozenset({f"Atlas bullet {FILL_RANK}", f"Beta bullet {FILL_RANK}"})
+
+        assert trim_extra(self._page(), keep=kept) is None
+
+    def test_an_unkept_fill_line_still_goes_first(self) -> None:
+        """Catches a ``keep`` that disables the extras pass: lines nobody
+        protected must still be the first to go."""
+        trimmed = trim_extra(self._page(), keep=frozenset({f"Atlas bullet {FILL_RANK}"}))
+
+        assert trimmed is not None
+        assert [p.label for p in trimmed.projects] == ["Atlas"]
+
+    def test_trim_once_skips_kept_lines(self) -> None:
+        """Catches a ``keep`` honoured by the extras pass but not by the main
+        trim, which would cut the promoted line once the extras ran out."""
+        kept = frozenset({f"Atlas bullet {FILL_RANK}", f"Beta bullet {FILL_RANK}"})
+
+        trimmed = trim_once(self._page(), keep=kept)
+
+        assert trimmed is not None
+        assert "Northwind bullet 1" not in [b.text for b in trimmed.all_bullets]
+        assert kept <= {b.text for b in trimmed.all_bullets}
+
+    def test_nothing_spare_but_kept_returns_none(self) -> None:
+        """Catches a trim that gives up the protected line when nothing else is
+        left, which would report a fit by deleting what the user asked for."""
+        page = CvContent(summary="A summary.", projects=(entry("Atlas", FILL_RANK),))
+
+        assert trim_once(page, keep=frozenset({f"Atlas bullet {FILL_RANK}"})) is None
+
+    def test_render_to_fit_never_cuts_a_kept_line(
+        self, fit_fixtures_strong: dict, monkeypatch
+    ) -> None:
+        """Catches ``render_to_fit`` not passing ``keep`` down: the unit tests
+        above would pass and the page would still lose the promoted project."""
+
+        def too_many_lines(rendered: object, urls: object, *, found_urls: object) -> tuple:
+            if len(self._current.all_bullets) <= 4:
+                return ()
+            return (Violation(kind=ViolationKind.PAGE_COUNT, detail="two pages"),)
+
+        self._current = self._page()
+        real_assemble = loop.assemble
+
+        def watching(profile, content):  # type: ignore[no-untyped-def]
+            self._current = content
+            return real_assemble(profile, content)
+
+        monkeypatch.setattr(loop, "assemble", watching)
+        monkeypatch.setattr(loop, "verify_layout", too_many_lines)
+        profile = fit_fixtures_strong["profile"].model_copy(update={"hobbies": ""})
+        kept = frozenset({f"Atlas bullet {FILL_RANK}", f"Beta bullet {FILL_RANK}"})
+
+        fit = render_to_fit(profile, self._page(), keep=kept)
+
+        assert kept <= {b.text for b in fit.content.all_bullets}
 
 
 class TestLimit:

@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 from lazyapply_core.compose.experience import opening_for
 from lazyapply_core.compose.revise.coverage import must_have_ids, require_covered
 from lazyapply_core.compose.revise.refused import RevisionRefused
-from lazyapply_core.compose.revise.run import Materials, revise_content
+from lazyapply_core.compose.revise.run import Materials, Revised, revise_content
 from lazyapply_core.compose.store import StoredCv
 from lazyapply_core.domain import (
     CvContent,
@@ -91,14 +91,14 @@ def revise_cv(
         other_blocks=other_blocks_for(role=role, profile=profile, evidence=evidence, deps=deps),
     )
     revised = revise_content(stored.content, revision, materials=materials)
-    fit = _fit(profile, role, before=stored.content, after=revised.content)
+    fit = _fit(profile, role, before=stored.content, revised=revised)
 
     version = deps.cvs.put(
         plan_key,
         pdf=fit.rendered.pdf,
         html=fit.html,
         content=fit.content,
-        manifest=_manifest(stored, fit.content, evidence),
+        manifest=_manifest(stored, fit.content, evidence, revised.position_keys),
     )
     for key, bullet in revised.bullets.items():
         deps.revisions.put_bullet(key, bullet)
@@ -167,19 +167,21 @@ def _require_room(plan_key: str, deps: Deps) -> None:
         )
 
 
-def _fit(profile: Profile, role: Role, *, before: CvContent, after: CvContent) -> FitResult:
+def _fit(profile: Profile, role: Role, *, before: CvContent, revised: Revised) -> FitResult:
     """Render ``after``, trimming as a first draft is, and refuse if it cannot.
 
     The trim loop drops the weakest line it may, so a revision that adds words
     can cost the page a different line; coverage is asked again of whatever
     survived. ``covers`` is the loop's own protection read off the page: the
-    stored CV has no plan to read it from.
+    stored CV has no plan to read it from. ``revised.keep`` is what a promoted
+    project's lines are protected by, or the trim would cut them back out.
     """
     from lazyapply_core.compose.render.loop import render_to_fit
 
+    after = revised.content
     musts = must_have_ids(role)
     covers = {line.text: frozenset({line.requirement_id} & musts) for line in after.all_bullets}
-    fit = render_to_fit(profile, after, covers=covers)
+    fit = render_to_fit(profile, after, covers=covers, keep=revised.keep)
     if fit.violations:
         detail = "; ".join(violation.detail for violation in fit.violations)
         raise RevisionRefused(f"that will not lay out on one page: {detail}")
@@ -188,17 +190,23 @@ def _fit(profile: Profile, role: Role, *, before: CvContent, after: CvContent) -
     return fit
 
 
-def _manifest(stored: StoredCv, content: CvContent, evidence: Mapping[str, Evidence]) -> CvManifest:
+def _manifest(
+    stored: StoredCv,
+    content: CvContent,
+    evidence: Mapping[str, Evidence],
+    gained: Mapping[str, str],
+) -> CvManifest:
     """The old manifest, with this page's lines, a new time, and its parent.
 
     A line's ``position_key`` is its position's, which a revision does not
     change: ``DIFFERENT_EXAMPLE`` draws only on the same position's blocks.
+    ``gained`` holds the keys of a project ``PROMOTE`` has just added.
     """
     keys = {
         evidence[line.evidence_id].position_id: line.position_key
         for line in stored.manifest.bullets
         if line.evidence_id in evidence
-    }
+    } | dict(gained)
     lines = tuple(
         ManifestBullet(
             requirement_id=bullet.requirement_id,
