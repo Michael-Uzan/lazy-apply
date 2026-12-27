@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal, NamedTuple
 
-from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Evidence
+from lazyapply_core.domain import CvBullet, CvContent, CvEntry, Evidence, EvidenceKind
 
 Section = Literal["experience", "projects"]
 
@@ -64,3 +64,28 @@ def find_entry(
                 return section, index
 
     raise ValueError(f"no line of {position_id!r} is on this CV")
+
+
+def link_position(content: CvContent, evidence: Mapping[str, Evidence], position_id: str) -> int:
+    """Where on the link line ``position_id``'s project sits.
+
+    A link-line entry has no bullets, so ``entry_position`` cannot name it. All
+    it carries is its label, and ``link_entries`` wrote that from the
+    project's front matter, so the same name is read back from the same blocks.
+
+    Raises:
+        ValueError: if the project is not on the link line, or if two entries
+            there share its label, because a label is then not a name.
+    """
+    labels = {
+        block.context or block.position_id
+        for block in evidence.values()
+        if block.kind is EvidenceKind.PROJECT and block.position_id == position_id
+    }
+    places = [index for index, entry in enumerate(content.more_projects) if entry.label in labels]
+    if not places:
+        raise ValueError(f"{position_id!r} is not on the link line")
+    if len(places) > 1:
+        raise ValueError(f"more than one link-line entry is named like {position_id!r}")
+
+    return places[0]

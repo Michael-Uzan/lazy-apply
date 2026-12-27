@@ -169,9 +169,20 @@ class FakeComposer:
         if move is Move.EMPHASIZE and term is not None:
             return ComposedSummary(text=f"{_shorter(text)} Emphasis: {term}.")
 
+        if move is Move.OMIT and term is not None:
+            return ComposedSummary(text=_without_phrase(text, term))
+
         return ComposedSummary(
             text=f"Rewritten offline from {len(bullets)} selected lines for {role.title}."
         )
+
+
+def _without_phrase(text: str, phrase: str) -> str:
+    """``text`` with ``phrase`` cut out, case aside, and the gap closed up."""
+    cut = re.sub(re.escape(phrase), "", text, flags=re.IGNORECASE)
+    closed = re.sub(r"\s+([.,;:])", r"\1", cut)
+
+    return re.sub(r"\s{2,}", " ", closed).strip()
 
 
 def _bullet(requirement_id: str, cited: tuple[Evidence, ...], text: str) -> ComposedBullet:

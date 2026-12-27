@@ -30,16 +30,25 @@ class Move(StrEnum):
     DIFFERENT_EXAMPLE = "different_example"
     REGENERATE = "regenerate"
     DROP = "drop"
+    PROMOTE = "promote"
+    OMIT = "omit"
 
 
 ALLOWED_MOVES: dict[TargetKind, frozenset[Move]] = {
-    TargetKind.SUMMARY: frozenset({Move.SHORTER, Move.EMPHASIZE, Move.REGENERATE}),
+    TargetKind.SUMMARY: frozenset({Move.SHORTER, Move.EMPHASIZE, Move.REGENERATE, Move.OMIT}),
     TargetKind.BULLET: frozenset(
         {Move.SHORTER, Move.EMPHASIZE, Move.DIFFERENT_EXAMPLE, Move.REGENERATE, Move.DROP}
     ),
-    TargetKind.PROJECT: frozenset({Move.DROP}),
+    TargetKind.PROJECT: frozenset({Move.DROP, Move.PROMOTE}),
 }
-"""Which moves each kind of target accepts. The one place the menu is written."""
+"""Which moves each kind of target accepts. The one place the menu is written.
+
+Whether a project takes ``DROP`` or ``PROMOTE`` depends on where it sits, on the
+page or only on the link line, which this table cannot see. ``available_moves``
+offers the right one and ``revise_content`` refuses the other."""
+
+TERM_MOVES: frozenset[Move] = frozenset({Move.EMPHASIZE, Move.OMIT})
+"""The moves that take a ``term``, and the only ones that may."""
 
 
 class Target(BaseModel):
@@ -101,15 +110,16 @@ class Revision(BaseModel):
     target: Target
     move: Move
     term: str | None = None
-    """The word to push, for ``EMPHASIZE`` only. Whether it is allowed is
-    decided against ``compose.revise.terms``, which needs the evidence."""
+    """The word to push (``EMPHASIZE``) or the phrase to remove (``OMIT``).
+    Whether it is allowed is decided against ``compose.revise.terms``, which
+    needs the evidence."""
 
     @model_validator(mode="after")
     def _is_on_the_menu(self) -> Revision:
         if self.move not in ALLOWED_MOVES[self.target.kind]:
             raise ValueError(f"{self.move.value} is not a move for a {self.target.kind.value}")
-        if (self.move is Move.EMPHASIZE) != (self.term is not None):
-            raise ValueError("emphasize takes a term and no other move does")
+        if (self.move in TERM_MOVES) != (self.term is not None):
+            raise ValueError("emphasize and omit take a term and no other move does")
 
         return self
 

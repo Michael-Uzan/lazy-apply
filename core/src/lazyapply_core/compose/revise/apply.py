@@ -1,11 +1,12 @@
 """Putting a revised line on a stored page.
 
 Pure surgery on a ``CvContent``: no model, no verifier, no render. A revision
-changes a bullet's words, drops a bullet or a project, or replaces the
-summary, and nothing else on the page. Rank, budget, requirement id, heading,
-period and links are never read from a model's answer, so none of them can
-move here. The words and the ids a line cites are the only things a revision
-may set, and ``verify_content`` judges both afterwards.
+changes a bullet's words, drops a bullet or a project, brings a link-line
+project onto the page, or replaces the summary, and nothing else on the page.
+Rank, budget, requirement id, heading, period and links are never read from a
+model's answer, so none of them can move here. The words and the ids a line
+cites are the only things a revision may set, and ``verify_content`` judges
+both afterwards.
 
 A dropped bullet re-budgets the entry it leaves. A project's first line is its
 *what* and the rest are its *how*, by position, so dropping the first would
@@ -62,6 +63,15 @@ def drop_project(content: CvContent, evidence: Mapping[str, Evidence], target: T
     section, index, _ = _entry(content, evidence, target)
 
     return _with(content, section, index, None)
+
+
+def promote_project(content: CvContent, entry: CvEntry, *, label: str) -> CvContent:
+    """The page with ``entry`` as the last project and ``label`` off the link line."""
+    named = tuple(more for more in content.more_projects if more.label != label)
+
+    return content.model_copy(
+        update={"projects": (*content.projects, entry), "more_projects": named}
+    )
 
 
 def replace_summary(content: CvContent, text: str) -> CvContent:

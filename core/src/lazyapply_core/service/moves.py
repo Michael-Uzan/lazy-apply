@@ -143,10 +143,17 @@ def _may_drop(
     return not unanswered(content, apply.drop_bullet(content, evidence, target), role)
 
 
+_NOT_YET_OFFERED = frozenset({Move.PROMOTE, Move.OMIT})
+"""On the menu but not built: offering them would offer a move the service refuses.
+Removed in the task that builds each; see the revise-promote-and-omit plan."""
+
+
 def _ordered(kind: TargetKind, *, with_term: bool) -> list[Move]:
     """The kind's moves in menu order, ``EMPHASIZE`` only when it has a term."""
     return [
         move
         for move in Move
-        if move in ALLOWED_MOVES[kind] and (move is not Move.EMPHASIZE or with_term)
+        if move in ALLOWED_MOVES[kind]
+        and move not in _NOT_YET_OFFERED
+        and (move is not Move.EMPHASIZE or with_term)
     ]

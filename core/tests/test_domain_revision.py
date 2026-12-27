@@ -9,7 +9,7 @@ import itertools
 import pytest
 from pydantic import ValidationError
 
-from lazyapply_core.domain import ALLOWED_MOVES, Move, Revision, Target, TargetKind
+from lazyapply_core.domain import ALLOWED_MOVES, TERM_MOVES, Move, Revision, Target, TargetKind
 
 SUMMARY = Target(kind=TargetKind.SUMMARY)
 BULLET = Target(kind=TargetKind.BULLET, position_id="northwind", index=2)
@@ -18,7 +18,7 @@ EXAMPLES = {TargetKind.SUMMARY: SUMMARY, TargetKind.BULLET: BULLET, TargetKind.P
 
 
 def _term_for(move: Move) -> str | None:
-    return "graphql" if move is Move.EMPHASIZE else None
+    return "graphql" if move in TERM_MOVES else None
 
 
 class TestTheTable:
@@ -26,7 +26,7 @@ class TestTheTable:
         """Catches a drifted table: this is the menu, written out, so a move
         added by accident shows up as a failing diff and not as a new button."""
         assert {
-            TargetKind.SUMMARY: {Move.SHORTER, Move.EMPHASIZE, Move.REGENERATE},
+            TargetKind.SUMMARY: {Move.SHORTER, Move.EMPHASIZE, Move.REGENERATE, Move.OMIT},
             TargetKind.BULLET: {
                 Move.SHORTER,
                 Move.EMPHASIZE,
@@ -34,7 +34,7 @@ class TestTheTable:
                 Move.REGENERATE,
                 Move.DROP,
             },
-            TargetKind.PROJECT: {Move.DROP},
+            TargetKind.PROJECT: {Move.DROP, Move.PROMOTE},
         } == ALLOWED_MOVES
 
     @pytest.mark.parametrize(
@@ -65,6 +65,28 @@ class TestTheTable:
 
 
 class TestTerm:
+    def test_omit_needs_a_term_and_promote_takes_none(self) -> None:
+        """Catches OMIT validated like a plain move: with no phrase it would
+        ask a model to remove nothing, and PROMOTE with one would smuggle a
+        free string past the closed menu."""
+        with pytest.raises(ValidationError):
+            Revision(target=SUMMARY, move=Move.OMIT)
+        with pytest.raises(ValidationError):
+            Revision(target=PROJECT, move=Move.PROMOTE, term="x")
+
+        assert Revision.parse("summary", "omit", "Kubernetes").term == "Kubernetes"
+
+    def test_omit_is_not_a_bullet_move(self) -> None:
+        """Catches a menu row added to the wrong kind: OMIT removes a phrase
+        from the summary, and a bullet has its own moves for that."""
+        with pytest.raises(ValidationError):
+            Revision(target=BULLET, move=Move.OMIT, term="x")
+
+    def test_promote_is_a_project_move(self) -> None:
+        """Catches PROMOTE missing from the project row, which would leave a
+        link-line project with no way onto the page."""
+        assert Revision.parse("project:lazy-apply", "promote", None).move is Move.PROMOTE
+
     def test_emphasize_needs_a_term(self) -> None:
         """Catches an EMPHASIZE with nothing to emphasise, which would hand the
         model the decision of what to push."""

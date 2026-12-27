@@ -47,6 +47,7 @@ def trim_once(
     covers: Mapping[str, frozenset[str]] | None = None,
     *,
     linked: Collection[str] = frozenset(),
+    keep: Collection[str] = frozenset(),
 ) -> CvContent | None:
     """Remove the single least important bullet.
 
@@ -56,12 +57,16 @@ def trim_once(
             the only showing of one stays.
         linked: the URLs the header carries. A removed project with one of
             them is not named on the link line, as in ``link_entries``.
+        keep: texts of bullets that may not be removed, however weak. A
+            revision that has just put a project on the page passes its lines
+            here: they carry ``FILL_RANK``, so without this they would be the
+            first thing the loop trims.
 
     Returns:
         The content with one bullet gone, or ``None`` when there are no
         bullet can be dropped.
     """
-    victim = _weakest(content, covers or {})
+    victim = _weakest(content, covers or {}, keep)
     if victim is None:
         return None
 
@@ -81,18 +86,23 @@ def trim_once(
     )
 
 
-def trim_extra(content: CvContent, *, linked: Collection[str] = frozenset()) -> CvContent | None:
+def trim_extra(
+    content: CvContent,
+    *,
+    linked: Collection[str] = frozenset(),
+    keep: Collection[str] = frozenset(),
+) -> CvContent | None:
     """Remove one bullet of a project the floor or the fill added, if any.
 
     ``None`` when the weakest bullet is anything else: this never cuts what the
     plan asked for. It is separate from ``trim_once`` so the loop can spend
     these first, and without counting them against ``TRIM_LIMIT``.
     """
-    victim = _weakest(content, {})
+    victim = _weakest(content, {}, keep)
     if victim is None or victim.rank != FILL_RANK:
         return None
 
-    return trim_once(content, linked=linked)
+    return trim_once(content, linked=linked, keep=keep)
 
 
 def _named(entry: CvEntry) -> CvEntry:
@@ -104,7 +114,9 @@ def _named(entry: CvEntry) -> CvEntry:
     return CvEntry(label=entry.label, period="", detail="", links=entry.links)
 
 
-def _weakest(content: CvContent, covers: Mapping[str, frozenset[str]]) -> CvBullet | None:
+def _weakest(
+    content: CvContent, covers: Mapping[str, frozenset[str]], keep: Collection[str]
+) -> CvBullet | None:
     """The highest-ranked bullet that can go; among equals, the oldest entry's.
 
     A job's last line cannot: dropping it removes the job, and the reader sees
@@ -128,7 +140,7 @@ def _weakest(content: CvContent, covers: Mapping[str, frozenset[str]]) -> CvBull
     of two equally old, equally weak bullets goes, which reads better.
     """
     for newest_floor in (NEWEST_JOB_FLOOR, 1):
-        spare = _spare(content, covers, newest_floor)
+        spare = _spare(content, covers, newest_floor, keep)
         if spare:
             return _oldest_of_the_weakest(spare)
 
@@ -136,7 +148,10 @@ def _weakest(content: CvContent, covers: Mapping[str, frozenset[str]]) -> CvBull
 
 
 def _spare(
-    content: CvContent, covers: Mapping[str, frozenset[str]], newest_floor: int
+    content: CvContent,
+    covers: Mapping[str, frozenset[str]],
+    newest_floor: int,
+    keep: Collection[str],
 ) -> list[tuple[str, CvBullet]]:
     """Bullets that may go, each with its entry's period."""
     spare = [
@@ -155,7 +170,8 @@ def _spare(
     return [
         (period, bullet)
         for period, bullet in spare
-        if all(shown[musthave] > 1 for musthave in covers.get(bullet.text, ()))
+        if bullet.text not in keep
+        and all(shown[musthave] > 1 for musthave in covers.get(bullet.text, ()))
     ]
 
 
