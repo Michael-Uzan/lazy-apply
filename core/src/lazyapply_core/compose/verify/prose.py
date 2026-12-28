@@ -32,44 +32,18 @@ right here all along.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 
 from lazyapply_core.compose.schema import ComposedBullet, PositionBullets
 from lazyapply_core.compose.verify.claims import unsupported_claims
+from lazyapply_core.compose.verify.figures import (
+    DURATION,
+    unsupported_durations,
+    unsupported_figures,
+)
 from lazyapply_core.compose.verify.terms import unclaimed_terms
 from lazyapply_core.compose.vocab import tokenize
 from lazyapply_core.domain import Evidence, Violation, ViolationKind
-
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-"""Any numeral, decimals and thousands separators included.
-
-"1.5x" and "1,200" are single figures. An int-only pattern skips the first
-entirely -- the exact class of adjustment this check exists for -- and reads
-the second as two figures that match nothing.
-"""
-
-_YEAR = re.compile(r"^(?:19|20)\d{2}$")
-"""A four-digit year is a date, and dates are the profile's business.
-
-Checking one against the cited evidence's numerals would fail a legitimate
-bullet that says when something shipped, while the figure that matters --
-the percentage beside it -- is still checked.
-"""
-
-_DURATION = re.compile(
-    r"\b(?:\d+\+?|one|two|three|four|five|six|seven|eight|nine|ten|several|many)"
-    r"[\s-]*(?:years?|yrs?|months?|decades?)\b",
-    re.IGNORECASE,
-)
-"""Duration phrasing, including the spelled-out forms a digit-only pattern
-misses: "over two years" is the same claim as "2+ years".
-
-Deliberately wider than ``_NUMBER`` can reach. "two years" carries no
-numeral, so the number check cannot see it, and it is exactly the shape a
-model reaches for when it wants to sum up a career.
-"""
-
 
 SUMMARY_ID = "summary"
 """Stands where a position id goes on a summary violation.
@@ -77,17 +51,6 @@ SUMMARY_ID = "summary"
 It makes the violation repairable, and ``repair`` finds no bullets under it, so
 only the summary is written again.
 """
-
-
-_AMOUNT = re.compile(r"\d+\+?|one|two|three|four|five|six|seven|eight|nine|ten|several|many")
-_UNIT = re.compile(r"(?:years?|yrs?|months?|decades?)$")
-_SPELLED = {
-    word: str(number)
-    for number, word in enumerate(
-        ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"), start=1
-    )
-}
-"""How a duration phrase is taken apart, to compare spans rather than text."""
 
 
 def verify_summary(text: str, bullets: Mapping[str, PositionBullets]) -> tuple[Violation, ...]:
@@ -109,30 +72,12 @@ def verify_summary(text: str, bullets: Mapping[str, PositionBullets]) -> tuple[V
 
 
 def _summary_durations(text: str, lines: list[str]) -> tuple[Violation, ...]:
-    supported = {_span(match.group(0)) for line in lines for match in _DURATION.finditer(line)}
-    for match in _DURATION.finditer(text):
-        if _span(match.group(0)) in supported:
-            continue
-
-        detail = f"the summary claims a duration ({match.group(0)!r}) that no line states"
+    for phrase in unsupported_durations(text, lines):
+        detail = f"the summary claims a duration ({phrase!r}) that no line states"
 
         return (_violation(ViolationKind.DURATION, SUMMARY_ID, detail),)
 
     return ()
-
-
-def _span(phrase: str) -> tuple[str, str]:
-    """A duration as (amount, unit), whichever way it was spelled.
-
-    A "+" stays on the amount: "12+ years" claims more than "12 years".
-    """
-    amount = _AMOUNT.match(phrase.lower())
-    unit = _UNIT.search(phrase.lower())
-    assert amount and unit, f"not a duration: {phrase!r}"
-
-    name = unit.group(0).rstrip("s")
-
-    return _SPELLED.get(amount.group(0), amount.group(0)), "year" if name == "yr" else name
 
 
 def verify_prose(
@@ -176,7 +121,8 @@ def _numbers(
     value but not the same claim, and a verifier that parsed them would have
     to decide how much rounding is honest. String equality decides nothing.
     """
-    supported = {figure for block in cited for figure in _NUMBER.findall(block.composed_text)}
+    sources = (block.composed_text for block in cited)
+
     return [
         _violation(
             ViolationKind.NUMBER,
@@ -184,8 +130,7 @@ def _numbers(
             f"{bullet.requirement_id}: the line says {figure!r}, which the evidence "
             f"it cites does not",
         )
-        for figure in _NUMBER.findall(bullet.text)
-        if not _YEAR.match(figure) and figure not in supported
+        for figure in unsupported_figures(bullet.text, sources, years=False, spelled=False)
     ]
 
 
@@ -228,7 +173,7 @@ def _durations(
     and a line with two invented spans is not twice as wrong.
     """
     supported = " ".join(block.composed_text.lower() for block in cited)
-    for match in _DURATION.finditer(bullet.text):
+    for match in DURATION.finditer(bullet.text):
         if match.group(0).lower() in supported:
             continue
         return [
