@@ -32,8 +32,9 @@ core/src/lazyapply_core/
                   option, the environment, settings.json, .env, the default, first one wins
   settings_file.py  settings.json: read, write in one step, and the nine names it may hold
   preferences.py  change or reset one setting: reread, alter, load the whole, then write
-  profile_file.py  writes profile.json: refuses if the file changed since it was read (fingerprint),
-                  one atomic step, keeps keys the model does not know and the file's key order
+  profile_file.py  writes profile.json: refuses if the file changed since it was read
+                  (fingerprint), one atomic step, keeps top-level keys the model does not know
+                  and the file's key order
   hashing.py      the two hashes: evidence content, and role identity
   domain/         pure types. Imports no sibling package, touches no network
   ingest/         evidence markdown -> blocks -> Evidence, profile loading, open_store (a store ready
@@ -58,7 +59,8 @@ core/src/lazyapply_core/
                   available_moves. Takes text and loaded objects, returns domain types, prints
                   nothing. The CLI and the TUI are callers
   applications.py the out/ folder of one application: claim, write, find, export a stored CV
-  atomic.py       write-then-replace, for the caches and job.json: two threads may write at once
+  atomic.py       write-then-replace, for the caches, job.json and profile.json: two threads may
+                  write at once
   jobs/           pasted postings on disk (jobs/<id>/posting.txt + job.json), the state table, and
                   run_job: one posting through fit, CV and export. No screen, prints nothing.
                   A failed posting and one that did not fit may go back to queued (`r`)

@@ -18,7 +18,7 @@ from textual.widgets import Static
 from lazyapply_core.domain import Job
 from lazyapply_core.tui.fit_look import title_line
 from lazyapply_core.tui.queue import QueueRunner
-from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.session import NO_EVIDENCE, Session, open_posting
 from lazyapply_core.tui.theme import styled
 
 
@@ -51,6 +51,8 @@ class FailedScreen(Screen[None]):
     def action_retry(self) -> None:
         if self._queue.retry(self._job.job_id):
             self.app.pop_screen()
+        elif not self._session.evidence:
+            self.notify(NO_EVIDENCE)
 
     def action_posting(self) -> None:
         open_posting(self, self._job, self._session.opener)

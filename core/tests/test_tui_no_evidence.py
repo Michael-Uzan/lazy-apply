@@ -13,11 +13,13 @@ from lazyapply_core.cli import app as cli_app
 from lazyapply_core.domain import JobState
 from lazyapply_core.jobs.states import advance
 from lazyapply_core.tui.dashboard import DashboardScreen
+from lazyapply_core.tui.failed import FailedScreen
+from lazyapply_core.tui.fit_result import FitResultScreen
 from lazyapply_core.tui.profile.screen import ProfileScreen
 from service_fixtures import EXAMPLE
 from tui_fixtures import drive
 
-REFUSAL = "add your evidence first: press v"
+REFUSAL = "add your evidence first: press v (new files are read at the next start)"
 
 
 def bare_harness(tmp_path: Path, cache: Path, *, keep_evidence: bool = False) -> Harness:
@@ -199,3 +201,49 @@ def test_dashboard_retry_with_no_evidence_leaves_a_failed_job_failed(
 
     drive(scenario)
     assert harness.job(job.job_id).state is JobState.FAILED
+
+
+def _screen_retry_leaves_job(tmp_path: Path, cache: Path, kind: str) -> None:
+    harness = bare_harness(tmp_path, cache)
+    job = harness.add(STRONG)
+    running = advance(job, JobState.RUNNING)
+    if kind == "failed":
+        stored = advance(running, JobState.FAILED, error="boom")
+    else:
+        stored = advance(running, JobState.DOESNT_FIT, verdict="weak", gaps=("kubernetes",))
+    harness.session.jobs.save(stored)
+    screen = (
+        FailedScreen(harness.session, stored, harness.app.queue)
+        if kind == "failed"
+        else FitResultScreen(harness.session, stored, harness.app.queue)
+    )
+
+    async def scenario() -> None:
+        async with harness.app.run_test(size=(160, 50), notifications=True) as pilot:
+            await pilot.pause()
+            await pilot.press("escape")
+            await pilot.pause()
+            await harness.app.push_screen(screen)
+            await pilot.press("r")
+            await pilot.pause()
+            assert harness.app.screen is screen
+            assert REFUSAL in [note.message for note in harness.app._notifications]
+
+    drive(scenario)
+    assert harness.job(job.job_id) == stored
+
+
+def test_failed_screen_retry_with_no_evidence_changes_nothing(
+    tmp_path: Path, seeded_cache: Path
+) -> None:
+    """Catches a retry that requeues before the evidence guard runs: the job
+    would sit 'queued' for ever, its error gone and nothing to run it."""
+    _screen_retry_leaves_job(tmp_path, seeded_cache, "failed")
+
+
+def test_fit_result_retry_with_no_evidence_keeps_verdict_and_gaps(
+    tmp_path: Path, seeded_cache: Path
+) -> None:
+    """Catches a retry that clears the verdict and gaps of a posting that did
+    not fit, then never runs it: the owner loses the explanation for nothing."""
+    _screen_retry_leaves_job(tmp_path, seeded_cache, "fit")

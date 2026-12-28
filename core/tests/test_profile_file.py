@@ -182,3 +182,13 @@ def test_an_unknown_key_keeps_its_position(tmp_path: Path) -> None:
     save_profile(path, load_profile(path), expected=fingerprint(path))
     assert list(json.loads(path.read_text())) == before
     assert before[3] == "notes"
+
+
+def test_a_save_keeps_the_files_permission_bits(tmp_path: Path) -> None:
+    """Catches an atomic replace that gives the new file the default umask: a
+    profile.json the owner made private (0600) would come back readable by others."""
+    path = copy_example_profile(tmp_path)
+    path.chmod(0o600)
+    save_profile(path, load_profile(path), expected=fingerprint(path))
+
+    assert path.stat().st_mode & 0o777 == 0o600

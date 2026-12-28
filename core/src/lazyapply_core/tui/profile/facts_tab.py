@@ -32,8 +32,8 @@ from lazyapply_core.tui.profile.facts_menu import (
     SECTIONS,
     STACK_WARNING,
     FieldError,
-    FieldWords,
     blank_record,
+    words_for,
 )
 from lazyapply_core.tui.theme import PALETTE, styled
 
@@ -48,7 +48,9 @@ NOUNS = {
 }
 """What a card is called, for ``+ add <noun>`` and the card's heading."""
 
-NO_EVIDENCE = "no evidence file for this job yet"
+NO_STORY_FLAG = "no evidence file for this job yet"
+"""The flag on a position card that no evidence file is filed under; not the empty-folder
+refusal in ``tui.session``."""
 
 
 def field_id(*parts: object) -> str:
@@ -64,10 +66,6 @@ def _preview(form: dict[str, Any]) -> str:
     items = [each for each in (form["email"], form["phone"], *labels) if each]
 
     return "Header preview: " + " | ".join(items)
-
-
-def _words(section: str | None, name: str) -> FieldWords:
-    return FIELDS.get(f"{section}.{name}") or FIELDS[name]
 
 
 class FactsTab(VerticalScroll):
@@ -102,7 +100,7 @@ class FactsTab(VerticalScroll):
                 yield area
 
     def _input(self, section: str | None, name: str, value: str, dom_id: str) -> ComposeResult:
-        words = _words(section, name)
+        words = words_for(section, name)
         yield Static(Text(words.label), classes="label")
         yield Input(value, placeholder=words.placeholder, compact=True, id=dom_id)
         if words.hint:
@@ -119,7 +117,7 @@ class FactsTab(VerticalScroll):
                     yield Static(Text(f"{NOUNS[key].capitalize()} {index + 1}"), classes="grow")
                     yield Button("delete", id=f"del-{key}-{index}", compact=True)
                 if key == "positions" and record["company"] in self._unmatched:
-                    yield Static(Text(NO_EVIDENCE), classes="flag")
+                    yield Static(Text(NO_STORY_FLAG), classes="flag")
                 for name, value in record.items():
                     yield from self._input(key, name, value, field_id(key, index, name))
         if key != "links" or len(records) < MAX_LINKS:

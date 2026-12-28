@@ -13,7 +13,9 @@ disappears from the file rather than being kept from the old text. The file
 keeps its own key order, so an unchanged save is byte-identical; a key new to
 the file goes last. The raw file contributes only keys the model does not know
 (a hand-written ``notes``), which stay where they were. A save that rebuilt the file
-from the model alone would delete them, and the user never agreed to that.
+from the model alone would delete them, and the user never agreed to that. A known
+key holding its default in the file (``"phone": ""``) is dropped on save, so such a
+file's first save is not byte-identical.
 
 If the current file cannot be read as a JSON object there is nothing to
 preserve, so the save writes the model's keys alone. The fingerprint check
@@ -55,6 +57,7 @@ def save_profile(path: Path, profile: Profile, *, expected: str) -> str:
     """
     try:
         current = path.read_bytes()
+        mode = path.stat().st_mode & 0o777
     except FileNotFoundError:
         raise ProfileChangedError from None
     if _hash(current) != expected:
@@ -62,6 +65,7 @@ def save_profile(path: Path, profile: Profile, *, expected: str) -> str:
     merged = _merge(profile, _parse_object(current))
     text = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
     write_text_atomic(path, text)
+    path.chmod(mode)  # the replace gave the new file the default umask, not the old file's bits
     return _hash(text.encode("utf-8"))
 
 

@@ -92,8 +92,8 @@ pytest` runs the suite: offline, about a minute.
 Paste postings with `n` and keep working: they run one at a time, and the queue survives a quit.
 `enter` opens the result. A CV can be revised line by line, undone, redone and exported; a
 posting that does not fit shows its gaps. **Deep** mode waits for your review before writing to
-`out/`, **quick** mode exports at once. `f` edits your hard facts by hand, no model, saved to `profile.json`; `v` shows your evidence,
-read-only for now. `s` opens the settings, shared by every profile.
+`out/`, **quick** mode exports at once. `f` edits your hard facts (no model); `v` lists your
+evidence files. `s` opens the settings, shared by every profile.
 
 ## Example
 

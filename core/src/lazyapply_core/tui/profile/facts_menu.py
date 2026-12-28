@@ -186,6 +186,7 @@ _KNOWN = (
 branches (``constrained-str``), which mean nothing to the user and are cut."""
 
 _TITLES = {each.key: each.title for each in SECTIONS}
+"""Section key to its heading, for naming where an error is."""
 
 
 def form_from(profile: Profile) -> dict[str, Any]:
@@ -230,7 +231,7 @@ def readable(path: str) -> str:
     parts = path.split(".")
     head = parts[0]
     if head in CONTACT_FIELDS:
-        return f"Contact · {_words(None, head).label}"
+        return f"Contact · {words_for(None, head).label}"
     title = _TITLES.get(head, head)
     if len(parts) == 1:
         return title
@@ -238,7 +239,7 @@ def readable(path: str) -> str:
     if len(parts) == 2:
         return place
 
-    return f"{place} · {_words(head, parts[2]).label}"
+    return f"{place} · {words_for(head, parts[2]).label}"
 
 
 def _message(kind: str, path: str, text: str) -> str:
@@ -246,7 +247,7 @@ def _message(kind: str, path: str, text: str) -> str:
     if kind == "string_too_short":
         return "cannot be empty"
     if kind in ("string_pattern_mismatch", "literal_error"):
-        words = _words(path.split(".")[0], path.split(".")[-1])
+        words = words_for(path.split(".")[0], path.split(".")[-1])
         example = "" if words.example in words.hint else f", such as {words.example}"
 
         return f"use {words.hint}{example}"
@@ -254,7 +255,9 @@ def _message(kind: str, path: str, text: str) -> str:
     return text.removeprefix("Value error, ")
 
 
-def _words(section: str | None, key: str) -> FieldWords:
+def words_for(section: str | None, key: str) -> FieldWords:
+    """The labels and help for one field, by its section and name: a section-specific
+    entry wins over the bare name."""
     return FIELDS.get(f"{section}.{key}") or FIELDS[key]
 
 

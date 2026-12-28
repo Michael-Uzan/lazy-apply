@@ -37,6 +37,7 @@ from lazyapply_core.profile_file import (
     fingerprint,
     save_profile,
 )
+from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile.facts_menu import (
     BANNER,
     HELP,
@@ -50,12 +51,30 @@ from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import PALETTE, styled
 
 KEYS = "1 facts   2 evidence   ctrl+s save   o open file   ctrl+r reload   esc back"
+"""The key line at the foot of the screen; every binding the screen has, in one place."""
+
 SAVED = "saved, used from the next launch"
-EVIDENCE_NOTE = "Editing stories comes next. Press o to open the evidence folder."
+"""Said after a save: the running session keeps the profile it started with."""
+
+EVIDENCE_NOTE = (
+    "Editing stories comes next. Press o to open the evidence folder; "
+    "new files are read the next time lazyapply starts."
+)
+"""The evidence tab's only help: files are listed, not edited, and read at start-up."""
+
 RELOADED = "profile.json changed on disk; the form shows it now"
+"""Said when a clean form was reread because the file moved under it."""
+
 CHANGED_WHILE_TYPING = (
     "profile.json changed outside; ctrl+r to reload and drop your typing, or ctrl+s to be refused"
 )
+"""Said instead of a reread when the file moved but the form holds typing a reread would drop."""
+
+LEAVE_QUESTION = "leave without saving?"
+"""Asked on esc when the form differs from what the file says."""
+
+NOTHING_TO_SAVE = "nothing to save on this tab"
+"""What ctrl+s says on the evidence tab, where there is no form."""
 
 Tab = Literal["facts", "evidence"]
 
@@ -175,8 +194,7 @@ class ProfileScreen(Screen[None]):
             same = False
         if same:
             return
-        found = self.query(FactsTab)  # on any tab: typing outlives a switch to evidence
-        tab = found.first() if found else None
+        tab = self._form_anywhere()
         if tab is not None and self._profile is not None and tab.values() != self._shown():
             self._say(CHANGED_WHILE_TYPING)
             return
@@ -215,9 +233,21 @@ class ProfileScreen(Screen[None]):
         if self.focused is not None:
             self.set_focus(None)
             return
-        self.app.pop_screen()
+        tab = self._form_anywhere()
+        if tab is None or self._profile is None or tab.values() == self._shown():
+            self.app.pop_screen()
+            return
+
+        def answered(leave: bool | None) -> None:
+            if leave:
+                self.app.pop_screen()
+
+        self.app.push_screen(Confirm(LEAVE_QUESTION), answered)
 
     async def action_save(self) -> None:
+        if self._tab != "facts":
+            self.notify(NOTHING_TO_SAVE, markup=False)
+            return
         tab = self._form()
         if tab is None or self._profile is None:
             return
@@ -242,6 +272,12 @@ class ProfileScreen(Screen[None]):
         self.notify(SAVED, markup=False)
 
     # -- drawing ---------------------------------------------------------------
+
+    def _form_anywhere(self) -> FactsTab | None:
+        """The form on either tab: typing outlives a switch to evidence."""
+        found = self.query(FactsTab)
+
+        return found.first() if found else None
 
     def _form(self) -> FactsTab | None:
         found = self.query(FactsTab)

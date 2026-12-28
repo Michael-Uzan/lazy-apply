@@ -268,11 +268,13 @@ class DashboardScreen(Screen[None]):
 
     def action_retry(self) -> None:
         job = self._selected()
-        if job is not None and not self._session.evidence:
-            self.notify(NO_EVIDENCE)
-            return
         if job is None or not self._queue.retry(job.job_id):
-            self.notify("only a posting that failed or did not fit can be retried")
+            no_evidence = job is not None and not self._session.evidence
+            self.notify(
+                NO_EVIDENCE
+                if no_evidence
+                else "only a posting that failed or did not fit can be retried"
+            )
             return
         self.refresh_jobs()
 
