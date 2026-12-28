@@ -11,8 +11,14 @@ from __future__ import annotations
 import re
 
 from lazyapply_core.stories.file import Story, StoryFile, hand_edited
+from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.stories.templates import StoryTemplate, template_by_slug
-from lazyapply_core.tui.profile.evidence_menu import BROKEN_FILE_FIX, NOTE_HAND_EDITED, Entry
+from lazyapply_core.tui.profile.evidence_menu import (
+    BROKEN_FILE_FIX,
+    NOTE_CHANGED,
+    NOTE_HAND_EDITED,
+    Entry,
+)
 from lazyapply_core.tui.profile.facts_menu import FieldError
 
 PICK_ONE = "Pick a story on the left."
@@ -83,6 +89,8 @@ def notes(
             notes.append(NOTE_HAND_EDITED)
         else:
             notes.append(f"template '{story.words.template}' not found; showing the paragraph")
+    if story is not None and template is not None and polish_state(story) == "changed":
+        notes.append(NOTE_CHANGED)
 
     return tuple(notes)
 

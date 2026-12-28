@@ -8,7 +8,9 @@ from pathlib import Path
 
 from lazyapply_core.domain import Profile
 from lazyapply_core.ingest.profile import load_profile
-from lazyapply_core.tui.profile.evidence_menu import NO_EVIDENCE, NO_POSITION, entries
+from lazyapply_core.ingest.words import Words, answers_hash
+from lazyapply_core.stories.file import Story, stamped
+from lazyapply_core.tui.profile.evidence_menu import NO_EVIDENCE, NO_POSITION, entries, mark_of
 from service_fixtures import EXAMPLE
 
 
@@ -82,3 +84,15 @@ def test_a_job_file_whose_company_makes_no_slug_is_a_stray_job(tmp_path: Path) -
 
     assert row.group == "job" and row.heading == "!!!" and row.title is None
     assert row.problem and "usable characters" in row.problem
+
+
+def test_only_a_polish_that_still_holds_is_marked_as_one() -> None:
+    """Catches a mark that looks only for the `polished` line: stale prose would go on
+    wearing the sparkle."""
+    fields = {"result": "done"}
+    words = Words("t", fields, "", answers_hash(fields))
+    polished = stamped(Story("T", (), "Prose.", words))
+    stale = stamped(Story("T", (), "Prose.", Words("t", {"result": "more"}, "", words.polished)))
+
+    assert mark_of(polished) == "\N{SPARKLES}"
+    assert mark_of(stale) == mark_of(Story("T", (), "Prose.", None)) == "\N{LOWER RIGHT PENCIL}"

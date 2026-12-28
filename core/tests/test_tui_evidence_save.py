@@ -9,9 +9,18 @@ import pytest
 from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, TextArea
 
-from evidence_fixtures import TITLE, add_templated, pick, titles
+from evidence_fixtures import (
+    DRAFT,
+    DRAFT_TAGS,
+    TITLE,
+    add_polished,
+    add_templated,
+    pick,
+    titles,
+)
 from lazyapply_core.ingest.parser import parse_evidence
 from lazyapply_core.stories.file import read_story_file
+from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
@@ -629,5 +638,73 @@ def test_a_hand_story_with_a_list_keeps_it_and_is_clean(tmp_path: Path) -> None:
         tab = await pick(pilot, screen, DASHBOARD)
         assert tab.query_one("#e-paragraph", TextArea).text.startswith("Did:\n- first\n- second")
         assert not tab.dirty()
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def _row(screen: ProfileScreen, title: str) -> str:
+    return next(text for text in titles(screen) if title in text)
+
+
+def test_saving_a_polished_story_keeps_the_polished_paragraph(tmp_path: Path) -> None:
+    """Catches the form rebuilding the paragraph from the answers on every save: fixing one
+    typo in the title would silently replace the polished prose."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = add_polished(path)
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        await pick(pilot, screen, TITLE)
+        await _type(pilot, screen, "e-field-0", "Button clean-up")
+        await pilot.press("ctrl+s")
+        await pilot.pause()
+        story = read_story_file(file).stories[-1]
+        assert story.title == "Button clean-up"
+        assert (story.paragraph, story.tags) == (DRAFT, DRAFT_TAGS)
+        assert polish_state(story) == "polished"
+        assert "\N{SPARKLES}" in _row(screen, "Button clean-up")
+        assert "changed since polish" not in shown(screen)
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_a_stale_polish_with_an_unknown_template_offers_no_keys(tmp_path: Path) -> None:
+    """Catches a note that offers ``u`` where there is no template to rebuild the words from."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = add_polished(path)
+        text = file.read_text().replace("template: high-impact-work", "template: retired")
+        file.write_text(text.replace("result: 30 variants", "result: 40 variants"))
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        await pick(pilot, screen, TITLE)
+        assert "template 'retired' not found" in shown(screen)
+        assert "changed since polish" not in shown(screen)
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_a_changed_answer_marks_the_story_changed_and_keeps_the_prose(tmp_path: Path) -> None:
+    """Catches a mark computed from the paragraph alone, which would go on saying the story
+    is polished over answers the prose no longer tells."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = add_polished(path)
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        tab = await pick(pilot, screen, TITLE)
+        template = tab._template
+        assert template is not None
+        index = next(i for i, each in enumerate(template.fields) if each.key == "result")
+        await _type(pilot, screen, f"e-field-{index}", "30 variants became 4")
+        await pilot.press("ctrl+s")
+        await pilot.pause()
+        story = read_story_file(file).stories[-1]
+        assert (story.paragraph, story.tags) == (DRAFT, DRAFT_TAGS)
+        assert story.words is not None
+        assert story.words.fields["result"] == "30 variants became 4"
+        assert polish_state(story) == "changed"
+        assert "\N{LOWER RIGHT PENCIL}" in _row(screen, TITLE)
+        assert "changed since polish: p to polish again, u to use your own words" in shown(screen)
 
     on_profile(tmp_path, scenario, tab="evidence")

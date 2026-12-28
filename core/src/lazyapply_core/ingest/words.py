@@ -11,11 +11,18 @@ adds a key a newer template knows must not cost the owner another field, so an u
 joins the field above and decoding never raises. The writer is strict: a ``-->`` inside an
 answer is written ``-- >`` so it cannot close the comment, and read back as ``-->``. An answer
 that already holds a literal ``-- >`` therefore reads back as ``-->``; that loss is accepted.
+
+Two hashes are kept, because they answer two questions. ``written`` is of the paragraph and
+tags, and tells whether they were edited by hand. ``polished`` is of the answers as they were
+when a polished draft was accepted over the paragraph, and tells whether the draft still
+tells what the answers say. It is written only when set, so a story nobody polished keeps the
+block it had.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from lazyapply_core.hashing import content_hash
@@ -31,16 +38,19 @@ _KEY_LINE = re.compile(rf"^(?P<key>{_KEY}):[ \t]?(?P<value>.*)$")
 _INDENT = "  "
 _TEMPLATE = "template"
 _WRITTEN = "written"
-_RESERVED = (_TEMPLATE, _WRITTEN)
+_POLISHED = "polished"
+_RESERVED = (_TEMPLATE, _WRITTEN, _POLISHED)
 
 
 @dataclass(frozen=True)
 class Words:
-    """The template used, each field's answer in the order written, and the paragraph's hash."""
+    """The template used, each field's answer in the order written, and the two hashes."""
 
     template: str
     fields: dict[str, str]
     written: str
+    polished: str = ""
+    """``answers_hash`` of the fields when a draft was accepted; empty when none was."""
 
 
 def find(raw: str) -> tuple[Words | None, str]:
@@ -67,13 +77,16 @@ def strip(raw: str) -> str:
 
 
 def encode(words: Words) -> str:
-    """The whole comment: template first, each field in order, ``written`` last."""
+    """The whole comment: template first, each field in order, then ``written`` and, when
+    set, ``polished``."""
     lines = [_OPEN, *_entry(_TEMPLATE, words.template)]
     for key, value in words.fields.items():
         if key in _RESERVED:
             raise ValueError(f"{key!r} is reserved and cannot be a field")
         lines.extend(_entry(key, value))
     lines.extend(_entry(_WRITTEN, words.written))
+    if words.polished:
+        lines.extend(_entry(_POLISHED, words.polished))
     lines.append(_CLOSE)
     return "\n".join(lines)
 
@@ -81,6 +94,15 @@ def encode(words: Words) -> str:
 def written_hash(paragraph: str, tags: tuple[str, ...]) -> str:
     """Hash of what search embeds from the story, to tell whether the paragraph changed by hand."""
     return content_hash(f"{paragraph}\n{', '.join(tags)}")
+
+
+def answers_hash(fields: Mapping[str, str]) -> str:
+    """Hash of what the answers say: the same for any field order, blank answers left out, and
+    the same before and after a save (a typed ``-- >`` reads back as ``-->``)."""
+    filled = [f"{key}: {value}" for key, value in sorted(fields.items()) if value.strip()]
+    as_read = "\n".join(filled).replace(_ESCAPED_CLOSE, _CLOSE)
+
+    return content_hash(as_read)
 
 
 def _entry(key: str, value: str) -> list[str]:
@@ -105,8 +127,9 @@ def _decode(body: str) -> Words:
 
     template = entries.pop(_TEMPLATE, "")
     written = entries.pop(_WRITTEN, "")
+    polished = entries.pop(_POLISHED, "").strip()
     fields = {key: value.replace(_ESCAPED_CLOSE, _CLOSE) for key, value in entries.items()}
-    return Words(template, fields, written)
+    return Words(template, fields, written, polished)
 
 
 def _unindent(line: str) -> str:

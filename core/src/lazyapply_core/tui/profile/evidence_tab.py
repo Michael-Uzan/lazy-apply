@@ -10,6 +10,10 @@ question. Anything else shows the paragraph as one box: a story written by hand 
 questions, and one whose paragraph was edited outside would lose that edit if the answers
 were turned back into prose. The second case says so, and keeps the answers.
 
+A polished paragraph does not follow from the answers either, yet its story keeps the question
+boxes: saving them writes the title and the answers and leaves paragraph and tags as they are
+(``stories.polished``). Only a story still in the owner's words is rendered again on save.
+
 A story that is not in a file yet (``a``) is drawn the same way, from its template alone, and
 ``dirty`` compares what each box holds, not what ``values()`` makes of it: a new story with no
 title yet has the same ``values()`` whatever is typed in its paragraph.
@@ -28,6 +32,7 @@ from textual.widgets import Input, Static, TextArea
 
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.stories.file import Story, StoryFile, stamped
+from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.stories.templates import StoryTemplate, render
 from lazyapply_core.tui.profile.evidence_form import (
     PICK_ONE,
@@ -178,7 +183,7 @@ class EvidenceTab(VerticalScroll):
         if self._story is None:
             return FieldError("title", PICK_ONE)
         if self._template is not None and self._story.words is not None:
-            return self._template_values(self._story.words, self._template)
+            return self._template_values(self._story, self._story.words, self._template)
 
         return self._single_values(self._story)
 
@@ -228,7 +233,9 @@ class EvidenceTab(VerticalScroll):
     def _typed_all(self) -> tuple[str, ...]:
         return tuple(self._typed(box.id or "") for box in self.query("Input, TextArea"))
 
-    def _template_values(self, old: Words, template: StoryTemplate) -> Story | FieldError:
+    def _template_values(
+        self, drawn: Story, old: Words, template: StoryTemplate
+    ) -> Story | FieldError:
         title = ""
         answers: dict[str, str] = {}
         for index, field in enumerate(template.fields):
@@ -242,8 +249,11 @@ class EvidenceTab(VerticalScroll):
             return error
         known = {field.key for field in template.fields}
         extras = {key: value for key, value in old.fields.items() if key not in known}
-        paragraph, tags = render(template, answers)
-        words = Words(template.slug, {**answers, **extras}, "")
+        if polish_state(drawn) == "own":
+            paragraph, tags = render(template, answers)
+        else:
+            paragraph, tags = drawn.paragraph, drawn.tags
+        words = Words(template.slug, {**answers, **extras}, "", old.polished)
 
         return stamped(Story(title.strip(), tags, paragraph, words))
 

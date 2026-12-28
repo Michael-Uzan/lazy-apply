@@ -9,6 +9,7 @@ from textual.pilot import Pilot
 
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.stories.file import Story, read_story_file, save_story, stamped
+from lazyapply_core.stories.polished import accept
 from lazyapply_core.stories.templates import render, template_by_slug
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
@@ -33,6 +34,20 @@ def add_templated(profile_path: Path) -> Path:
     paragraph, tags = render(template, ANSWERS)
     story = stamped(Story(TITLE, tags, paragraph, Words(template.slug, dict(ANSWERS), "")))
     save_story(path, story, replacing=None, expected=read_story_file(path).fingerprint)
+
+    return path
+
+
+DRAFT = "Led the move from thirty hand-made buttons to six shared ones."
+DRAFT_TAGS = ("design systems", "react")
+
+
+def add_polished(profile_path: Path) -> Path:
+    """``add_templated``'s story with ``DRAFT`` accepted over it."""
+    path = add_templated(profile_path)
+    read = read_story_file(path)
+    story = accept(read.stories[-1], DRAFT, DRAFT_TAGS)
+    save_story(path, story, replacing=TITLE, expected=read.fingerprint)
 
     return path
 

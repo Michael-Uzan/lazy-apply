@@ -21,11 +21,15 @@ from lazyapply_core.domain import Profile
 from lazyapply_core.ingest import front_matter
 from lazyapply_core.ingest.errors import ParseError
 from lazyapply_core.ingest.slug import slugify
-from lazyapply_core.stories.file import StoryFile, read_story_file
+from lazyapply_core.stories.file import Story, StoryFile, read_story_file
+from lazyapply_core.stories.polished import polish_state
 
-POLISH_MARK = "\N{LOWER RIGHT PENCIL}"
-"""Every story's mark this slice: written by hand. A later slice adds a second mark for a
-polished one, which is why the mark is a field of ``Entry`` and not a constant of the widget."""
+OWN_MARK = "\N{LOWER RIGHT PENCIL}"
+"""The mark of a story in the owner's words, and of a polish an answer has outdated: in both
+there is no polish of what the answers say now."""
+
+POLISHED_MARK = "\N{SPARKLES}"
+"""The mark of a story whose accepted polish still matches its answers."""
 
 NO_POSITION = "no matching position in hard facts"
 """Said of a job file whose company is none of the profile's positions."""
@@ -38,6 +42,11 @@ BROKEN_FILE_FIX = "Fix the file, then press ctrl+r (o opens it)."
 
 NOTE_HAND_EDITED = "paragraph edited outside lazyapply; your fields are kept"
 """Above the single box of a story whose paragraph no longer matches its answers."""
+
+NOTE_CHANGED = (
+    "\N{LOWER RIGHT PENCIL} changed since polish: p to polish again, u to use your own words"
+)
+"""Above the form of a story whose answers changed after its polish was accepted."""
 
 NOTE_NEW = "new story \N{EM DASH} not saved yet"
 """Above the form of a story that is not in a file yet."""
@@ -164,6 +173,11 @@ def _project(
     return name, _rows("project", name, path, parsed, error, problem=None)
 
 
+def mark_of(story: Story) -> str:
+    """The list's mark for ``story``."""
+    return POLISHED_MARK if polish_state(story) == "polished" else OWN_MARK
+
+
 def _rows(
     group: Literal["job", "project"],
     heading: str,
@@ -177,7 +191,8 @@ def _rows(
         return [Entry(group, heading, path, None, "", error)]
 
     return [
-        Entry(group, heading, path, story.title, POLISH_MARK, problem) for story in parsed.stories
+        Entry(group, heading, path, story.title, mark_of(story), problem)
+        for story in parsed.stories
     ]
 
 
