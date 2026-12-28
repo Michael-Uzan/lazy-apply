@@ -77,7 +77,7 @@ class StoryFile:
 
 
 def hand_edited(story: Story) -> bool:
-    """True when the paragraph or tags no longer match what the answers made."""
+    """True when the paragraph or tags no longer match what lazyapply last wrote."""
     if story.words is None:
         return False
 
@@ -193,8 +193,10 @@ def _safe_slug(stem: str) -> str | None:
 
 
 def _story(part: blocks.Block) -> Story:
-    found, _ = words.find(part.raw)
-    raw = words.strip(part.raw)
+    """A story as read, with plain line feeds: the writer puts the file's own ending back."""
+    text = part.raw.replace("\r\n", "\n")
+    found, _ = words.find(text)
+    raw = words.strip(text)
     return Story(part.title, blocks.extract_tags(raw), blocks.prose(raw), found)
 
 

@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import pytest
+
 from lazyapply_core.domain import EvidenceKind
 from lazyapply_core.ingest.words import Words, encode
-from lazyapply_core.stories.templates import built_in_templates, render, template_by_slug
+from lazyapply_core.stories.templates import (
+    StoryTemplate,
+    built_in_templates,
+    render,
+    template_by_slug,
+)
 
 
 def test_both_built_ins_load_in_file_order() -> None:
@@ -73,3 +80,14 @@ def test_every_field_key_is_one_the_words_block_can_write() -> None:
     for template in built_in_templates():
         fields = {field.key: "x" for field in template.fields}
         assert encode(Words(template.slug, fields, "h"))
+
+
+def test_a_template_with_no_prose_field_is_refused() -> None:
+    """Catches a template that loads and then fails after a paid polish call, when
+    there is no field to put a question's answer or a hand-written paragraph in."""
+    title = {"key": "title", "label": "T", "hint": "h", "example": "e", "lines": 1, "use": "title"}
+
+    with pytest.raises(ValueError, match="no prose field"):
+        StoryTemplate.model_validate(
+            {"slug": "bare", "name": "Bare", "group": "g", "kind": "project", "fields": [title]}
+        )

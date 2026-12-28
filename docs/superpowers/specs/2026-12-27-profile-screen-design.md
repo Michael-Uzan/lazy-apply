@@ -120,8 +120,8 @@ Shown in mockup v4. One screen, two tabs.
    belongs in.
 2. The screen shows your words, the draft, and each question with its own answer box. The box's
    placeholder is an example answer, and "I don't know" is a fine answer.
-3. `r` writes the answers into their fields and redrafts. Skipped questions stay open. Rounds are
-   unlimited.
+3. `r` writes the answers into their fields and redrafts. Skipped questions stay open, and no new
+   ones are asked: they come once, with the first draft (owner, gate 2). Rounds are unlimited.
 4. The **code check** runs on every draft against the story's fields (the user's words only, never the
    posting or other stories):
    - numbers: reuse the rule in `prose.py`;

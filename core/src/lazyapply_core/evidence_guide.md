@@ -67,14 +67,21 @@ in a comment under the story:
 
 ```
 <!-- your words
-template: High-impact work
+template: high-impact-work
 ...
+polished: 3f2a9c1b7d5e8046
 -->
 ```
 
+`p` polishes a story: a model turns your notes into clear sentences, and code
+refuses a draft that says something you did not. The accepted text becomes the
+story, your notes stay in the comment, and `u` goes back to them. The `polished:`
+line is there only after you accept one. Leave it and `written:` as they are.
+
 Search never reads that comment, so your notes are never cited. Edit the file by
 hand whenever you like: it is kept as you left it. A story whose paragraph you
-changed by hand opens as one box, not as the template's fields.
+changed by hand opens as one box, not as the template's fields. If you then polish
+it, your edited text takes the place of the old answers.
 
 ## Add your jobs to profile.json
 

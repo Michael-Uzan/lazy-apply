@@ -42,7 +42,12 @@ core/src/lazyapply_core/
                   words.py is the `your words` block, a story's raw answers search never reads
   stories/        write one story: file.py (read, save, add, delete, fingerprint), templates.py and
                   story_templates/ (High-impact work, Side project), sync.py (positions <-> evidence
-                  front matter kept in step)
+                  front matter kept in step), polished.py (whose words a paragraph is: the owner's,
+                  an accepted draft, or a draft an answer has outdated)
+  polish/         a story's plain answers -> a draft, by a model. request.py is both ways of the
+                  call, check.py and measures.py refuse in pure code any number, tool, scope or
+                  level the owner did not say, tags.py builds the tags. Questions come once, with
+                  the first draft
   llm/            who answers a model call: build_client picks claude -p (ClaudeCodeClient,
                   isolated from the user's Claude Code settings, thinking off) or the SDK
   embed/          Embedder protocol, Voyage client, content-hash cache
@@ -72,10 +77,11 @@ core/src/lazyapply_core/
                   settings_menu.py holds its words and parsing, no widgets; folder_picker.py
                   is Finder's window for the output folder, macOS only), profile/ (`f` hard facts,
                   `v` evidence: screen.py is tabs and keys, facts_pane.py and evidence_pane.py each
-                  own one tab; facts_tab.py, facts_save.py, evidence_*.py (list, form, menu,
-                  writes), story_targets.py, template_picker.py, field_flags.py marks a bad
-                  field: a red box and the message under it; facts_menu.py holds the words and
-                  parsing, no widgets; a new user with no evidence lands on hard facts). A
+                  own one tab; facts_tab.py, facts_save.py, evidence_*.py (list, form, boxes,
+                  menu, writes, drops), polish_*.py (`p` and `u`: polish_flow.py joins the form, the
+                  polish screen and the file), story_targets.py, template_picker.py,
+                  field_flags.py marks a bad field: a red box and the message under it;
+                  facts_menu.py holds the words and parsing, no widgets; a new user with no evidence lands on hard facts). A
                   saved setting is SettingsChanged to the app, which hands a retuned session
                   (nothing reloaded) to the queue, the reviser and the dashboard, from the next
                   posting on. queue.py runs the jobs, reviser.py the moves, both on
@@ -155,5 +161,7 @@ own spec and gates:
 5. Profile screen, slice 1 — built (`profile_file.py`, `tui/profile/`): every hard fact in
    `profile.json` edited from the TUI with no model. Slice 2 — built (`stories/`, `ingest/words.py`,
    `tui/profile/evidence_*`, `tui/reload.py`): the evidence tab writes, changes and deletes stories
-   from templates, keeps positions in step, reloads live. Next slices polish evidence with a model
+   from templates, keeps positions in step, reloads live. Slice 3 — built (`polish/`,
+   `stories/polished.py`, `tui/profile/polish_*`): `p` turns a story's answers into checked prose,
+   `u` goes back. Next: more templates
 6. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

@@ -121,6 +121,15 @@ said better by recent work. The summary's declared years are unaffected.
 """
 
 
+MAX_POLISH_QUESTIONS = 3
+"""The most questions one polish asks.
+
+For the whole polish, not for each draft: they come once, with the first. Each is a box to
+fill before a redraft. Three covers what a story usually lacks (your part,
+the hard bit, the result) and still fits on the screen with the draft; more reads as a form to
+start over."""
+
+
 class CvLimits(BaseModel):
     """How much of a career one CV carries, and how often it may be revised.
 
@@ -228,6 +237,13 @@ class Settings(BaseSettings):
     something false: changing the evaluator's model would have invalidated
     every stored CV, and changing the composer's would not have invalidated
     any. Same default, so no key changes when this lands.
+    """
+
+    polish_model: str = "claude-opus-5"
+    """Turns the owner's notes about one story into its paragraph.
+
+    Not the cheap one: it runs a few times per story, and every later verdict and bullet stands
+    on the result.
     """
 
     # --- Provider behaviour -------------------------------------------------

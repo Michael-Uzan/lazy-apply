@@ -1,9 +1,10 @@
 """The evidence tab's list of stories, and finding the row a story now stands for.
 
-Split from the pane, which keeps what depends on typing: the list only shows rows and says which
-was chosen, and ``find_row`` is the one rule for following a story across a reread (same file
-and title; a row with no title stands for the first row of its file). A row without a title (a
-broken file, a position with no file) is followed by its path in the list.
+Split from the pane, which keeps what depends on typing: the list only shows rows and says
+which was chosen, ``EvidenceColumn`` adds what its marks mean, and ``find_row`` is the one rule
+for following a story across a reread (same file and title; a row with no title stands for the
+first row of its file). A row without a title (a broken file, a position with no file) is
+followed by its path in the list.
 """
 
 from __future__ import annotations
@@ -11,11 +12,31 @@ from __future__ import annotations
 from pathlib import Path
 
 from rich.text import Text
+from textual.app import ComposeResult
+from textual.containers import Vertical
 from textual.message import Message
-from textual.widgets import OptionList
+from textual.widgets import OptionList, Static
 from textual.widgets.option_list import Option
 
-from lazyapply_core.tui.profile.evidence_menu import Entry
+from lazyapply_core.tui.profile.evidence_menu import OWN_MARK, POLISHED_MARK, Entry
+
+LEGEND = f"{POLISHED_MARK} polished · {OWN_MARK} your words only"
+"""What the marks in the list mean, said under it."""
+
+
+class EvidenceColumn(Vertical):
+    """The list with its legend under it: outside the list, so it is not a row and does not
+    scroll away. One cell wider than the legend needs."""
+
+    DEFAULT_CSS = """
+    EvidenceColumn { width: 32; background: $c-side-panel; }
+    EvidenceColumn > EvidenceList { height: 1fr; width: 1fr; background: $c-side-panel; }
+    #ev-legend { height: auto; padding: 0 0 0 1; color: $c-muted; }
+    """
+
+    def compose(self) -> ComposeResult:
+        yield EvidenceList(id="ev-list")
+        yield Static(LEGEND, id="ev-legend", markup=False)
 
 
 class EvidenceList(OptionList):

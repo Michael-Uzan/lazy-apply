@@ -2,7 +2,7 @@
 
 import pytest
 
-from lazyapply_core.ingest.words import Words, encode, find, written_hash
+from lazyapply_core.ingest.words import Words, answers_hash, encode, find, written_hash
 
 
 class TestRoundTrip:
@@ -109,3 +109,41 @@ class TestWrittenHash:
         """Catches hashing the paragraph alone: tags are embedded too, so an edit
         to them makes the paragraph stale."""
         assert written_hash("p", ("a",)) != written_hash("p", ("b",))
+
+
+class TestPolished:
+    def test_a_block_written_before_polish_existed_reads_as_unpolished(self) -> None:
+        """Catches a reader that needs the new line: every story saved last week would break."""
+        found = find("<!-- your words\ntemplate: t\nproblem: x\nwritten: w\n-->")[0]
+        assert found == Words("t", {"problem": "x"}, "w", "")
+
+    def test_the_line_is_written_after_written_and_only_when_set(self) -> None:
+        """Catches a writer that adds an empty `polished:` to every story, rewriting files
+        nobody polished."""
+        assert "polished" not in encode(Words("t", {"role": "a"}, "w"))
+        lines = encode(Words("t", {"role": "a"}, "w", "p1")).split("\n")
+        assert lines[-3:] == ["written: w", "polished: p1", "-->"]
+
+    def test_it_is_read_back_as_itself_and_not_as_an_answer(self) -> None:
+        """Catches a reader that leaves `polished` among the fields: the next save would
+        refuse it as reserved, or hash the hash."""
+        words = Words("t", {"role": "a"}, "w", "p1")
+        assert find(encode(words))[0] == words
+
+    def test_a_field_named_polished_is_refused(self) -> None:
+        """Catches an answer that would overwrite the state on the next read."""
+        with pytest.raises(ValueError, match="reserved"):
+            encode(Words("t", {"polished": "x"}, "w"))
+
+    def test_the_answers_hash_ignores_order_and_blank_answers(self) -> None:
+        """Catches a hash of the dict as it comes: the form saves fields in template order and
+        writes empty ones, so every polished story would read as changed after one save."""
+        saved = {"role": "led", "problem": "slow"}
+        assert answers_hash(saved) == answers_hash(
+            {"problem": "slow", "role": "led", "result": "  "}
+        )
+
+    def test_the_answers_hash_follows_which_answer_says_what(self) -> None:
+        """Catches hashing the values alone: moving a sentence from "role" to "result" is a
+        change the prose was not written from."""
+        assert answers_hash({"role": "a"}) != answers_hash({"result": "a"})

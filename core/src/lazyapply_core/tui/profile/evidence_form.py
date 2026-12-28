@@ -11,8 +11,14 @@ from __future__ import annotations
 import re
 
 from lazyapply_core.stories.file import Story, StoryFile, hand_edited
+from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.stories.templates import StoryTemplate, template_by_slug
-from lazyapply_core.tui.profile.evidence_menu import BROKEN_FILE_FIX, NOTE_HAND_EDITED, Entry
+from lazyapply_core.tui.profile.evidence_menu import (
+    BROKEN_FILE_FIX,
+    NOTE_CHANGED,
+    NOTE_HAND_EDITED,
+    Entry,
+)
 from lazyapply_core.tui.profile.facts_menu import FieldError
 
 PICK_ONE = "Pick a story on the left."
@@ -72,6 +78,18 @@ def template_of(story: Story | None) -> StoryTemplate | None:
     return template_by_slug(story.words.template)
 
 
+def template_for(story: Story, group: str) -> StoryTemplate:
+    """The template a polish of ``story`` goes by: its own when this release has it, else the
+    one for a job or for a project."""
+    named = template_by_slug(story.words.template) if story.words is not None else None
+    if named is not None:
+        return named
+    fallback = template_by_slug("high-impact-work" if group == "job" else "side-project")
+    assert fallback is not None, "a built-in template is missing"
+
+    return fallback
+
+
 def notes(
     entry: Entry | None, story: Story | None, template: StoryTemplate | None
 ) -> tuple[str, ...]:
@@ -83,6 +101,8 @@ def notes(
             notes.append(NOTE_HAND_EDITED)
         else:
             notes.append(f"template '{story.words.template}' not found; showing the paragraph")
+    if story is not None and template is not None and polish_state(story) == "changed":
+        notes.append(NOTE_CHANGED)
 
     return tuple(notes)
 
