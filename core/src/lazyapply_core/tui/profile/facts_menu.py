@@ -330,7 +330,7 @@ def _clean_record(model: type[BaseModel], record: Mapping[str, Any]) -> dict[str
         info = model.model_fields[name]
         if text == "" and not info.is_required():
             continue
-        if text and _is_url(info) and _is_bare_address(text):
+        if text and _is_url(info) and is_bare_address(text):
             text = f"https://{text}"
         kept[name] = text
 
@@ -344,7 +344,7 @@ dots, ending in a letters-only label of two or more. It only decides whether to 
 a looser test turned ``user@x.com`` into a live link to x.com and ``1.2`` into an IP."""
 
 
-def _is_bare_address(text: str) -> bool:
+def is_bare_address(text: str) -> bool:
     """Whether ``text`` has no scheme and begins, before its first ``/``, with a host name."""
     return "://" not in text and _HOST.fullmatch(text.split("/", 1)[0]) is not None
 

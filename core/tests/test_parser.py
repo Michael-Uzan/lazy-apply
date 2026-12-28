@@ -297,3 +297,17 @@ def test_a_crlf_files_titles_carry_no_carriage_return() -> None:
     text = "---\r\ncompany: A\r\n---\r\n\r\n## One\r\nFirst.\r\n\r\n## Two\r\nSecond.\r\n"
     parsed = parse_evidence(text, source_file="a.md")
     assert [ev.title for ev in parsed] == ["One", "Two"]
+
+
+@pytest.mark.parametrize(
+    ("front", "word"),
+    [("company: '!!!'", "company"), ("kind: project\nname: '???'", "name")],
+)
+def test_a_company_or_name_with_no_slug_is_a_parse_error(front: str, word: str) -> None:
+    """Catches a bare ValueError escaping the parser: every caller catches
+    ParseError for 'something is wrong in this file', so a company of
+    punctuation would crash a screen instead of being reported."""
+    text = f"---\n{front}\n---\n\n## Story\n\nSome prose here.\n"
+
+    with pytest.raises(ParseError, match=rf"odd\.md.*{word}"):
+        parse_evidence(text, source_file="odd.md")

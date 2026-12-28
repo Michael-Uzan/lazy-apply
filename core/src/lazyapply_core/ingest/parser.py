@@ -102,6 +102,15 @@ def _build(
         raise ParseError(f"{source_file}: project evidence needs a 'name' in its front matter")
 
     context = name if kind is EvidenceKind.PROJECT else company
+    position_id = file_slug
+    if context:
+        try:
+            position_id = slugify(context)
+        except ValueError as exc:
+            word = "name" if kind is EvidenceKind.PROJECT else "company"
+            raise ParseError(
+                f"{source_file}: {word} has no usable characters for an id: {context!r}"
+            ) from exc
     composed = blocks.compose(context=context, title=title, tags=tags, prose=prose)
 
     return Evidence(
@@ -114,7 +123,7 @@ def _build(
         company=company,
         name=name,
         links=front_matter.read_links(meta, source_file),
-        position_id=slugify(context) if context else file_slug,
+        position_id=position_id,
         role=_as_str(meta.get("role")),
         start=front_matter.validate(_YEAR_MONTH, meta.get("start"), "start", source_file),
         end=front_matter.validate(_END_DATE, meta.get("end"), "end", source_file),
