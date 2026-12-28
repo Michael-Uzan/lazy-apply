@@ -25,7 +25,11 @@ def split(text: str, source_file: str) -> tuple[dict[str, Any], str, int]:
     if match is None:
         raise ParseError(f"{source_file}: missing YAML front matter (a '---' block at the top)")
 
-    loaded = yaml.safe_load(match.group("meta")) or {}
+    try:
+        loaded = yaml.safe_load(match.group("meta")) or {}
+    except (yaml.YAMLError, ValueError) as exc:  # ValueError: a date such as 2022-13-45
+        problem = getattr(exc, "problem", None) or exc
+        raise ParseError(f"{source_file}: front matter cannot be read: {problem}") from exc
     if not isinstance(loaded, dict):
         raise ParseError(f"{source_file}: front matter must be a mapping of keys to values")
 

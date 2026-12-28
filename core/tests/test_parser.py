@@ -91,6 +91,14 @@ class TestOptionalParts:
 
 
 class TestFailsLoudly:
+    @pytest.mark.parametrize("line", ["role: Lead: Senior Engineer", "start: 2022-13-45"])
+    def test_front_matter_that_is_not_yaml_is_a_parse_error(self, line: str) -> None:
+        """Catches the YAML library's own error escaping: nothing that reads evidence
+        expects it, so one typo in an editor closed the TUI and the typing in it."""
+        text = f"---\ncompany: Northwind\n{line}\n---\n\n## A\n\nBody.\n"
+        with pytest.raises(ParseError, match=r"x\.md: front matter"):
+            parse_evidence(text, source_file="x.md")
+
     def test_rejects_missing_front_matter(self) -> None:
         with pytest.raises(ParseError, match="front matter"):
             parse("## A heading\nSome prose.\n", "evidence/x.md")
