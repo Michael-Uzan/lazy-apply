@@ -45,7 +45,7 @@ class ProfileChangedError(Exception):
 
 def fingerprint(path: Path) -> str:
     """A hash of the file's current bytes, so any outside edit changes it."""
-    return _hash(path.read_bytes())
+    return fingerprint_bytes(path.read_bytes())
 
 
 def save_profile(path: Path, profile: Profile, *, expected: str) -> str:
@@ -60,16 +60,17 @@ def save_profile(path: Path, profile: Profile, *, expected: str) -> str:
         mode = path.stat().st_mode & 0o777
     except FileNotFoundError:
         raise ProfileChangedError from None
-    if _hash(current) != expected:
+    if fingerprint_bytes(current) != expected:
         raise ProfileChangedError
     merged = _merge(profile, _parse_object(current))
     text = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
     write_text_atomic(path, text)
     path.chmod(mode)  # the replace gave the new file the default umask, not the old file's bits
-    return _hash(text.encode("utf-8"))
+    return fingerprint_bytes(text.encode("utf-8"))
 
 
-def _hash(data: bytes) -> str:
+def fingerprint_bytes(data: bytes) -> str:
+    """The fingerprint of some bytes; the story files use the same one."""
     return hashlib.sha256(data).hexdigest()[:16]
 
 

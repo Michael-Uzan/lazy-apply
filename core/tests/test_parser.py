@@ -289,3 +289,11 @@ class TestWordsBlock:
         )
         (ev,) = parse_evidence(text, source_file="x.md")
         assert "one" not in ev.composed_text and "two" not in ev.composed_text
+
+
+def test_a_crlf_files_titles_carry_no_carriage_return() -> None:
+    """Catches a heading pattern that leaves the CR in the title: it would reach
+    the screen, the id and every comparison against a title typed by hand."""
+    text = "---\r\ncompany: A\r\n---\r\n\r\n## One\r\nFirst.\r\n\r\n## Two\r\nSecond.\r\n"
+    parsed = parse_evidence(text, source_file="a.md")
+    assert [ev.title for ev in parsed] == ["One", "Two"]

@@ -13,17 +13,23 @@ from dataclasses import dataclass
 
 from lazyapply_core.ingest.errors import ParseError
 
-_HEADING = re.compile(r"^##[ \t]+(?P<title>.+?)[ \t]*$", re.MULTILINE)
+_HEADING = re.compile(r"^##[ \t]+(?P<title>.+?)[ \t\r]*$", re.MULTILINE)
 _TAGS_LINE = re.compile(r"^tags:[ \t]*\[(?P<tags>.*?)\][ \t]*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
 class Block:
-    """One ``##`` block: its title, the raw text under it, and the 1-based line of its heading."""
+    """One ``##`` block: its title, the raw text under it, and the 1-based line of its heading.
+
+    ``start`` and ``end`` are offsets into the body: from the ``##`` to the next ``##`` (or the
+    body's end), so a writer can replace one block and leave every other byte alone.
+    """
 
     title: str
     raw: str
     line: int
+    start: int
+    end: int
 
 
 def split(body: str, source_file: str, first_line: int) -> list[Block]:
@@ -36,7 +42,9 @@ def split(body: str, source_file: str, first_line: int) -> list[Block]:
     for i, heading in enumerate(headings):
         end = headings[i + 1].start() if i + 1 < len(headings) else len(body)
         line = first_line + body.count("\n", 0, heading.start())
-        blocks.append(Block(heading.group("title"), body[heading.end() : end], line))
+        blocks.append(
+            Block(heading.group("title"), body[heading.end() : end], line, heading.start(), end)
+        )
     return blocks
 
 
