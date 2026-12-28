@@ -61,10 +61,10 @@ A "+" stays on its figure, as on a span: "200+ ms" claims more than "200 ms".
 """
 
 _ARTICLE = re.compile(
-    r"\ban?(?=[\s-](?:(?:millisecond|second|sec|minute|min|hour|hr|month|year|decade)\b))",
+    r"(?<!\bhalf[\s-])\ban?(?=[\s-](?:(?:millisecond|second|sec|minute|min|hour|hr|month|year|decade)\b))",
     re.IGNORECASE,
 )
-"""The "a" of "a minute", which in the owner's notes means one."""
+"""The "a" of "a minute", which in the owner's notes means one, and in "half a minute" not."""
 
 
 def with_ones(source: str) -> str:

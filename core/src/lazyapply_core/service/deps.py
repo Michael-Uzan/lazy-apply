@@ -34,6 +34,8 @@ from lazyapply_core.evaluate import CitationError, EvaluationError, build_evalua
 from lazyapply_core.evaluate.base import Evaluator
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import open_store
+from lazyapply_core.polish import PolishError, build_polisher
+from lazyapply_core.polish.base import Polisher
 from lazyapply_core.retrieve import ExtractionError, build_extractor
 from lazyapply_core.retrieve.base import Extractor
 from lazyapply_core.store import build_store
@@ -47,6 +49,7 @@ USER_ERRORS: tuple[type[Exception], ...] = (
     EvaluationError,
     CitationError,
     CompositionError,
+    PolishError,
     ValueError,
 )
 """Failures that are a mistake for the user to fix -- bad evidence, an unknown
@@ -63,6 +66,7 @@ class Deps:
     extractor: Extractor
     evaluator: Evaluator
     composer: Composer
+    polisher: Polisher
     thresholds: Thresholds
     limits: CvLimits
     roles_cache: Path
@@ -98,6 +102,7 @@ def build_deps(settings: Settings, *, fake: bool, run: Run, search: bool = True)
         extractor=build_extractor(settings, fake=fake, run=run),
         evaluator=build_evaluator(settings, fake=fake, run=run),
         composer=build_composer(settings, fake=fake, run=run),
+        polisher=build_polisher(settings, fake=fake, run=run),
         thresholds=settings.thresholds,
         limits=settings.limits,
         roles_cache=settings.roles_cache,

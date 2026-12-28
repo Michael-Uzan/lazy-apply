@@ -25,7 +25,8 @@ before accepting it. It also misses, or lets through:
 
 Some figures pass that should not. "from 30 to 50%" in the notes supports "30%", and "the 90s"
 supports "90 seconds". A unit shared by other words is refused: "5 down to 2 ms", "5, 10 and
-20 ms", "5 or 10 ms".
+20 ms", "5 or 10 ms", and "5-10 ms" beside the owner's "5 - 10 ms". The "a" of "an hour" also
+supports a bare "1".
 
 And it refuses two figures that are the owner's in other words: "a hundred users" beside "100
 users", and "thirty thousand" beside "30,000".

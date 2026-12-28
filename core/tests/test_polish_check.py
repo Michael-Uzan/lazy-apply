@@ -365,3 +365,10 @@ def test_a_figure_beside_an_unrelated_unit_passes(said: str, draft: str) -> None
     """Catches the owner's "80% fewer" refused because a dash lent "%" to the number before
     it, and "a minute" in the notes not counting as one."""
     assert check_draft(draft, _said(said)) == ()
+
+
+@pytest.mark.parametrize("notes", ["took half an hour", "took half-an hour"])
+def test_half_an_hour_is_not_one_hour(notes: str) -> None:
+    """Catches the "an" of "half an hour" read as 1, which doubles the owner's figure."""
+    assert check_draft("It took one hour.", _request(result=notes)) != ()
+    assert check_draft("It took 1 hour.", _request(result=notes)) != ()

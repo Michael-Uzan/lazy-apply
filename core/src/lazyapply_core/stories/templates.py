@@ -6,21 +6,25 @@ be tuned without touching code, and so a later release can read the owner's own 
 same way. A broken built-in raises at load: it is a bug in the package, and a test loads both.
 
 ``render`` is the one place answers become a story: prose fields joined in template order, the
-tags field split on commas. The title field is neither; the tab reads it by its ``use``.
+tags field split on commas and line
+breaks. The title field is neither; the tab reads it by its ``use``.
 """
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from importlib.resources import files
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from lazyapply_core.domain import EvidenceKind
 from lazyapply_core.ingest import front_matter
 
 _FOLDER = "story_templates"
+
+_BETWEEN_TAGS = re.compile(r"[,\r\n]")
 
 
 class TemplateField(BaseModel):
@@ -47,6 +51,15 @@ class StoryTemplate(BaseModel):
     group: str
     kind: EvidenceKind
     fields: tuple[TemplateField, ...]
+
+    @model_validator(mode="after")
+    def _has_somewhere_to_write(self) -> Self:
+        """A polish needs a prose field: a hand-written paragraph goes there, and so does the
+        answer to a question about no field in particular."""
+        if not any(field.use == "prose" for field in self.fields):
+            raise ValueError(f"template {self.slug!r} has no prose field")
+
+        return self
 
 
 def built_in_templates() -> tuple[StoryTemplate, ...]:
@@ -75,7 +88,7 @@ def render(template: StoryTemplate, answers: Mapping[str, str]) -> tuple[str, tu
         if field.use == "prose" and answer:
             paragraphs.append(answer)
         elif field.use == "tags":
-            tags.extend(tag.strip() for tag in answer.split(",") if tag.strip())
+            tags.extend(tag.strip() for tag in _BETWEEN_TAGS.split(answer) if tag.strip())
     return "\n\n".join(paragraphs), tuple(tags)
 
 
