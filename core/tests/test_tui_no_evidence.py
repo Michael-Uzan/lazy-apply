@@ -19,7 +19,7 @@ from lazyapply_core.tui.profile.screen import ProfileScreen
 from service_fixtures import EXAMPLE
 from tui_fixtures import drive
 
-REFUSAL = "add your evidence first: press v (new files are read at the next start)"
+REFUSAL = "add your evidence first: press v"
 
 
 def bare_harness(tmp_path: Path, cache: Path, *, keep_evidence: bool = False) -> Harness:

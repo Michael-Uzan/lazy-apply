@@ -12,9 +12,8 @@ builds on. Between reading and saving the file may still change, which is what
 the fingerprint is for; the answer to a refused save is ``ctrl+r``, never an
 overwrite.
 
-A save applies from the next launch: the running session keeps the profile it
-started with, the same stance the settings screen takes for what a running
-posting uses.
+A save applies from the next posting: the screen posts ``ProfileSaved`` and the app
+reloads (``tui/reload.py``); a posting already running keeps what it started with.
 """
 
 from __future__ import annotations
@@ -49,6 +48,7 @@ from lazyapply_core.tui.profile.facts_save import Saving, save_facts, unmatched_
 from lazyapply_core.tui.profile.facts_tab import FactsTab
 from lazyapply_core.tui.profile.field_flags import ERROR_CLASS
 from lazyapply_core.tui.profile.help import help_markup
+from lazyapply_core.tui.reload import FilesChecked
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import PALETTE, styled
 
@@ -60,7 +60,7 @@ KEYS_EVIDENCE = (
 )
 """The key line on the evidence tab; every binding the tab has, in one place."""
 
-SAVED = "saved, used from the next launch"
+SAVED = "saved, used from the next posting"
 """Said after a save: the running session keeps the profile it started with."""
 
 RELOADED = "profile.json changed on disk; the form shows it now"
@@ -203,6 +203,9 @@ class ProfileScreen(Screen[None]):
             profile, self._session.settings.evidence_dir, self._session.evidence
         )
 
+    def use(self, session: Session) -> None:
+        self._session = session
+
     async def on_screen_resume(self) -> None:
         """A screen pushed over this one was popped."""
         if self.is_mounted:
@@ -210,6 +213,7 @@ class ProfileScreen(Screen[None]):
 
     async def _check_file(self) -> None:
         """Back from the editor: look at both files the screen shows."""
+        self.post_message(FilesChecked())
         await self._check_profile_file()
         await self.query_one(EvidencePane).check_files()
 

@@ -22,7 +22,7 @@ from service_fixtures import EXAMPLE
 
 def test_save_writes_the_typed_headline(tmp_path: Path) -> None:
     """Catches a save that writes the form it opened with instead of the form as
-    typed, and one that forgets to say the change applies from the next launch."""
+    typed, and one that forgets to say the change applies from the next posting."""
 
     async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
         field(screen, "f-headline").value = "Staff Engineer"
