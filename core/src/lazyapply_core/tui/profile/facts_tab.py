@@ -108,6 +108,8 @@ class FactsTab(VerticalScroll):
         self._form = form
         self._unmatched = frozenset(unmatched)
         """Companies in the saved profile that no evidence file is filed under."""
+        self._origins: list[int | None] = list(range(len(form["positions"])))
+        """Per position card, its index in the profile as last read; ``None`` once added since."""
 
     # -- layout --------------------------------------------------------------
 
@@ -183,6 +185,11 @@ class FactsTab(VerticalScroll):
 
         return out
 
+    def position_origins(self) -> list[int | None]:
+        """For each position card now, where it was in the profile as last read, so a save can
+        tell a renamed company from a deleted one and a new one."""
+        return list(self._origins)
+
     def _typed(self, dom_id: str) -> str:
         return self.query_one(f"#{dom_id}", Input).value
 
@@ -200,6 +207,7 @@ class FactsTab(VerticalScroll):
         """Show ``form`` (what a save wrote) and which companies have no evidence file."""
         self._form = form
         self._unmatched = frozenset(unmatched)
+        self._origins = list(range(len(form["positions"])))
         await self.recompose()
 
     async def _rebuild(self, change: Any) -> None:
@@ -214,9 +222,13 @@ class FactsTab(VerticalScroll):
         event.stop()
         kind, _, rest = (event.button.id or "").partition("-")
         if kind == "add":
+            if rest == "positions":
+                self._origins.append(None)
             await self._rebuild(lambda form: form[rest].append(blank_record(rest)))
         elif kind == "del":
             key, _, index = rest.rpartition("-")
+            if key == "positions":
+                self._origins.pop(int(index))
             await self._rebuild(lambda form: form[key].pop(int(index)))
         elif kind == "rm":
             position = int(rest.rpartition("-")[2])

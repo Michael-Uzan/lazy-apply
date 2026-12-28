@@ -87,16 +87,22 @@ def test_stack_chips_add_on_enter_and_remove_on_click(tmp_path: Path) -> None:
 
 def test_a_position_without_evidence_is_flagged(tmp_path: Path) -> None:
     """Catches a screen that flags nothing, or flags from the file as opened
-    instead of from the saved profile, so a renamed company stays unwarned."""
+    instead of from the saved profile, so a position added since stays unwarned.
+    (A renamed company is not flagged: its file follows it, see test_tui_profile_sync.)"""
 
     async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
         flag = "no evidence file for this job yet"
         assert flag not in shown(screen)
-        field(screen, "f-positions-0-company").value = "Northwind Traders"
+        screen.query_one("#add-positions", Button).press()
+        await pilot.pause()
+        field(screen, "f-positions-2-company").value = "Brand New Traders"
+        field(screen, "f-positions-2-title").value = "Engineer"
+        field(screen, "f-positions-2-start").value = "2024-01"
+        field(screen, "f-positions-2-end").value = "present"
         await pilot.press("ctrl+s")
         await pilot.pause()
         assert shown(screen).count(flag) == 1
-        assert "Northwind Traders" in field(screen, "f-positions-0-company").value
+        assert "Brand New Traders" in field(screen, "f-positions-2-company").value
 
     on_profile(tmp_path, scenario)
 

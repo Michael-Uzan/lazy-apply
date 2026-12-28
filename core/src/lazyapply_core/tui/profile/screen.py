@@ -32,12 +32,8 @@ from textual.widgets import OptionList, Static
 
 from lazyapply_core.domain import Profile
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.profile import load_profile, unmatched_positions
-from lazyapply_core.profile_file import (
-    ProfileChangedError,
-    fingerprint,
-    save_profile,
-)
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.profile_file import fingerprint
 from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.evidence_pane import EvidencePane
@@ -49,6 +45,7 @@ from lazyapply_core.tui.profile.facts_menu import (
     form_from,
     to_profile,
 )
+from lazyapply_core.tui.profile.facts_save import Saving, save_facts, unmatched_companies
 from lazyapply_core.tui.profile.facts_tab import FactsTab
 from lazyapply_core.tui.profile.field_flags import ERROR_CLASS
 from lazyapply_core.tui.profile.help import help_markup
@@ -202,9 +199,9 @@ class ProfileScreen(Screen[None]):
         )
 
     def _unmatched(self, profile: Profile) -> list[str]:
-        missing = unmatched_positions(profile, self._session.evidence.values())
-
-        return [position.company for position in missing]
+        return unmatched_companies(
+            profile, self._session.settings.evidence_dir, self._session.evidence
+        )
 
     async def on_screen_resume(self) -> None:
         """A screen pushed over this one was popped."""
@@ -295,19 +292,21 @@ class ProfileScreen(Screen[None]):
             self._say(result.message)
             self._saying_field = result.field
             return
-        try:
-            self._print = save_profile(
-                self._session.settings.profile_path, result, expected=self._print
-            )
-        except ProfileChangedError as exc:
-            self._say(f"{exc}. Press ctrl+r to reload.")
-            return
-        except OSError as exc:
-            self._say(f"not saved: {exc}")
-            return
+        await save_facts(
+            self.app,
+            Saving.of(
+                self._session.settings, self._profile, result, tab.position_origins(), self._print
+            ),
+            say=self._say,
+            done=lambda print_: self._saved(tab, result, print_),
+        )
+
+    async def _saved(self, tab: FactsTab, result: Profile, print_: str) -> None:
+        """The group landed: show the new facts and follow the evidence files."""
+        self._print = print_
         self._profile = result
-        self._say("")
         await tab.load(form_from(result), self._unmatched(result))
+        await self.query_one(EvidencePane).check_files()
         self.notify(SAVED, markup=False)
         self.post_message(ProfileSaved())
 
