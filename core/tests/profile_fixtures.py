@@ -24,7 +24,7 @@ from service_fixtures import EXAMPLE
 from tui_fixtures import RecordingOpener, drive, make_session
 
 Scenario = Callable[[Pilot[None], ProfileScreen, Path], Awaitable[None]]
-SAVED = "saved, used from the next launch"
+SAVED = "saved, used from the next posting"
 
 
 def on_profile(tmp_path: Path, scenario: Scenario, tab: str = "facts") -> RecordingOpener:

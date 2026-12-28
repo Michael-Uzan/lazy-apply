@@ -22,9 +22,6 @@ Code subscription, from the command line or the terminal UI.
   <img alt="Evidence markdown files are parsed into blocks, composed into text, sent to the Voyage API which returns a 512-float vector, and stored in the vector store. Separately, profile.json is validated and kept verbatim on disk, never embedded." src="docs/diagrams/setup-light.svg">
 </picture>
 
-Each `##` block in your evidence files is embedded and stored. `profile.json` is never
-embedded: it is read verbatim when needed.
-
 ### ② Check: does this posting fit?
 
 <picture>
@@ -68,10 +65,9 @@ lazyapply init                                       # creates ~/LazyApply, says
 lazyapply tui --profile dana-levi --fake --top-k 5   # try the fictional sample, offline and free
 ```
 
-Fake models run the whole pipeline, but their judgments are wiring only. For real ones, put a
-[Voyage](https://dashboard.voyageai.com) key in `~/LazyApply/.env`, write your evidence as
-`~/LazyApply/EVIDENCE.md` describes, and run `lazyapply tui`. To upgrade: `uv tool upgrade
-lazyapply-core`.
+Fake models only wire the pipeline. For real ones, put a [Voyage](https://dashboard.voyageai.com)
+key in `~/LazyApply/.env`, write evidence as `~/LazyApply/EVIDENCE.md` describes, and run
+`lazyapply tui`. Upgrade: `uv tool upgrade lazyapply-core`.
 
 Every step is a command too. On the sample and its two job postings:
 
@@ -90,14 +86,20 @@ pytest` runs the suite: offline, about a minute.
 <img src="docs/images/tui-dashboard.png" alt="The dashboard: a list of pasted postings with title, company and status: exported, ready to review, borderline with 1 gap, doesn't fit with 5 gaps, and failed." width="760">
 
 Paste postings with `n` and keep working: they run one at a time, and the queue survives a quit.
-`enter` opens the result. A CV can be revised line by line, undone, redone and exported; a
-posting that does not fit shows its gaps. **Deep** mode waits for your review before writing to
-`out/`, **quick** mode exports at once. `s` opens the settings, shared by every profile.
+`enter` opens the result. Revise a CV line by line, undo, redo, export; a posting that does not
+fit shows its gaps. **Deep** mode waits for your review before writing to `out/`, **quick**
+exports at once. `s` opens the settings, shared by every profile.
 
 <img src="docs/images/tui-hard-facts.png" alt="The hard-facts tab for Dana Levi: a section list on the left, the contact and position fields in the middle, and help on the right. A banner reads: no AI on this tab." width="760">
 
 `f` edits your hard facts with no model: what you type is what every CV prints, and a field is
-checked as you leave it. `v` lists your evidence files.
+checked as you leave it.
+
+<img src="docs/images/tui-evidence.png" alt="The evidence tab for Dana Levi: the sample's positions and stories in a list on the left, one story's fields in the middle, and help on the right." width="760">
+
+`v` is your evidence, also with no model: `a` writes a story from a template, `D` deletes one,
+`ctrl+s` saves, `o` opens the file. A save is used from the next posting; a hand edit is kept,
+and `ctrl+r` reloads it.
 
 ## Example
 
@@ -121,9 +123,9 @@ Everything here is the committed, fictional sample in `data/example/`, run with 
 }
 ```
 
-`looking_for` is optional: the kinds of job you want, with your years in each. When one fits the
-posting and has 3 or more years, the CV summary opens "Full-Stack & AI Engineer with 8+ years of
-experience". The model only picks which entry; the title and number are yours.
+`looking_for` is optional: the jobs you want, with your years. When one fits the posting (3+
+years), the summary opens "Full-Stack & AI Engineer with 8+ years of experience". The model
+only picks the entry; the title and number are yours.
 
 `evidence/*.md` holds the stories. Each `##` block is one searchable, citable unit:
 
@@ -215,15 +217,15 @@ A second run of the same posting reuses the cache: 28.5s and $0.035 become 3.2s 
 ## Revising a CV
 
 Shorten, rewrite or drop a line, push a term your evidence backs, swap the example, promote a
-project to a full entry, or omit a phrase from the summary. Each revision is a new version that
-passes the same checks, and no free text reaches a model: use the terminal UI, or `revise`.
+project, or omit a summary phrase. Each revision is a new version that passes the same checks,
+and no free text reaches a model. Use the terminal UI, or `revise`.
 
 ## Where things are
 
 Everything of yours is in `~/LazyApply`, readable only by you: `profiles/<name>/` with your facts
 and evidence, `out/<name>/` with the CVs, `jobs/` with pasted postings, and `.env` with your key.
-Keep one profile per kind of role: `init --profile <name>` adds one, `profile use <name>` sets the
-default. In this repository, the engine is in `core/` and the sample in `data/example/`.
+One profile per kind of role: `init --profile <name>` adds one, `profile use <name>` sets the
+default. In this repository: the engine in `core/`, the sample in `data/example/`.
 **Want the details?** [docs/how-it-works.md](docs/how-it-works.md) covers the evidence format,
 retrieval scores, evals, cost, and every design decision.
 

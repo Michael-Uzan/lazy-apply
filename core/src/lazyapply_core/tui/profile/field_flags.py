@@ -14,9 +14,8 @@ nothing here outlives a card.
 from __future__ import annotations
 
 from rich.text import Text
-from textual.containers import VerticalScroll
 from textual.widget import Widget
-from textual.widgets import Input, Static
+from textual.widgets import Static
 
 BAD = "bad"
 """The class that draws the red border (CSS lives on the screen)."""
@@ -26,11 +25,11 @@ ERROR_CLASS = "field-error"
 from this constant."""
 
 
-def _message_id(box: Input) -> str:
+def _message_id(box: Widget) -> str:
     return f"err-{box.id}"
 
 
-def flag(box: Input, message: str) -> None:
+def flag(box: Widget, message: str) -> None:
     """Make ``box`` red and put ``message`` under it, replacing an older message.
 
     The parent is checked first, so a border never appears without its message."""
@@ -45,7 +44,7 @@ def flag(box: Input, message: str) -> None:
         holder.mount(Static(Text(message), id=_message_id(box), classes=ERROR_CLASS), after=box)
 
 
-async def unflag(box: Input) -> None:
+async def unflag(box: Widget) -> None:
     """Take the red border and the message off ``box``, returning once the message is gone.
 
     Awaited for the reason ``clear_flags`` is: a ``flag`` right after a merely
@@ -55,11 +54,11 @@ async def unflag(box: Input) -> None:
         await box.parent.query(f"#{_message_id(box)}").remove()
 
 
-async def clear_flags(tab: VerticalScroll) -> None:
-    """Unflag every box in ``tab``, and return only once the messages are gone.
+async def clear_flags(tab: Widget) -> None:
+    """Unflag every ``Input`` and ``TextArea`` in ``tab``, returning once the messages are gone.
 
     ``remove`` merely schedules; a ``flag`` straight after would update a message
     the pending removal then deleted, leaving a red box with no sentence."""
-    for box in tab.query(Input).results(Input):
+    for box in tab.query(f".{BAD}"):
         box.remove_class(BAD)
     await tab.query(f".{ERROR_CLASS}").remove()

@@ -14,8 +14,9 @@ from textual.app import App
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
-from lazyapply_core.tui.profile.screen import ProfileScreen
+from lazyapply_core.tui.profile.screen import ProfileSaved, ProfileScreen
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
+from lazyapply_core.tui.reload import FilesChecked, Reloaded, ReloadFailed, ReloadRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Revised, Reviser
 from lazyapply_core.tui.session import Session, retuned
@@ -35,6 +36,7 @@ class LazyApplyApp(App[None]):
         self.background = Background(self)
         self.queue = QueueRunner(self.background, session)
         self.reviser = Reviser(self.background, session)
+        self.reloads = ReloadRunner(self.background, session)
         self.register_theme(AURORA)
         self.theme = AURORA.name
 
@@ -61,12 +63,30 @@ class LazyApplyApp(App[None]):
     def on_settings_changed(self, message: SettingsChanged) -> None:
         """One new session for everything that starts from now on. A posting
         or a move already running keeps the one it started with."""
-        session = retuned(self.session, message.settings)
+        self._hand_over(retuned(self.session, message.settings))
+
+    def on_profile_saved(self, message: ProfileSaved) -> None:
+        self.reloads.request(self.session)
+
+    def on_files_checked(self, message: FilesChecked) -> None:
+        self.reloads.request(self.session)
+
+    def on_reloaded(self, message: Reloaded) -> None:
+        """Settings changed during the reload are kept; a waiting posting may start now."""
+        self._hand_over(retuned(message.session, self.session.settings))
+        self.reloads.finished(self.session)
+        self.queue.kick()
+
+    def on_reload_failed(self, message: ReloadFailed) -> None:
+        self.reloads.failed(self.session)
+        self.notify(message.text, severity="warning", markup=False)
+
+    def _hand_over(self, session: Session) -> None:
         self.session = session
         self.queue.use(session)
         self.reviser.use(session)
         for screen in self.screen_stack:
-            if isinstance(screen, DashboardScreen):
+            if isinstance(screen, DashboardScreen | ProfileScreen):
                 screen.use(session)
 
     def on_queue_changed(self, message: QueueChanged) -> None:

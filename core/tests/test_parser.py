@@ -119,6 +119,34 @@ class TestFailsLoudly:
         with pytest.raises(ParseError, match="empty body"):
             parse(doc, "evidence/x.md")
 
+    def test_an_empty_block_names_its_heading_line(self) -> None:
+        """Catches line numbers counted from the body, not the file: the front matter's
+        lines would be missing and the owner would look at the wrong heading."""
+        text = "---\ncompany: Acme\n---\n\n## First\nprose\n\n## Empty\n"
+        with pytest.raises(ParseError, match=r"x\.md line 8: block 'Empty' has an empty body"):
+            parse_evidence(text, source_file="x.md")
+
+    def test_a_duplicate_title_names_the_line_of_the_second_heading(self) -> None:
+        """Catches an error that names the first heading, or no line: the owner
+        would open the wrong block and find nothing to fix."""
+        text = "---\ncompany: X\n---\n\n## Same\nOne.\n\n## Same\nTwo.\n"
+        with pytest.raises(ParseError, match=r"x\.md line 8: duplicate block title"):
+            parse_evidence(text, source_file="x.md")
+
+    def test_a_title_with_no_slug_characters_names_its_line(self) -> None:
+        """Catches a slug failure that escapes as a bare ValueError with no
+        file or line, which the CLI would show as a traceback."""
+        text = "---\ncompany: X\n---\n\n## Fine\nOne.\n\n## ???\nTwo.\n"
+        with pytest.raises(ParseError, match=r"x\.md line 8: .*no usable characters"):
+            parse_evidence(text, source_file="x.md")
+
+    def test_an_unclosed_words_block_is_refused_with_its_line(self) -> None:
+        """Catches a block that only matches when closed: a hand edit that lost `-->`
+        would put the owner's notes into the embedded text."""
+        text = "---\ncompany: X\n---\n\n## S\nPara.\n<!-- your words\nproblem: secret\n"
+        with pytest.raises(ParseError, match=r"x\.md line 5: block 'S' .*no closing -->"):
+            parse_evidence(text, source_file="x.md")
+
     def test_rejects_invalid_date_in_front_matter(self) -> None:
         doc = "---\ncompany: X\nstart: 2022-13\n---\n\n## Block\nProse.\n"
         with pytest.raises(ParseError, match="2022-13"):
@@ -232,3 +260,67 @@ class TestProjectHeaderFacts:
         and sort before every real one."""
         with pytest.raises(ParseError, match="year"):
             self.parse_project(PROJECT_DOC.replace("year: 2026", "year: 26"))
+
+
+class TestWordsBlock:
+    def test_the_words_block_is_never_embedded(self) -> None:
+        """Catches a parser that strips only the tags line: the raw notes would be
+        searched and cited, the thing approach A exists to prevent."""
+        text = (
+            "---\ncompany: Acme\n---\n\n## S\ntags: [x]\n\nPara.\n\n"
+            "<!-- your words\ntemplate: t\nproblem: secret notes\nwritten: h\n-->\n"
+        )
+        (ev,) = parse_evidence(text, source_file="a.md")
+        assert "secret" not in ev.composed_text and ev.body == "Para."
+
+    def test_a_story_that_is_only_a_words_block_has_an_empty_body(self) -> None:
+        """Catches checking emptiness before the block is removed: a story with
+        notes but no paragraph would embed nothing and pass."""
+        text = "---\ncompany: Acme\n---\n\n## S\n<!-- your words\ntemplate: t\n-->\n"
+        with pytest.raises(ParseError, match="empty body"):
+            parse_evidence(text, source_file="a.md")
+
+    def test_every_words_block_is_removed_not_just_the_first(self) -> None:
+        """Catches stripping only the first block: a second one, from a paste or a
+        merge, would be searched and cited."""
+        block = "<!-- your words\ntemplate: t\nproblem: {}\nwritten: h\n-->\n"
+        text = (
+            f"---\ncompany: X\n---\n\n## S\nPara.\n\n{block.format('one')}\n{block.format('two')}"
+        )
+        (ev,) = parse_evidence(text, source_file="x.md")
+        assert "one" not in ev.composed_text and "two" not in ev.composed_text
+
+
+def test_a_crlf_files_titles_carry_no_carriage_return() -> None:
+    """Catches a heading pattern that leaves the CR in the title: it would reach
+    the screen, the id and every comparison against a title typed by hand."""
+    text = "---\r\ncompany: A\r\n---\r\n\r\n## One\r\nFirst.\r\n\r\n## Two\r\nSecond.\r\n"
+    parsed = parse_evidence(text, source_file="a.md")
+    assert [ev.title for ev in parsed] == ["One", "Two"]
+
+
+@pytest.mark.parametrize(
+    ("front", "word"),
+    [("company: '!!!'", "company"), ("kind: project\nname: '???'", "name")],
+)
+def test_a_company_or_name_with_no_slug_is_a_parse_error(front: str, word: str) -> None:
+    """Catches a bare ValueError escaping the parser: every caller catches
+    ParseError for 'something is wrong in this file', so a company of
+    punctuation would crash a screen instead of being reported."""
+    text = f"---\n{front}\n---\n\n## Story\n\nSome prose here.\n"
+
+    with pytest.raises(ParseError, match=rf"odd\.md.*{word}"):
+        parse_evidence(text, source_file="odd.md")
+
+
+def test_a_tags_line_in_a_crlf_file_is_read_as_tags() -> None:
+    """Catches a tags pattern that stops at ``\\r``: a file saved with Windows line endings
+    would parse with no tags, and the tags line would leak into the prose and the text that
+    is embedded."""
+    text = "---\r\ncompany: A\r\nrole: B\r\nstart: 2020-01\r\nend: present\r\n---\r\n\r\n"
+    text += "## One\r\ntags: [react, css]\r\n\r\nFirst.\r\n"
+
+    story = parse_evidence(text, source_file="a.md")[0]
+
+    assert story.tags == ("react", "css")
+    assert "tags:" not in story.body and "\r" not in "".join(story.tags)

@@ -1,0 +1,53 @@
+"""Builders shared by the evidence tab's pilot tests: a story written through the real templates
+and writer, the list's row texts, and picking a row. Imported by bare module name."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from textual.pilot import Pilot
+
+from lazyapply_core.ingest.words import Words
+from lazyapply_core.stories.file import Story, read_story_file, save_story, stamped
+from lazyapply_core.stories.templates import render, template_by_slug
+from lazyapply_core.tui.profile.evidence_list import EvidenceList
+from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
+from lazyapply_core.tui.profile.screen import ProfileScreen
+
+ANSWERS = {
+    "problem": "every team built its own buttons",
+    "what you did": "listed every variant and built shared components",
+    "tools": "react, storybook",
+    "role": "I led it",
+    "result": "30 variants became 6",
+    "tested how": "",
+}
+TITLE = "Design-system rebuild"
+
+
+def add_templated(profile_path: Path) -> Path:
+    """A story written through the real templates and writer, appended to northwind.md."""
+    path = profile_path.parent / "evidence" / "northwind.md"
+    template = template_by_slug("high-impact-work")
+    assert template is not None
+    paragraph, tags = render(template, ANSWERS)
+    story = stamped(Story(TITLE, tags, paragraph, Words(template.slug, dict(ANSWERS), "")))
+    save_story(path, story, replacing=None, expected=read_story_file(path).fingerprint)
+
+    return path
+
+
+def titles(screen: ProfileScreen) -> list[str]:
+    options = screen.query_one(EvidenceList)
+
+    return [str(options.get_option_at_index(i).prompt) for i in range(options.option_count)]
+
+
+async def pick(pilot: Pilot[None], screen: ProfileScreen, title: str) -> EvidenceTab:
+    rows = screen.query_one(EvidenceList)
+    index = next(i for i, text in enumerate(titles(screen)) if title in text)
+    rows.highlighted = index
+    rows.action_select()
+    await pilot.pause()
+
+    return screen.query_one(EvidenceTab)

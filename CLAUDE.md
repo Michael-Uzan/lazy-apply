@@ -38,7 +38,11 @@ core/src/lazyapply_core/
   hashing.py      the two hashes: evidence content, and role identity
   domain/         pure types. Imports no sibling package, touches no network
   ingest/         evidence markdown -> blocks -> Evidence, profile loading, open_store (a store ready
-                  to search)
+                  to search). front_matter.py, blocks.py, errors.py read a file by what they see;
+                  words.py is the `your words` block, a story's raw answers search never reads
+  stories/        write one story: file.py (read, save, add, delete, fingerprint), templates.py and
+                  story_templates/ (High-impact work, Side project), sync.py (positions <-> evidence
+                  front matter kept in step)
   llm/            who answers a model call: build_client picks claude -p (ClaudeCodeClient,
                   isolated from the user's Claude Code settings, thinking off) or the SDK
   embed/          Embedder protocol, Voyage client, content-hash cache
@@ -67,14 +71,17 @@ core/src/lazyapply_core/
   tui/            Textual screens: dashboard, paste, fit result, failed, review/, settings (`s`;
                   settings_menu.py holds its words and parsing, no widgets; folder_picker.py
                   is Finder's window for the output folder, macOS only), profile/ (`f` hard facts,
-                  `v` evidence: screen.py, facts_tab.py, field_flags.py marks a bad field: a red
-                  box and the message under it; facts_menu.py holds the words and parsing,
-                  no widgets; a new user with no evidence lands on hard facts). A saved setting is
-                  SettingsChanged to the app, which hands a retuned session (nothing reloaded) to
-                  the queue, the reviser and the dashboard, from the next posting on. queue.py runs
-                  the jobs, reviser.py the moves, both on background.py's threads, which a quit drops.
-                  Screens decide nothing the service or the state table decides. Text from a posting
-                  or a model reaches a widget through theme.styled or markup=False, never as markup
+                  `v` evidence: screen.py, facts_tab.py, facts_save.py, evidence_*.py (list, form,
+                  menu, writes), story_targets.py, template_picker.py, field_flags.py marks a
+                  bad field: a red box and the message under it; facts_menu.py holds the words
+                  and parsing, no widgets; a new user with no evidence lands on hard facts). A
+                  saved setting is SettingsChanged to the app, which hands a retuned session
+                  (nothing reloaded) to the queue, the reviser and the dashboard, from the next
+                  posting on. queue.py runs the jobs, reviser.py the moves, both on
+                  background.py's threads, which a quit drops. reload.py swaps in the reloaded
+                  profile and evidence after a save. Screens decide nothing the service or the
+                  state table decides. Text from a posting or a model reaches a widget through
+                  theme.styled or markup=False, never as markup
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service
@@ -145,5 +152,7 @@ own spec and gates:
 4. Dropped, 2026-12-27: an `inbox/` batch run. The paste queue already runs a round of 10-15
    postings unattended, and a drop folder would only be a second way to add jobs
 5. Profile screen, slice 1 — built (`profile_file.py`, `tui/profile/`): every hard fact in
-   `profile.json` edited from the TUI with no model; evidence tab read-only. Next slices edit evidence
+   `profile.json` edited from the TUI with no model. Slice 2 — built (`stories/`, `ingest/words.py`,
+   `tui/profile/evidence_*`, `tui/reload.py`): the evidence tab writes, changes and deletes stories
+   from templates, keeps positions in step, reloads live. Next slices polish evidence with a model
 6. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

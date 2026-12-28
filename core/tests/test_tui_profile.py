@@ -12,6 +12,7 @@ from textual.widgets import Button
 from lazyapply_core.compose.render.assemble import contact_items
 from lazyapply_core.domain import MAX_LINKS
 from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.facts_menu import BANNER, form_from
 from lazyapply_core.tui.profile.facts_tab import _preview
 from lazyapply_core.tui.profile.screen import ProfileScreen
@@ -86,16 +87,22 @@ def test_stack_chips_add_on_enter_and_remove_on_click(tmp_path: Path) -> None:
 
 def test_a_position_without_evidence_is_flagged(tmp_path: Path) -> None:
     """Catches a screen that flags nothing, or flags from the file as opened
-    instead of from the saved profile, so a renamed company stays unwarned."""
+    instead of from the saved profile, so a position added since stays unwarned.
+    (A renamed company is not flagged: its file follows it, see test_tui_profile_sync.)"""
 
     async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
         flag = "no evidence file for this job yet"
         assert flag not in shown(screen)
-        field(screen, "f-positions-0-company").value = "Northwind Traders"
+        screen.query_one("#add-positions", Button).press()
+        await pilot.pause()
+        field(screen, "f-positions-2-company").value = "Brand New Traders"
+        field(screen, "f-positions-2-title").value = "Engineer"
+        field(screen, "f-positions-2-start").value = "2024-01"
+        field(screen, "f-positions-2-end").value = "present"
         await pilot.press("ctrl+s")
         await pilot.pause()
         assert shown(screen).count(flag) == 1
-        assert "Northwind Traders" in field(screen, "f-positions-0-company").value
+        assert "Brand New Traders" in field(screen, "f-positions-2-company").value
 
     on_profile(tmp_path, scenario)
 
@@ -135,19 +142,21 @@ def test_the_banner_says_no_ai(tmp_path: Path) -> None:
     on_profile(tmp_path, scenario)
 
 
-def test_the_evidence_tab_lists_files_and_reveals_the_folder(tmp_path: Path) -> None:
+def test_the_evidence_tab_lists_stories_and_reveals_the_folder(tmp_path: Path) -> None:
     """Catches an evidence tab whose `o` opens profile.json, and one that lists
-    nothing: the user would not know what the folder holds."""
+    nothing: with no story picked, `o` has no file to open and must show the
+    folder."""
 
     async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
         await pilot.press("2")
         await pilot.pause()
         text = shown(screen)
-        assert "northwind.md" in text
-        assert (
-            "Editing stories comes next. Press o to open the evidence folder; "
-            "new files are read the next time lazyapply starts."
-        ) in text
+        assert "Editing stories comes next" not in text
+        options = screen.query_one(EvidenceList)
+        assert any(
+            "Orchid Labs" in str(options.get_option_at_index(i).prompt)
+            for i in range(options.option_count)
+        )
         await pilot.press("o")
 
     opener = on_profile(tmp_path, scenario)
@@ -209,19 +218,5 @@ def test_a_placeholder_is_dimmer_than_a_value(tmp_path: Path) -> None:
         area_style = area.get_component_rich_style("text-area--placeholder")
         assert Color.from_rich_color(area_style.color).hex == placeholder.hex
         assert blank.placeholder == "e.g. Northwind Trading"
-
-    on_profile(tmp_path, scenario)
-
-
-def test_ctrl_s_on_the_evidence_tab_says_there_is_nothing_to_save(tmp_path: Path) -> None:
-    """Catches a save key that does nothing on the evidence tab and says
-    nothing: the owner would think the press was lost."""
-
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
-        await pilot.press("2")
-        await pilot.pause()
-        await pilot.press("ctrl+s")
-        await pilot.pause()
-        assert "nothing to save on this tab" in [note.message for note in screen.app._notifications]
 
     on_profile(tmp_path, scenario)

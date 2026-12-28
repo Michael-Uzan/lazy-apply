@@ -266,13 +266,15 @@ def test_what_is_not_settings_is_one_sentence(text: str | bytes, _own_home: Path
 def test_the_message_names_the_place_the_value_came_from(
     _own_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Catches sending someone to ``.env`` for a value that is not in it."""
+    """Catches sending someone to ``.env`` for a value that is not in it, and
+    a message that echoes the bad value. The path is cut out before looking
+    for it, because a temporary folder can be called ``pytest-1199``."""
 
     def message() -> str:
         with pytest.raises(BadSettings) as caught:
             load_settings()
         assert str(caught.value).startswith("max_years_back: ")
-        assert "99" not in str(caught.value)
+        assert "99" not in str(caught.value).replace(str(_own_home), "")
 
         return str(caught.value)
 

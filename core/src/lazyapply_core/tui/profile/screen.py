@@ -12,9 +12,8 @@ builds on. Between reading and saving the file may still change, which is what
 the fingerprint is for; the answer to a refused save is ``ctrl+r``, never an
 overwrite.
 
-A save applies from the next launch: the running session keeps the profile it
-started with, the same stance the settings screen takes for what a running
-posting uses.
+A save applies from the next posting: the screen posts ``ProfileSaved`` and the app
+reloads (``tui/reload.py``); a posting already running keeps what it started with.
 """
 
 from __future__ import annotations
@@ -25,19 +24,18 @@ from rich.markup import escape
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical
+from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import OptionList, Static
 
 from lazyapply_core.domain import Profile
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.profile import load_profile, unmatched_positions
-from lazyapply_core.profile_file import (
-    ProfileChangedError,
-    fingerprint,
-    save_profile,
-)
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.profile_file import fingerprint
 from lazyapply_core.tui.confirm import Confirm
+from lazyapply_core.tui.profile.evidence_list import EvidenceList
+from lazyapply_core.tui.profile.evidence_pane import EvidencePane
 from lazyapply_core.tui.profile.facts_menu import (
     BANNER,
     HELP,
@@ -46,22 +44,24 @@ from lazyapply_core.tui.profile.facts_menu import (
     form_from,
     to_profile,
 )
+from lazyapply_core.tui.profile.facts_save import Saving, save_facts, unmatched_companies
 from lazyapply_core.tui.profile.facts_tab import FactsTab
 from lazyapply_core.tui.profile.field_flags import ERROR_CLASS
+from lazyapply_core.tui.profile.help import help_markup
+from lazyapply_core.tui.reload import FilesChecked
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import PALETTE, styled
 
-KEYS = "1 facts   2 evidence   ctrl+s save   o open file   ctrl+r reload   esc back"
-"""The key line at the foot of the screen; every binding the screen has, in one place."""
+KEYS_FACTS = "1 facts   2 evidence   ctrl+s save   o open file   ctrl+r reload   esc back"
+"""The key line on the facts tab; every binding the tab has, in one place."""
 
-SAVED = "saved, used from the next launch"
-"""Said after a save: the running session keeps the profile it started with."""
-
-EVIDENCE_NOTE = (
-    "Editing stories comes next. Press o to open the evidence folder; "
-    "new files are read the next time lazyapply starts."
+KEYS_EVIDENCE = (
+    "1 facts   2 evidence   a add   D delete   ctrl+s save   o open file   ctrl+r reload   esc back"
 )
-"""The evidence tab's only help: files are listed, not edited, and read at start-up."""
+"""The key line on the evidence tab; every binding the tab has, in one place."""
+
+SAVED = "saved, used from the next posting"
+"""Said after a save: the running session keeps the profile it started with."""
 
 RELOADED = "profile.json changed on disk; the form shows it now"
 """Said when a clean form was reread because the file moved under it."""
@@ -74,10 +74,14 @@ CHANGED_WHILE_TYPING = (
 LEAVE_QUESTION = "leave without saving?"
 """Asked on esc when the form differs from what the file says."""
 
-NOTHING_TO_SAVE = "nothing to save on this tab"
-"""What ctrl+s says on the evidence tab, where there is no form."""
+DELETED = "story deleted"
+"""Said after a story is deleted from the evidence tab."""
 
 Tab = Literal["facts", "evidence"]
+
+
+class ProfileSaved(Message):
+    """Something in the profile or the evidence was written; the app may reload what it holds."""
 
 
 class ProfileScreen(Screen[None]):
@@ -95,7 +99,7 @@ class ProfileScreen(Screen[None]):
     #form-slot { width: 1fr; padding: 0 2; }
     FactsTab { height: 1fr; }
     #help { width: 36; padding: 0 2; background: $c-side-panel; }
-    #evidence { height: 1fr; padding: 1 2; }
+    #evidence { height: 1fr; }
     .section { margin-top: 2; }
     ProfileScreen Input, ProfileScreen TextArea { background: $c-bars; }
     ProfileScreen Input > .input--placeholder,
@@ -119,6 +123,8 @@ class ProfileScreen(Screen[None]):
         Binding("1", "tab('facts')", show=False),
         Binding("2", "tab('evidence')", show=False),
         Binding("ctrl+s", "save", show=False, priority=True),
+        Binding("a", "add", show=False),
+        Binding("D", "delete", show=False),
         Binding("o,ctrl+o", "open", show=False),
         Binding("ctrl+r", "reload", show=False),
         Binding("escape", "back", show=False),
@@ -143,15 +149,19 @@ class ProfileScreen(Screen[None]):
         with Horizontal(id="body"):
             yield OptionList(*(each.title for each in SECTIONS), id="nav")
             yield Vertical(id="form-slot")
-            yield Static(styled(_help_markup()), id="help")
-            yield VerticalScroll(
-                Static(EVIDENCE_NOTE, id="evidence-note", markup=False), id="evidence"
+            yield Static(styled(help_markup(HELP["facts"])), id="help")
+            yield EvidencePane(
+                self._session.settings.evidence_dir,
+                lambda: self._profile or self._session.profile,
+                self._session.settings.profile_path,
+                id="evidence",
             )
-        yield Static(KEYS, id="keys", markup=False)
+        yield Static(KEYS_FACTS, id="keys", markup=False)
 
     async def on_mount(self) -> None:
         await self._read()
         self._draw_tab()
+        await self.query_one(EvidencePane).reload()
         # ``o`` launches an editor and pushes nothing, so no screen ever resumes; the
         # terminal regaining focus is the only sign the owner is back.
         self.watch(self.app, "app_focus", self._focus_changed)
@@ -189,9 +199,12 @@ class ProfileScreen(Screen[None]):
         )
 
     def _unmatched(self, profile: Profile) -> list[str]:
-        missing = unmatched_positions(profile, self._session.evidence.values())
+        return unmatched_companies(
+            profile, self._session.settings.evidence_dir, self._session.evidence
+        )
 
-        return [position.company for position in missing]
+    def use(self, session: Session) -> None:
+        self._session = session
 
     async def on_screen_resume(self) -> None:
         """A screen pushed over this one was popped."""
@@ -199,7 +212,13 @@ class ProfileScreen(Screen[None]):
             await self._check_file()
 
     async def _check_file(self) -> None:
-        """Back from the editor. Reread if the file moved, unless that would drop typing."""
+        """Back from the editor: look at both files the screen shows."""
+        self.post_message(FilesChecked())
+        await self._check_profile_file()
+        await self.query_one(EvidencePane).check_files()
+
+    async def _check_profile_file(self) -> None:
+        """Reread ``profile.json`` if it moved, unless that would drop typing."""
         try:
             same = fingerprint(self._session.settings.profile_path) == self._print
         except OSError:
@@ -234,19 +253,27 @@ class ProfileScreen(Screen[None]):
         opener = self._session.opener
         if self._tab == "facts":
             opener.open(self._session.settings.profile_path)
+            return
+        target = self.query_one(EvidencePane).open_target()
+        if target is not None:
+            opener.open(target)
         else:
             opener.reveal(self._session.settings.evidence_dir)
 
     async def action_reload(self) -> None:
+        if self._tab == "evidence":
+            await self.query_one(EvidencePane).reload()
+            return
         self._say("")
         await self._read()
 
     def action_back(self) -> None:
-        if self.focused is not None:
+        if self.focused is not None and not isinstance(self.focused, EvidenceList):
             self.set_focus(None)
             return
         tab = self._form_anywhere()
-        if tab is None or self._profile is None or tab.values() == self._shown():
+        facts_clean = tab is None or self._profile is None or tab.values() == self._shown()
+        if facts_clean and not self.query_one(EvidencePane).dirty():
             self.app.pop_screen()
             return
 
@@ -258,7 +285,7 @@ class ProfileScreen(Screen[None]):
 
     async def action_save(self) -> None:
         if self._tab != "facts":
-            self.notify(NOTHING_TO_SAVE, markup=False)
+            await self.query_one(EvidencePane).save()
             return
         tab = self._form()
         if tab is None or self._profile is None:
@@ -269,20 +296,37 @@ class ProfileScreen(Screen[None]):
             self._say(result.message)
             self._saying_field = result.field
             return
-        try:
-            self._print = save_profile(
-                self._session.settings.profile_path, result, expected=self._print
-            )
-        except ProfileChangedError as exc:
-            self._say(f"{exc}. Press ctrl+r to reload.")
-            return
-        except OSError as exc:
-            self._say(f"not saved: {exc}")
-            return
+        await save_facts(
+            self.app,
+            Saving.of(
+                self._session.settings, self._profile, result, tab.position_origins(), self._print
+            ),
+            say=self._say,
+            done=lambda print_: self._saved(tab, result, print_),
+        )
+
+    async def _saved(self, tab: FactsTab, result: Profile, print_: str) -> None:
+        """The group landed: show the new facts and follow the evidence files."""
+        self._print = print_
         self._profile = result
-        self._say("")
         await tab.load(form_from(result), self._unmatched(result))
+        await self.query_one(EvidencePane).check_files()
         self.notify(SAVED, markup=False)
+        self.post_message(ProfileSaved())
+
+    async def action_add(self) -> None:
+        if self._tab == "evidence":
+            await self.query_one(EvidencePane).add()
+
+    async def action_delete(self) -> None:
+        if self._tab == "evidence":
+            await self.query_one(EvidencePane).delete()
+
+    def on_evidence_pane_written(self, event: EvidencePane.Written) -> None:
+        """A story was saved or deleted: say so, and tell the app."""
+        event.stop()
+        self.notify(SAVED if event.kind == "saved" else DELETED, markup=False)
+        self.post_message(ProfileSaved())
 
     # -- drawing ---------------------------------------------------------------
 
@@ -314,6 +358,7 @@ class ProfileScreen(Screen[None]):
             self.query_one(widget).display = facts
         self.query_one("#status").display = facts
         self.query_one("#evidence").display = not facts
+        self.query_one("#keys", Static).update(Text(KEYS_FACTS if facts else KEYS_EVIDENCE))
         on, off = f"[b {PALETTE['accent']}]", f"[{PALETTE['muted']}]"
         marks = (
             (f"{on}1 Hard facts[/]", f"{off}2 Evidence[/]")
@@ -322,19 +367,4 @@ class ProfileScreen(Screen[None]):
         )
         self.query_one("#tabs", Static).update(styled("   ".join(marks)))
         if not facts:
-            self._list_evidence()
-
-    def _list_evidence(self) -> None:
-        names = sorted(path.name for path in self._session.settings.evidence_dir.glob("*.md"))
-        text = "\n".join(names) + f"\n\n{EVIDENCE_NOTE}" if names else EVIDENCE_NOTE
-        self.query_one("#evidence-note", Static).update(Text(text))
-
-
-def _help_markup() -> str:
-    paragraphs: list[Any] = HELP["facts"].split("\n\n")
-    blocks = []
-    for paragraph in paragraphs:
-        heading, _, rest = paragraph.partition("\n")
-        blocks.append(f"[b {PALETTE['accent']}]{escape(heading)}[/]\n{escape(rest)}")
-
-    return "\n\n".join(blocks)
+            self.query_one(EvidencePane).focus_list()
