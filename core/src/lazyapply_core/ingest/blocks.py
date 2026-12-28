@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from lazyapply_core.ingest.errors import ParseError
 
 _HEADING = re.compile(r"^##[ \t]+(?P<title>.+?)[ \t\r]*$", re.MULTILINE)
-_TAGS_LINE = re.compile(r"^tags:[ \t]*\[(?P<tags>.*?)\][ \t]*$", re.MULTILINE)
+_TAGS_LINE = re.compile(r"^tags:[ \t]*\[(?P<tags>.*?)\][ \t\r]*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)

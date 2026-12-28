@@ -311,3 +311,16 @@ def test_a_company_or_name_with_no_slug_is_a_parse_error(front: str, word: str) 
 
     with pytest.raises(ParseError, match=rf"odd\.md.*{word}"):
         parse_evidence(text, source_file="odd.md")
+
+
+def test_a_tags_line_in_a_crlf_file_is_read_as_tags() -> None:
+    """Catches a tags pattern that stops at ``\\r``: a file saved with Windows line endings
+    would parse with no tags, and the tags line would leak into the prose and the text that
+    is embedded."""
+    text = "---\r\ncompany: A\r\nrole: B\r\nstart: 2020-01\r\nend: present\r\n---\r\n\r\n"
+    text += "## One\r\ntags: [react, css]\r\n\r\nFirst.\r\n"
+
+    story = parse_evidence(text, source_file="a.md")[0]
+
+    assert story.tags == ("react", "css")
+    assert "tags:" not in story.body and "\r" not in "".join(story.tags)

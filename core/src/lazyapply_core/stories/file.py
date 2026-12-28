@@ -112,14 +112,14 @@ def save_story(path: Path, story: Story, *, replacing: str | None, expected: str
         StoryRefusedError: the parser would reject, or misread, the result. Nothing is written.
     """
     text, body_at, parts = _open(path, expected)
-    block_text = _story_text(story)
+    block_text = _in_ending(_story_text(story), text)
     if replacing is None:
         new_text = text + _separator(text) + block_text
         index = len(parts)
     else:
         index = _index_of(parts, replacing, path)
         part = parts[index]
-        tail = "\n" if index + 1 < len(parts) else ""
+        tail = _eol(text) if index + 1 < len(parts) else ""
         new_text = text[: body_at + part.start] + block_text + tail + text[body_at + part.end :]
     _check(path, new_text, story, index, count=len(parts) + (replacing is None))
 
@@ -137,7 +137,7 @@ def delete_story(path: Path, title: str, *, expected: str) -> str | None:
     part = parts[index]
     new_text = text[: body_at + part.start] + text[body_at + part.end :]
     if index + 1 == len(parts):
-        new_text = new_text.rstrip() + "\n"
+        new_text = new_text.rstrip() + _eol(text)
     _check(path, new_text, None, index, count=len(parts) - 1)
 
     return _write(path, new_text)
@@ -165,9 +165,18 @@ def new_story_file(path: Path, front: dict[str, Any], story: Story) -> str:
     return fingerprint_bytes(new_text.encode("utf-8"))
 
 
+def _eol(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def _in_ending(block_text: str, text: str) -> str:
+    """``block_text`` in the line ending ``text`` uses, so a CRLF file stays CRLF throughout."""
+    return block_text.replace("\r\n", "\n").replace("\n", _eol(text))
+
+
 def _separator(text: str) -> str:
     """What the file lacks to end in one blank line, in its own line ending."""
-    eol = "\r\n" if "\r\n" in text else "\n"
+    eol = _eol(text)
     if text.endswith(eol * 2):
         return ""
     if text.endswith(eol):
@@ -228,6 +237,11 @@ def _index_of(parts: list[blocks.Block], title: str, path: Path) -> int:
 
 def _check(path: Path, new_text: str, story: Story | None, index: int, *, count: int) -> None:
     """Refuse text the parser rejects, or reads as something other than ``story``."""
+    bracketed = [tag for tag in story.tags if "]" in tag] if story is not None else []
+    if bracketed:
+        raise StoryRefusedError(
+            "tags", f"Tags: {bracketed[0]!r} has a ']', which a tag cannot hold"
+        )
     try:
         parsed = parse_evidence(new_text, source_file=path.name)
     except ParseError as exc:
@@ -241,7 +255,7 @@ def _check(path: Path, new_text: str, story: Story | None, index: int, *, count:
     got = parsed[index]
     if got.title != story.title:
         raise StoryRefusedError("title", f"{story.title!r} cannot be written as a heading")
-    if got.tags != story.tags or got.body != story.paragraph.strip():
+    if got.tags != story.tags or got.body.replace("\r\n", "\n") != story.paragraph.strip():
         raise StoryRefusedError("paragraph", "the text would not read back as written")
 
 

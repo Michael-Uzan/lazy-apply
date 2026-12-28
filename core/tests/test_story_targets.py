@@ -101,3 +101,15 @@ def test_a_project_needs_a_name_a_four_digit_year_and_a_free_file_name(tmp_path:
     )
     again = new_project(folder, "Lazy Apply", "", "", "")
     assert not isinstance(again, FieldError) and again.front is None
+
+
+def test_a_job_file_with_a_stray_name_is_still_a_job(tmp_path: Path) -> None:
+    """Catches a picker that calls any file with a ``name:`` a project, where ingest and the
+    sync read ``kind:``: the job's stories would be offered under projects."""
+    data = _copy(tmp_path)
+    path = data / "evidence" / "northwind.md"
+    path.write_text(path.read_text().replace("company:", "name: stray\ncompany:", 1))
+    profile = load_profile(data / "profile.json")
+
+    assert [c.label for c in project_choices(data / "evidence")] == ["Lazy Apply"]
+    assert position_choices(data / "evidence", profile)[0].target == path

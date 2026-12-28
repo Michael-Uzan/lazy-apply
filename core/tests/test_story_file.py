@@ -260,3 +260,60 @@ def test_an_unclosed_words_block_in_prose_is_refused_naming_paragraph(tmp_path: 
     with pytest.raises(StoryRefusedError) as raised:
         save_story(path, bad, replacing=sf.stories[0].title, expected=sf.fingerprint)
     assert raised.value.field == "paragraph"
+
+
+@pytest.mark.parametrize("tags", [("a]b",), ("ok", "x]")])
+def test_a_tag_holding_a_bracket_is_refused_naming_tags(
+    tmp_path: Path, tags: tuple[str, ...]
+) -> None:
+    """Catches a refusal blamed on the paragraph: the owner would hunt for a problem in
+    prose that is fine, when the ``]`` they typed in the tags box is what cannot be read
+    back from ``tags: [...]``."""
+    path = _copy_example(tmp_path, "northwind.md")
+    sf = read_story_file(path)
+    before = path.read_bytes()
+    bad = dataclasses.replace(sf.stories[0], tags=tags)
+    with pytest.raises(StoryRefusedError, match=r"\]") as raised:
+        save_story(path, bad, replacing=sf.stories[0].title, expected=sf.fingerprint)
+    assert raised.value.field == "tags"
+    assert path.read_bytes() == before
+
+
+def _crlf_file(tmp_path: Path) -> Path:
+    path = tmp_path / "crlf.md"
+    text = (
+        "---\r\ncompany: A\r\nrole: B\r\nstart: 2020-01\r\nend: present\r\n---\r\n\r\n"
+        "## One\r\nFirst.\r\n\r\n"
+        "## Two\r\nSecond.\r\n\r\n"
+        "## Three\r\nThird.\r\n"
+    )
+    path.write_bytes(text.encode())
+    return path
+
+
+def _no_bare_newline(data: bytes) -> bool:
+    return data.count(b"\n") == data.count(b"\r\n")
+
+
+def test_a_story_written_into_a_crlf_file_keeps_every_line_ending(tmp_path: Path) -> None:
+    """Catches a writer that emits ``\\n`` for the story it writes: the owner's CRLF file
+    would be left with mixed endings, and the editor would flag a change on every line."""
+    path = _crlf_file(tmp_path)
+    sf = read_story_file(path)
+    edited = Story("Two", ("go",), "Line one.\n\nLine two.", None)
+    fingerprint = save_story(path, edited, replacing="Two", expected=sf.fingerprint)
+    assert _no_bare_newline(path.read_bytes())
+    sf = read_story_file(path)
+    save_story(path, Story("Four", (), "Fourth.", None), replacing=None, expected=sf.fingerprint)
+    assert _no_bare_newline(path.read_bytes())
+    assert [s.title for s in read_story_file(path).stories] == ["One", "Two", "Three", "Four"]
+    assert fingerprint
+
+
+def test_a_delete_in_a_crlf_file_keeps_every_line_ending(tmp_path: Path) -> None:
+    """Catches a delete that re-ends the file with a bare ``\\n`` after trimming the last
+    story's trailing blank lines."""
+    path = _crlf_file(tmp_path)
+    sf = read_story_file(path)
+    delete_story(path, "Three", expected=sf.fingerprint)
+    assert _no_bare_newline(path.read_bytes()) and path.read_bytes().endswith(b"Second.\r\n")

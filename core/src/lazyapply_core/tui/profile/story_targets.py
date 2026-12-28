@@ -20,9 +20,10 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from lazyapply_core.domain import Profile
+from lazyapply_core.domain import EvidenceKind, Profile
 from lazyapply_core.domain.links import Link
 from lazyapply_core.ingest import front_matter
+from lazyapply_core.ingest.errors import ParseError
 from lazyapply_core.ingest.slug import slugify
 from lazyapply_core.tui.profile.evidence_menu import READ_ERRORS
 from lazyapply_core.tui.profile.facts_menu import FieldError, is_bare_address
@@ -156,7 +157,10 @@ def _front_of(path: Path) -> dict[str, Any]:
 
 
 def _is_project(front: dict[str, Any]) -> bool:
-    return front.get("kind") == "project" or bool(front.get("name"))
+    try:
+        return front_matter.read_kind(front, "") is EvidenceKind.PROJECT
+    except ParseError:
+        return False
 
 
 def _name_of(path: Path, front: dict[str, Any]) -> str:

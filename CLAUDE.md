@@ -74,13 +74,14 @@ core/src/lazyapply_core/
                   `v` evidence: screen.py, facts_tab.py, facts_save.py, evidence_*.py (list, form,
                   menu, writes), story_targets.py, template_picker.py, field_flags.py marks a
                   bad field: a red box and the message under it; facts_menu.py holds the words
-                  and parsing, no widgets; a new user with no evidence lands on hard facts). A saved setting is
-                  SettingsChanged to the app, which hands a retuned session (nothing reloaded) to
-                  the queue, the reviser and the dashboard, from the next posting on. queue.py runs
-                  the jobs, reviser.py the moves, both on background.py's threads, which a quit drops.
-                  reload.py swaps in the reloaded profile and evidence after a save.
-                  Screens decide nothing the service or the state table decides. Text from a posting
-                  or a model reaches a widget through theme.styled or markup=False, never as markup
+                  and parsing, no widgets; a new user with no evidence lands on hard facts). A
+                  saved setting is SettingsChanged to the app, which hands a retuned session
+                  (nothing reloaded) to the queue, the reviser and the dashboard, from the next
+                  posting on. queue.py runs the jobs, reviser.py the moves, both on
+                  background.py's threads, which a quit drops. reload.py swaps in the reloaded
+                  profile and evidence after a save. Screens decide nothing the service or the
+                  state table decides. Text from a posting or a model reaches a widget through
+                  theme.styled or markup=False, never as markup
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service

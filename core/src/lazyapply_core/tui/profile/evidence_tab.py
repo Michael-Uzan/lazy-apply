@@ -53,7 +53,7 @@ SINGLE_BOX_LINES = 14
 BORDER_ROWS = 2
 """Rows a box needs beyond its template's ``lines``, so the last line is not clipped."""
 
-BOXED_FIELDS = ("title", "paragraph")
+BOXED_FIELDS = ("title", "paragraph", "tags")
 """The refusals that are about one box. Any other (``file``) is about the file, and is said on
 the status line alone: marking a box would send the owner to fix text that is fine."""
 
@@ -190,7 +190,7 @@ class EvidenceTab(VerticalScroll):
         return self._typed_all() != self._baseline
 
     async def flag(self, field: str, message: str) -> None:
-        """Mark the box ``field`` ("title" or "paragraph") names; no box for other fields."""
+        """Mark the box ``field`` names (title, paragraph, tags); no box for other fields."""
         await clear_flags(self)
         box = self._box_for(field)
         if box is not None:
@@ -217,8 +217,8 @@ class EvidenceTab(VerticalScroll):
         if field not in BOXED_FIELDS:
             return None
         if self._template is None or self._story is None or self._story.words is None:
-            return _TITLE_ID if field == "title" else _PARAGRAPH_ID
-        use = "title" if field == "title" else "prose"
+            return {"title": _TITLE_ID, "paragraph": _PARAGRAPH_ID, "tags": _TAGS_ID}[field]
+        use = {"title": "title", "paragraph": "prose", "tags": "tags"}[field]
         for index, each in enumerate(self._template.fields):
             if each.use == use:
                 return _field_id(index)

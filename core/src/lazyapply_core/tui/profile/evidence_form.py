@@ -19,14 +19,39 @@ PICK_ONE = "Pick a story on the left."
 """What the form says before anything is picked."""
 
 
+_BLOCK_LINE = re.compile(r"^(?: {0,3}(?:[-*+]|\d+[.)])[ \t]| {4,}|\t|[ \t]*(?:```|~~~))")
+"""A line that is its own line: a list item, an indented block or a code fence."""
+
+
 def unwrap(paragraph: str) -> str:
     """``paragraph`` with the line breaks inside each paragraph turned into spaces.
 
     A hand-written story is hard-wrapped at the editor's width; in a box of another width that
-    is a ragged column. Blank lines between paragraphs stay."""
-    parts = re.split(r"\n\s*\n", paragraph.strip())
+    is a ragged column. Blank lines between paragraphs stay, and so does a line break before a
+    list item, an indented block or a code fence, and inside a fence: joining those would turn
+    ``- a`` and ``- b`` into one sentence."""
+    out: list[str] = []
+    gap = ""
+    fenced = False
+    for raw in paragraph.strip().splitlines():
+        line = raw.rstrip()
+        fence = line.lstrip().startswith(("```", "~~~"))
+        if fenced:
+            out.append(f"\n{line}")
+            fenced = not fence
+            gap = "\n" if fence else ""
+            continue
+        if not line:
+            gap = "\n\n"
+            continue
+        own_line = _BLOCK_LINE.match(line) is not None
+        text = line if own_line else " ".join(line.split())
+        separator = gap or ("\n" if own_line else " ")
+        out.append(text if not out else separator + text)
+        gap = ""
+        fenced = fence
 
-    return "\n\n".join(" ".join(part.split()) for part in parts)
+    return "".join(out)
 
 
 def find(entry: Entry | None, story_file: StoryFile | None) -> Story | None:

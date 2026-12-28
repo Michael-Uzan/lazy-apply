@@ -577,3 +577,57 @@ def test_a_new_story_whose_file_appeared_meanwhile_says_how_to_go_on(tmp_path: P
         )
 
     on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_a_tag_with_a_bracket_marks_the_tags_box(tmp_path: Path) -> None:
+    """Catches a refusal that blames the paragraph (or no box): the owner typed the ``]`` in
+    the tags box and would look for it in prose that is fine."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        await pick(pilot, screen, DASHBOARD)
+        await _type(pilot, screen, "e-tags", "react, a]b")
+        await pilot.press("ctrl+s")
+        await pilot.pause()
+        assert screen.query_one("#e-tags").has_class(BAD)
+        assert not screen.query_one("#e-paragraph").has_class(BAD)
+        assert "']'" in shown(screen)
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_a_tool_with_a_bracket_marks_the_tools_box_in_a_template(tmp_path: Path) -> None:
+    """Catches a tags box that is looked up by the single-box id only: a templated story has
+    no such box, and the refusal would mark nothing."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        add_templated(path)
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        tab = await pick(pilot, screen, TITLE)
+        template = tab._template
+        assert template is not None
+        index = next(i for i, each in enumerate(template.fields) if each.use == "tags")
+        await _type(pilot, screen, f"e-field-{index}", "a]b")
+        await pilot.press("ctrl+s")
+        await pilot.pause()
+        assert screen.query_one(f"#e-field-{index}").has_class(BAD)
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_a_hand_story_with_a_list_keeps_it_and_is_clean(tmp_path: Path) -> None:
+    """Catches an unwrap that folds ``- a`` / ``- b`` into one line in the box, and a dirty
+    flag that then reads the folding as typing."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = path.parent / "evidence" / "northwind.md"
+        text = file.read_text()
+        marker = "Rebuilt the firm's trading dashboard"
+        file.write_text(text.replace(marker, f"Did:\n- first\n- second\n\n{marker}", 1))
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        tab = await pick(pilot, screen, DASHBOARD)
+        assert tab.query_one("#e-paragraph", TextArea).text.startswith("Did:\n- first\n- second")
+        assert not tab.dirty()
+
+    on_profile(tmp_path, scenario, tab="evidence")
