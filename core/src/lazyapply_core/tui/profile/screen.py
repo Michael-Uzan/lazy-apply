@@ -11,7 +11,7 @@ reloads (``tui/reload.py``); a posting already running keeps what it started wit
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal, cast
 
 from rich.text import Text
 from textual.app import ComposeResult
@@ -20,6 +20,8 @@ from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import Static
 
+from lazyapply_core.service import Deps
+from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.evidence_pane import EvidencePane
@@ -29,11 +31,15 @@ from lazyapply_core.tui.reload import FilesChecked
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import PALETTE, styled
 
+if TYPE_CHECKING:
+    from lazyapply_core.tui.app import LazyApplyApp
+
 KEYS_FACTS = "1 facts   2 evidence   ctrl+s save   o open file   ctrl+r reload   esc back"
 """The key line on the facts tab; every binding the tab has, in one place."""
 
 KEYS_EVIDENCE = (
-    "1 facts   2 evidence   a add   D delete   ctrl+s save   o open file   ctrl+r reload   esc back"
+    "1 facts   2 evidence   p polish   u my words   a add   D delete   ctrl+s save   "
+    "o open file   ctrl+r reload   esc back"
 )
 """The key line on the evidence tab; every binding the tab has, in one place."""
 
@@ -85,6 +91,8 @@ class ProfileScreen(Screen[None]):
         Binding("ctrl+s", "save", show=False, priority=True),
         Binding("a", "add", show=False),
         Binding("D", "delete", show=False),
+        Binding("p", "polish", show=False),
+        Binding("u", "own_words", show=False),
         Binding("o,ctrl+o", "open", show=False),
         Binding("ctrl+r", "reload", show=False),
         Binding("escape", "back", show=False),
@@ -103,6 +111,7 @@ class ProfileScreen(Screen[None]):
             self._session.settings.evidence_dir,
             lambda: facts.profile or self._session.profile,
             self._session.settings.profile_path,
+            self._models,
             id="evidence",
         )
         yield Static(KEYS_FACTS, id="keys", markup=False)
@@ -125,6 +134,11 @@ class ProfileScreen(Screen[None]):
 
     def use(self, session: Session) -> None:
         self._session = session
+
+    def _models(self) -> tuple[Deps, Background]:
+        app = cast("LazyApplyApp", self.app)
+
+        return self._session.deps, app.background
 
     # -- back from somewhere else ----------------------------------------------
 
@@ -173,6 +187,14 @@ class ProfileScreen(Screen[None]):
     async def action_delete(self) -> None:
         if self._tab == "evidence":
             await self._evidence.delete()
+
+    async def action_polish(self) -> None:
+        if self._tab == "evidence":
+            await self._evidence.polish()
+
+    async def action_own_words(self) -> None:
+        if self._tab == "evidence":
+            await self._evidence.use_own_words()
 
     def action_back(self) -> None:
         if self.focused is not None and not isinstance(self.focused, EvidenceList):

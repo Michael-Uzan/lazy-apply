@@ -1,0 +1,91 @@
+"""What a story in the form is sent to be polished as. No screen and no model."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from evidence_fixtures import ANSWERS
+from lazyapply_core.domain import Profile
+from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.ingest.words import Words
+from lazyapply_core.stories.file import Story, stamped
+from lazyapply_core.stories.templates import render, template_by_slug
+from lazyapply_core.tui.profile.evidence_menu import Entry
+from lazyapply_core.tui.profile.polish_flow import request_for
+from service_fixtures import EXAMPLE
+
+
+def _profile() -> Profile:
+    return load_profile(EXAMPLE / "profile.json")
+
+
+def _entry(group: str = "job", heading: str = "Northwind Trading") -> Entry:
+    return Entry(group, heading, Path("x.md"), "T", "", None)  # type: ignore[arg-type]  # a literal
+
+
+def test_a_hand_written_story_sends_its_paragraph_and_tags_in_the_main_field() -> None:
+    """Catches a request built from empty answers for a story with no questions: the
+    paragraph would be lost, and the tags with it."""
+    story = Story("T", ("react", "figma"), "line one\nline two", None)
+
+    request = request_for(story, _entry(), None, _profile())
+
+    assert request.template.slug == "high-impact-work"
+    assert request.answers == {"what you did": "line one line two", "tools": "react, figma"}
+    assert request.job_title == "Senior Full-Stack Engineer"
+
+
+def test_a_hand_edited_story_adds_its_paragraph_after_the_answers_it_kept() -> None:
+    """Catches a paragraph that replaces the old answer, tags listed twice, and an
+    answer under a key the template lacks being dropped."""
+    fields = {"what it does": "tracks", "what you built": "the sync", "tools": "React"}
+    fields["who"] = "friends"
+    story = Story("T", ("react", "sqlite"), "Edited by hand.", Words("side-project", fields, "x"))
+
+    request = request_for(story, _entry("project", "Lazy Apply"), None, _profile())
+
+    assert request.answers["what you built"] == "the sync\nEdited by hand."
+    assert request.answers["tools"] == "React, sqlite"
+    assert request.answers["what it does"] == "tracks" and request.answers["who"] == "friends"
+    assert request.job_title is None
+
+
+def test_a_story_with_questions_sends_its_answers_and_not_its_paragraph() -> None:
+    """Catches the rendered (or polished) paragraph appended to the answers it was made
+    from, which would say everything twice."""
+    template = template_by_slug("high-impact-work")
+    assert template is not None
+    paragraph, tags = render(template, ANSWERS)
+    story = stamped(Story("T", tags, paragraph, Words(template.slug, dict(ANSWERS), "")))
+
+    request = request_for(story, _entry(), None, _profile())
+
+    assert request.answers == ANSWERS
+
+
+def _twice_at_northwind() -> Profile:
+    profile = _profile()
+    current = next(p for p in profile.positions if p.company == "Northwind Trading")
+    older = current.model_copy(update={"title": "Junior Developer"})
+
+    return profile.model_copy(update={"positions": (*profile.positions, older)})
+
+
+def test_two_roles_at_one_company_take_the_role_the_file_names() -> None:
+    """Catches the last position's title winning, often the oldest: "senior" would be
+    refused for work done as a senior."""
+    story = Story("T", (), "p", None)
+    front = {"company": "Northwind Trading", "role": "Senior Full-Stack Engineer"}
+
+    request = request_for(story, _entry(), None, _twice_at_northwind(), front)
+
+    assert request.job_title == "Senior Full-Stack Engineer"
+
+
+def test_two_roles_at_one_company_and_none_in_the_file_is_no_title() -> None:
+    """Catches a guess between two roles, either way round."""
+    story = Story("T", (), "p", None)
+
+    request = request_for(story, _entry(), None, _twice_at_northwind())
+
+    assert request.job_title is None

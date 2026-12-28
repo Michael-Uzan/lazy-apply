@@ -55,6 +55,9 @@ READ_ERRORS = (ParseError, OSError, UnicodeDecodeError)
 """What reading an evidence file may raise: the parser's complaint, the disk, bad bytes. One
 tuple, so the list and the form catch the same things."""
 
+PICK_FIRST = "pick a story on the left, or press a to add one"
+"""What a key that acts on the form says when there is no story in it."""
+
 HELP_EVIDENCE = (
     "What is evidence?\n"
     "Short, true stories of your work. When you check a posting, each requirement is matched "
@@ -65,7 +68,7 @@ HELP_EVIDENCE = (
     "\N{BULLET} every CV bullet. A bullet can only say what a story says\n\n"
     "How to fill in\n"
     "One story = one piece of work. Problem \N{RIGHTWARDS ARROW} what you did \N{RIGHTWARDS ARROW}"
-    " result. Write everything in your own words.\n\n"
+    " result. Write everything in your own words, then p.\n\n"
     "Important\n"
     "\N{BULLET} Missing here = missing from your CV.\n"
     "\N{BULLET} Ten small true stories beat three big vague ones.\n"

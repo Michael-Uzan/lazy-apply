@@ -1,4 +1,5 @@
-"""Writing and deleting one story, and what a refusal is called. No widgets.
+"""Writing and deleting one story, what a refusal is called, and whether a file moved since it
+was read. No widgets.
 
 ``stories.file`` raises three kinds of thing (the file moved, the parser would not read it
 back, the disk said no) and the screen needs one answer to show: a message, and the box it is
@@ -27,9 +28,10 @@ from lazyapply_core.stories.file import (
 from lazyapply_core.tui.profile.evidence_menu import Entry
 from lazyapply_core.tui.profile.template_picker import Pick
 
-STALE_PICK = " already exists; press esc, then a to add the story to it"
+STALE_PICK = " already exists; copy your text, then add the story to it again"
 """Said when a new story's file appeared after the place was chosen: the pick is stale, and
-choosing the place again finds the file and appends to it."""
+choosing the place again finds the file and appends to it. It names no key, because it is read
+on the form and on the polish screen, where ``a`` accepts and leaving drops the draft."""
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,14 @@ class Refused:
 
     message: str
     field: str | None
+
+
+def moved(story_file: StoryFile) -> bool:
+    """True when the file is no longer the one read, or cannot be read."""
+    try:
+        return fingerprint_bytes(story_file.path.read_bytes()) != story_file.fingerprint
+    except OSError:
+        return True
 
 
 def write_story(

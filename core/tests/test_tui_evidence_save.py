@@ -581,9 +581,9 @@ def test_a_new_story_whose_file_appeared_meanwhile_says_how_to_go_on(tmp_path: P
         _project_file(path, "orchid-labs.md")
         await pilot.press("ctrl+s")
         await pilot.pause()
-        assert "orchid-labs.md already exists; press esc, then a to add the story to it" in shown(
-            screen
-        )
+        assert (
+            "orchid-labs.md already exists; copy your text, then add the story to it again"
+        ) in shown(screen)
 
     on_profile(tmp_path, scenario, tab="evidence")
 
