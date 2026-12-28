@@ -16,6 +16,8 @@
 - Over the ceiling and genuinely owing a split: `compose/quota.py` (213) and
   `evals/runner.py` (205). Dense logic in both — the rank taper, the eval loop — so length
   really does track difficulty. Don't add to these without splitting.
+- Also owing a split: `tui/profile/screen.py` (220, measured). It wires two tabs, the save
+  flows and the reload hooks; the next change to it splits first.
 - Over the ceiling and fine, by the rule above: `compose/nodes.py` (nine thin node
   functions, no shared state beyond `ComposeState`, each delegating to something unit-tested
   elsewhere; splitting means nine 25-line modules behind a barrel, or an arbitrary cut).

@@ -59,6 +59,23 @@ so the whole test suite runs with no key and no database.
 `kind: project` and `name` are required. `year`, `tagline` and `links` are
 optional.
 
+## Stories written in the TUI
+
+On the evidence tab (`v`), `a` writes a story from a template: you answer a few
+questions and the story is the paragraph they make. The file keeps your answers
+in a comment under the story:
+
+```
+<!-- your words
+template: High-impact work
+...
+-->
+```
+
+Search never reads that comment, so your notes are never cited. Edit the file by
+hand whenever you like: it is kept as you left it. A story whose paragraph you
+changed by hand opens as one box, not as the template's fields.
+
 ## Add your jobs to profile.json
 
 Job titles and dates on the CV come from `profile.json`, never from a model. Every
@@ -93,5 +110,6 @@ lazyapply profile show
 lazyapply search "react"
 ```
 
-The first two need no key. Edits count from the next command you run. The TUI
-reads evidence when it opens, so reopen it after an edit.
+The first two need no key. Edits count from the next command you run. A save in
+the TUI counts from the next posting. After editing a file by hand, press
+`ctrl+r` on the profile screen to reload it.
