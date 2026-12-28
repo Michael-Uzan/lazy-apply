@@ -35,14 +35,14 @@ NO_POSITION = "no matching position in hard facts"
 """Said of a job file whose company is none of the profile's positions."""
 
 NO_EVIDENCE = "no evidence yet: press a"
-"""Said of a position with no file; ``a`` (new story) arrives in the next task."""
+"""Said of a position with no file."""
 
 BROKEN_FILE_FIX = "Fix the file, then press ctrl+r (o opens it)."
 """What to do about a file that does not parse."""
 
 NOTE_HAND_EDITED = (
-    "edited outside lazyapply. Your old answers are kept until you polish; then this text "
-    "replaces them"
+    "edited outside lazyapply. Your old answers are kept until you accept a "
+    "polish; then this text replaces them"
 )
 """Above the single box of a story whose paragraph or tags no longer match its answers."""
 

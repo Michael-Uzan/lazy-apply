@@ -14,7 +14,8 @@ from textual.app import App
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
-from lazyapply_core.tui.profile.polish_screen import Polished, PolishScreen
+from lazyapply_core.tui.profile.polish_call import Polished
+from lazyapply_core.tui.profile.polish_screen import PolishScreen
 from lazyapply_core.tui.profile.screen import ProfileSaved, ProfileScreen
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
 from lazyapply_core.tui.reload import FilesChecked, Reloaded, ReloadFailed, ReloadRunner

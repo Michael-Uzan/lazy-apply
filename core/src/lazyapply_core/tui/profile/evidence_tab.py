@@ -19,7 +19,9 @@ title yet has the same ``values()`` whatever is typed in its paragraph.
 
 ``fill`` puts in what was answered on the polish screen, unsaved. A story shown as one box has
 nowhere to hold an answer, so it is redrawn as its template's questions with the paragraph in
-the main one, and counts as typed: ctrl+s then writes every word of it.
+the main one, and counts as typed: ctrl+s then writes every word of it. One edited in its file
+keeps its one box, with the answers added to the text: as questions it would hold the edit in
+place of its old answers, and a save would drop those with no polish accepted.
 
 Text from a file reaches a widget as a value or a ``Text``, never as markup.
 """
@@ -34,7 +36,7 @@ from textual.containers import VerticalScroll
 from textual.widgets import Input, Static, TextArea
 
 from lazyapply_core.ingest.words import Words
-from lazyapply_core.stories.file import Story, StoryFile, stamped
+from lazyapply_core.stories.file import Story, StoryFile, hand_edited, stamped
 from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.stories.templates import StoryTemplate, render
 from lazyapply_core.tui.profile.evidence_boxes import (
@@ -58,10 +60,7 @@ from lazyapply_core.tui.profile.evidence_form import (
     unwrap,
     where_line,
 )
-from lazyapply_core.tui.profile.evidence_menu import (
-    NOTE_NEW,
-    Entry,
-)
+from lazyapply_core.tui.profile.evidence_menu import NOTE_NEW, Entry
 from lazyapply_core.tui.profile.facts_menu import FieldError
 from lazyapply_core.tui.profile.field_flags import BAD, clear_flags, flag, unflag
 from lazyapply_core.tui.profile.template_picker import Pick
@@ -135,6 +134,11 @@ class EvidenceTab(VerticalScroll):
     def entry(self) -> Entry | None:
         return self._entry
 
+    @property
+    def edited(self) -> bool:
+        """True when the story's text was changed in its file, whatever is typed here."""
+        return self._story is not None and hand_edited(self._story)
+
     def compose(self) -> ComposeResult:
         story = self._story
         if story is None:
@@ -157,6 +161,11 @@ class EvidenceTab(VerticalScroll):
         no questions gets the form that has a box for them, holding its paragraph."""
         story = self._story
         if story is None:
+            return
+        if self.edited and self._entry is not None:
+            paragraph, tags = render(template_for(story, self._entry.group), answers)
+            self._set(PARAGRAPH_ID, paragraph)
+            self._set(TAGS_ID, ", ".join(tags))
             return
         if self._template is None or story.words is None:
             await self._ask_questions(story, answers)

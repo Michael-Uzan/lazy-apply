@@ -16,7 +16,7 @@ with, and the files are looked at then, so it does not matter which Textual runs
 
 A story with no questions (written or edited by hand) is sent with its paragraph in the
 template's main field and its tags in the tags field, so an accepted polish loses neither. For
-an edited one they stand in place of the old answers. Sending both was tried: a number the
+one edited in its file they stand in place of the old answers. Sending both was tried: a number the
 owner had corrected in the file still counted as something they said, so the old one could come
 back. The file changes only when something is accepted or saved.
 """
@@ -30,10 +30,11 @@ from lazyapply_core.ingest.slug import slugify
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.polish.answers import merged
 from lazyapply_core.polish.request import PolishRequest, main_field
-from lazyapply_core.stories.file import Story, StoryFile, hand_edited
+from lazyapply_core.stories.file import Story, StoryFile
 from lazyapply_core.stories.polished import accept, own_words, polish_state
 from lazyapply_core.stories.templates import StoryTemplate, render
 from lazyapply_core.tui.confirm import Confirm
+from lazyapply_core.tui.profile import polish_menu
 from lazyapply_core.tui.profile.evidence_form import template_for, template_of, unwrap
 from lazyapply_core.tui.profile.evidence_menu import Entry
 from lazyapply_core.tui.profile.evidence_writes import Refused, write_story
@@ -56,10 +57,12 @@ def request_for(
     pick: Pick | None,
     profile: Profile,
     front: dict[str, Any] | None = None,
+    edited: bool = False,
 ) -> PolishRequest:
     """What to send for ``story``, the form's own reading of the story ``entry`` or ``pick``
     stands for. A story in a job carries the title held there: the one its file's ``front``
-    matter names, else the company's only position."""
+    matter names, else the company's only position. ``edited`` says the file's text was changed
+    outside, which ``story`` cannot tell: typing in its one box breaks the stamp as well."""
     if pick is not None:
         group = "job" if pick.template.kind == "employment" else "project"
         heading = pick.heading
@@ -68,7 +71,7 @@ def request_for(
         group, heading = entry.group, entry.heading
     template = template_for(story, group)
     answers: dict[str, str] = {}
-    if story.words is not None and not hand_edited(story):
+    if story.words is not None and not edited:
         answers = dict(story.words.fields)
     if template_of(story) is None:
         answers = _with_paragraph(answers, story, template)
@@ -91,7 +94,7 @@ async def polish(pane: EvidencePane) -> None:
     else:
         assert story_file is not None, "a story with no place picked was read from a file"
         path, front = story_file.path, story_file.front
-    request = request_for(story, entry, pick, pane.profile(), front)
+    request = request_for(story, entry, pick, pane.profile(), front, tab.edited)
 
     def take(accepted: Accepted) -> str | None:
         words = Words(request.template.slug, accepted.answers, "")
@@ -111,7 +114,8 @@ async def polish(pane: EvidencePane) -> None:
         await pane.check_files()
 
     deps, background = pane.models()
-    screen = PolishScreen(request, background=background, deps=deps, accept=take)
+    kept = polish_menu.KEPT_EDIT if tab.edited else polish_menu.KEPT
+    screen = PolishScreen(request, background=background, deps=deps, accept=take, kept=kept)
     pane.held = True
     await pane.app.push_screen(screen, closed)
 

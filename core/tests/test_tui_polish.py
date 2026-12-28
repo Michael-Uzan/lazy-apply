@@ -19,6 +19,7 @@ from lazyapply_core.polish.schema import AskedQuestion, PolishedStory
 from lazyapply_core.service import Deps
 from lazyapply_core.stories.templates import template_by_slug
 from lazyapply_core.tui.app import LazyApplyApp
+from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile import polish_menu
 from lazyapply_core.tui.profile.polish_screen import Accepted, PolishScreen
 from tui_fixtures import RecordingOpener, drive, make_session
@@ -288,11 +289,56 @@ def test_a_failed_claim_is_sent_with_the_next_round(tmp_path: Path) -> None:
     async def scenario(pilot: Pilot[None], screen: PolishScreen, seen: Seen) -> None:
         await pilot.press("e")
         _draft(screen).text = "Cut the time by 70%."
-        await _redraft(pilot, screen)
+        screen.set_focus(None)
+        await pilot.press("r", "y")
+        await _until(pilot, lambda: len(polisher.briefs) == 2)
+        await _idle(pilot, screen)
         assert "<item>70</item>" in polisher.briefs[1]
         assert "<item>50</item>" not in polisher.briefs[1]
         assert _draft(screen).text == DRAFT
         assert _draft(screen).read_only
+
+    _on_polish(tmp_path, polisher, scenario)
+
+
+def test_a_hand_edited_draft_is_not_dropped_without_asking(tmp_path: Path) -> None:
+    """Catches an esc or an r that throws away a draft the owner rewrote: it is in no
+    file and in no answer, so nothing brings it back."""
+    polisher = Scripted(_story(DRAFT))
+
+    async def scenario(pilot: Pilot[None], screen: PolishScreen, seen: Seen) -> None:
+        await pilot.press("e")
+        _draft(screen).text = "Built it my way."
+        await pilot.press("escape")
+        for key in ("r", "escape"):
+            await pilot.press(key)
+            await pilot.pause()
+            assert isinstance(pilot.app.screen, Confirm)
+            await pilot.press("n")
+            await pilot.pause()
+            assert pilot.app.screen is screen
+            assert _draft(screen).text == "Built it my way."
+        assert len(polisher.briefs) == 1 and not seen.results
+        await pilot.press("escape", "y")
+        await _until(pilot, lambda: bool(seen.results))
+        assert not isinstance(pilot.app.screen, Confirm | PolishScreen)
+
+    _on_polish(tmp_path, polisher, scenario)
+
+
+def test_a_redraft_with_no_text_keeps_the_draft_before_it(tmp_path: Path) -> None:
+    """Catches a good draft replaced by nothing, on a screen with no question left to
+    answer and a line saying that ``a`` accepts it."""
+    polisher = Scripted(_story(DRAFT, _asked()), _story(""))
+
+    async def scenario(pilot: Pilot[None], screen: PolishScreen, seen: Seen) -> None:
+        _box(screen).text = "i don't know"
+        await _redraft(pilot, screen)
+        assert _draft(screen).text == DRAFT
+        assert _status(screen) == polish_menu.NOTHING_NEW
+        await pilot.press("a")
+        await pilot.pause()
+        assert [each.paragraph for each in seen.accepted] == [DRAFT]
 
     _on_polish(tmp_path, polisher, scenario)
 

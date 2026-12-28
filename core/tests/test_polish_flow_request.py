@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from evidence_fixtures import ANSWERS
@@ -43,7 +44,8 @@ def test_a_hand_edited_story_sends_the_edit_and_none_of_the_old_answers() -> Non
     words = Words("side-project", fields, "x", "y")
     story = Story("T", ("react", "sqlite"), "Synced\n14 files.", words)
 
-    request = request_for(story, _entry("project", "Lazy Apply"), None, _profile())
+    entry = _entry("project", "Lazy Apply")
+    request = request_for(story, entry, None, _profile(), edited=True)
 
     assert request.template.slug == "side-project"
     assert request.answers == {"what you built": "Synced 14 files.", "tools": "react, sqlite"}
@@ -51,10 +53,10 @@ def test_a_hand_edited_story_sends_the_edit_and_none_of_the_old_answers() -> Non
 
 
 def test_a_story_whose_template_is_gone_keeps_its_answers() -> None:
-    """Catches every story with one box treated as edited: nothing was corrected here, and
-    dropping the answers would lose what the owner typed."""
+    """Catches a story judged by what is typed in its box and not by its file: the stamp no
+    longer matches here, yet nobody was told that the old answers go."""
     words = Words("no-such-template", {"what you did": "the sync"}, "")
-    story = stamped(Story("T", (), "The sync, joined.", words))
+    story = replace(stamped(Story("T", (), "The sync.", words)), paragraph="The sync, joined.")
 
     request = request_for(story, _entry(), None, _profile())
 

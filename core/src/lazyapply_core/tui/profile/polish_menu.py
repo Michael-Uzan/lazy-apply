@@ -55,6 +55,20 @@ CHECK_TITLE = "Code check (not AI)"
 KEPT = "Your words are kept\nThe story keeps your own answers beside the polished text."
 """The side panel's second note: accepting does not lose what was typed."""
 
+KEPT_EDIT = (
+    "Your edited text is kept\nWhen you accept, it takes the place of this story's old answers."
+)
+"""That note for a story edited in its file, where the old answers do go."""
+
+NOTHING_NEW = "no new text came back, so this is the draft before. e edits it, r tries again"
+"""The status after a redraft that brought an empty paragraph."""
+
+REDRAFT_QUESTION = "write a new draft? your own edits to this one are lost"
+"""Asked by ``r`` over a draft edited by hand, which is not sent to the model."""
+
+LEAVE_QUESTION = "leave without accepting? your own edits to the draft are lost"
+"""Asked by ``esc`` over the same: only answers go back to the form."""
+
 
 def heading(title: str, round_number: int) -> str:
     """The top line: the story, and which draft this is."""

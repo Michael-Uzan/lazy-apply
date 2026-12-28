@@ -2,7 +2,8 @@
 
 The screen holds no story file and saves nothing. It is given a request, ``accept`` and what a
 call needs, and gives back either nothing (accepted) or the answers to put back in the form, so
-that leaving never loses typing. What the typed answers mean is ``polish_menu``'s; whether the
+that leaving loses no answer. A draft rewritten by hand has nowhere to go back to, so ``esc`` and
+``r`` ask before dropping one. What the typed answers mean is ``polish_menu``'s; whether the
 draft says too much is ``polish.check``'s, run again here on every edit because a draft fixed by
 hand has to be able to pass.
 
@@ -27,16 +28,16 @@ from typing import ClassVar
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
 from textual.containers import Horizontal, VerticalScroll
-from textual.message import Message
 from textual.screen import Screen
 from textual.widgets import Static, TextArea
 
 from lazyapply_core.polish.check import Failure, check_draft
 from lazyapply_core.polish.request import Draft, PolishRequest, tags_for
-from lazyapply_core.service import USER_ERRORS, Deps
-from lazyapply_core.service.polish import polish_story
+from lazyapply_core.service import Deps
 from lazyapply_core.tui.background import Background
+from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile import polish_menu
+from lazyapply_core.tui.profile.polish_call import Polished, call
 from lazyapply_core.tui.profile.polish_questions import QuestionBoxes
 
 
@@ -47,17 +48,6 @@ class Accepted:
     paragraph: str
     tags: tuple[str, ...]
     answers: dict[str, str]
-
-
-class Polished(Message):
-    """A polish call ended, with a draft or with why there is none."""
-
-    def __init__(self, token: object, sent: PolishRequest, draft: Draft | None, error: str) -> None:
-        super().__init__()
-        self.token = token
-        self.sent = sent
-        self.draft = draft
-        self.error = error
 
 
 class PolishScreen(Screen[dict[str, str] | None]):
@@ -95,6 +85,7 @@ class PolishScreen(Screen[dict[str, str] | None]):
         background: Background,
         deps: Deps,
         accept: Callable[[Accepted], str | None],
+        kept: str = polish_menu.KEPT,
     ) -> None:
         super().__init__()
         self._request = request
@@ -102,9 +93,12 @@ class PolishScreen(Screen[dict[str, str] | None]):
         self._background = background
         self._deps = deps
         self._accept = accept
+        self._kept = kept
         self._token: object | None = None
         self._tags: tuple[str, ...] = ()
         self._failures: tuple[Failure, ...] = ()
+        self._drafted = ""
+        """The draft as the model sent it: a box that differs was edited by hand."""
         self._round = 0
         self._editing = False
         self._said = ""
@@ -126,7 +120,7 @@ class PolishScreen(Screen[dict[str, str] | None]):
             with VerticalScroll(id="p-side", can_focus=False):
                 yield Static(polish_menu.CHECK_TITLE, classes="label")
                 yield Static(id="p-check", markup=False)
-                yield Static(polish_menu.KEPT, classes="label question")
+                yield Static(self._kept, classes="label question", markup=False)
         yield Static(id="p-status", markup=False)
         yield Static(polish_menu.KEYS, id="p-keys", markup=False)
 
@@ -140,45 +134,41 @@ class PolishScreen(Screen[dict[str, str] | None]):
         self._token = token
         self._lock()
         self._say(polish_menu.POLISHING)
-        self._background.run(lambda: self._call(token, request))
-
-    def _call(self, token: object, request: PolishRequest) -> None:
-        """On a worker thread: nothing here touches a widget."""
-        draft: Draft | None = None
-        error = ""
-        try:
-            draft, _ = polish_story(request, deps=self._deps)
-        except USER_ERRORS as exc:
-            error = str(exc)
-        except Exception as exc:  # a bug must not leave "polishing…" up; say what it was
-            error = f"{type(exc).__name__}: {exc}"
-        self._background.post(Polished(token, request, draft, error))
+        self._background.run(lambda: self._background.post(call(token, request, self._deps)))
 
     async def polished(self, message: Polished) -> None:
         """A call ended. Ignored unless it is this screen's latest."""
         if message.token is not self._token:
             return
+        said = message.error
         if message.draft is not None:
-            await self._show(message.sent, message.draft)
+            said = await self._show(message.sent, message.draft)
         self._token = None
         self._lock()
-        self._say(message.error)
+        self._say(said)
 
-    async def _show(self, sent: PolishRequest, draft: Draft) -> None:
+    async def _show(self, sent: PolishRequest, draft: Draft) -> str:
+        """Show what came back; returns what to say of it. A redraft with no text leaves the
+        draft before it, which may be a good one and is gone once replaced."""
         # ``sent`` already holds what the old boxes said, and ``show`` stops counting them.
         self._request = sent.model_copy(update={"ask": False})
         boxes = self.query_one(QuestionBoxes)
         questions = draft.questions if sent.ask else polish_menu.skipped(boxes.typed())
         await boxes.show(questions)
-        self._tags = draft.tags
-        self._round += 1
+        nothing_new = self._round > 0 and not draft.paragraph
+        if not nothing_new:
+            self._tags = draft.tags
+            self._round += 1
+            self._drafted = draft.paragraph
+            self.query_one("#p-draft", TextArea).text = draft.paragraph
         self._editing = False
-        self.query_one("#p-draft", TextArea).text = draft.paragraph
         head = polish_menu.heading(sent.title, self._round)
         self.query_one("#p-head", Static).update(head)
         self.query_one("#p-asking", Static).update(polish_menu.asking(len(questions)))
         self.query_one("#p-main", VerticalScroll).scroll_home(animate=False)
         self._recheck()
+
+        return polish_menu.NOTHING_NEW if nothing_new else ""
 
     # -- what is on screen -----------------------------------------------------
 
@@ -225,8 +215,10 @@ class PolishScreen(Screen[dict[str, str] | None]):
     # -- keys ------------------------------------------------------------------
 
     def action_redraft(self) -> None:
-        if self.busy:
-            return
+        if not self.busy:
+            self._unless_edited(polish_menu.REDRAFT_QUESTION, self._redraft)
+
+    def _redraft(self) -> None:
         self._recheck()
         failed = tuple(failure.text for failure in self._failures)
         self._send(self._current().model_copy(update={"failed": failed}))
@@ -270,4 +262,19 @@ class PolishScreen(Screen[dict[str, str] | None]):
         if self.focused is not None:
             self.set_focus(None)
             return
+        self._unless_edited(polish_menu.LEAVE_QUESTION, self._leave)
+
+    def _leave(self) -> None:
         self.dismiss(self._current().answers)
+
+    def _unless_edited(self, question: str, then: Callable[[], None]) -> None:
+        """Run ``then`` now, or after a yes when it drops a draft edited by hand."""
+        if self.query_one("#p-draft", TextArea).text == self._drafted:
+            then()
+            return
+
+        def answered(yes: bool | None) -> None:
+            if yes:
+                then()
+
+        self.app.push_screen(Confirm(question), answered)
