@@ -157,12 +157,10 @@ def test_review_retry_with_no_evidence_changes_nothing(seeded_cache: Path) -> No
     """Catches ``R`` re-queueing a finished CV when nothing can run: it would
     clear the plan key and the export link, and the CV would be lost to a job
     that never starts."""
-    import shutil as _shutil
-
     from review_fixtures import Harness as ReviewHarness
 
     harness = ReviewHarness(seeded_cache)
-    _shutil.rmtree(harness.session.settings.cache_dir / "cvs")
+    shutil.rmtree(harness.session.settings.cache_dir / "cvs")
     before = harness.session.jobs.get(harness.job.job_id)
     harness.session.evidence.clear()
 

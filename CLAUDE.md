@@ -32,6 +32,8 @@ core/src/lazyapply_core/
                   option, the environment, settings.json, .env, the default, first one wins
   settings_file.py  settings.json: read, write in one step, and the nine names it may hold
   preferences.py  change or reset one setting: reread, alter, load the whole, then write
+  profile_file.py  writes profile.json: refuses if the file changed since it was read (fingerprint),
+                  one atomic step, keeps keys the model does not know and the file's key order
   hashing.py      the two hashes: evidence content, and role identity
   domain/         pure types. Imports no sibling package, touches no network
   ingest/         evidence markdown -> blocks -> Evidence, profile loading, open_store (a store ready
@@ -62,7 +64,9 @@ core/src/lazyapply_core/
                   A failed posting and one that did not fit may go back to queued (`r`)
   tui/            Textual screens: dashboard, paste, fit result, failed, review/, settings (`s`;
                   settings_menu.py holds its words and parsing, no widgets; folder_picker.py
-                  is Finder's window for the output folder, macOS only). A saved setting is
+                  is Finder's window for the output folder, macOS only), profile/ (`f` hard facts,
+                  `v` evidence: screen.py, facts_tab.py, facts_menu.py holds the words and parsing,
+                  no widgets; a new user with no evidence lands on hard facts). A saved setting is
                   SettingsChanged to the app, which hands a retuned session (nothing reloaded) to
                   the queue, the reviser and the dashboard, from the next posting on. queue.py runs
                   the jobs, reviser.py the moves, both on background.py's threads, which a quit drops.
@@ -137,4 +141,6 @@ own spec and gates:
    shared by every profile in `~/LazyApply/settings.json`, used from the next posting on
 4. Dropped, 2026-12-27: an `inbox/` batch run. The paste queue already runs a round of 10-15
    postings unattended, and a drop folder would only be a second way to add jobs
-5. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)
+5. Profile screen, slice 1 — built (`profile_file.py`, `tui/profile/`): every hard fact in
+   `profile.json` edited from the TUI with no model; evidence tab read-only. Next slices edit evidence
+6. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)
