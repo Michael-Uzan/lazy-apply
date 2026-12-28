@@ -33,7 +33,9 @@ from lazyapply_core.polish.schema import PolishedStory
 from lazyapply_core.polish.tags import draft_tags
 from lazyapply_core.stories.templates import StoryTemplate, TemplateField, render
 
-_MARK = re.compile(r"<(?=/?\s*(?:story|title|answer|declined|question|refused|item)\b)", re.I)
+_MARK = re.compile(
+    r"<(?=/?\s*(?:story|title|answer|declined|question|refused|item|no_questions)\b)", re.I
+)
 """The "<" of anything that reads as one of the brief's own marks."""
 
 _UNMARKED = "\u2039"
@@ -57,6 +59,9 @@ class PolishRequest(BaseModel):
     job_title: str | None
     declined: tuple[str, ...] = ()
     failed: tuple[str, ...] = ()
+    ask: bool = True
+    """False once questions were asked: they come with the first draft only. A model can always
+    think of one more, so asking on every round never ended."""
 
     def sources(self) -> tuple[str, ...]:
         """Everything the owner said about this story."""
@@ -93,7 +98,7 @@ def main_field(template: StoryTemplate) -> TemplateField:
 
 def brief(request: PolishRequest) -> str:
     """The story as the model reads it: every field by its key, then what was declined, then
-    what the last draft was refused for."""
+    what the last draft was refused for, then whether to stop asking."""
     lines = [
         f'<story kind="{request.template.name}">',
         "<title>",
@@ -107,13 +112,16 @@ def brief(request: PolishRequest) -> str:
     lines.append("</story>")
     lines.extend(_listed("declined", "question", request.declined))
     lines.extend(_listed("refused", "item", request.failed))
+    if not request.ask:
+        lines.append("<no_questions>")
 
     return "\n".join(lines)
 
 
 def to_draft(answer: PolishedStory, request: PolishRequest) -> Draft:
     """The model's answer as a draft: one paragraph, tags the file can hold and the owner's
-    words support, and at most ``MAX_POLISH_QUESTIONS`` questions, each with a real field."""
+    words support, and at most ``MAX_POLISH_QUESTIONS`` questions, each with a real field, or
+    none when ``request`` asks for none."""
     disguised = not any(_UNMARKED in source for source in request.sources())
 
     def shown(text: str) -> str:
@@ -125,7 +133,8 @@ def to_draft(answer: PolishedStory, request: PolishRequest) -> Draft:
     tags = tags_for(answer.tags, request)
     fields = {field.key: field for field in request.template.fields if field.use != "title"}
     fallback = main_field(request.template)
-    asked = [question for question in answer.questions if question.question.strip()]
+    offered = answer.questions if request.ask else []
+    asked = [question for question in offered if question.question.strip()]
     questions = []
     for question in asked[:MAX_POLISH_QUESTIONS]:
         field = fields.get(question.field, fallback)

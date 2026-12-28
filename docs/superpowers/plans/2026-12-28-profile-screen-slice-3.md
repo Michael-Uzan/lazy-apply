@@ -47,7 +47,8 @@ A", slice 3). Look: mockup v4 §2 and §3, `.superpowers/brainstorm/2040-1798386
 6. **The check is stricter than the CV's in two places.** A year must be in the owner's words (on a CV,
    dates come from the profile), and a spelled number counts ("three teams"), with "3" and "three" equal.
 7. **A hand-written or hand-edited story:** `p` puts the paragraph into the main field (`what you did` /
-   `what you built`), after anything already there, so no words are lost. The file changes only on accept.
+   `what you built`). For a hand-edited story it replaces the old answers (owner, gate 2: a number
+   corrected in the file must not come back). The file changes only on accept.
 8. **Known limits, not fixed here:** the check cannot read negation ("I did not lead it" supports
    "led"), and it misses a tool that opens a sentence (`terms.py` says why). The owner reads the draft
    before accepting it.
@@ -241,7 +242,7 @@ def test_a_real_answer_that_starts_like_one_is_kept(text) -> None:
   - `u` on a polished story → the paragraph is the answers again, no `polished:`, mark `✎`.
   - the file is edited while the polish screen is open, `a` → refused, the edit is still in the file, the draft is still on screen (Review Focus 1).
 - [ ] **Step 2:** Run → FAIL.
-- [ ] **Step 3:** Implement. The purple box sits under the form with v4's text and opens the same flow as `p`. Keys line gains `p polish   u my words`. `HELP_EVIDENCE` regains v4's `then p`.
+- [ ] **Step 3:** Implement. The purple box sits under the form with v4's text and opens the same flow as `p`. Keys line gains `← u my words  p polish →`. `HELP_EVIDENCE` regains v4's `then p`.
 - [ ] **Step 4:** Test file, then the whole suite → PASS. Measure `evidence_pane.py`.
 
 **GATE 2** — stop. Live run on a scratch home with the real model: the owner polishes a story, answers, redrafts, accepts, and tries to get an invention through.

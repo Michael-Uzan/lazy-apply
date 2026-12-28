@@ -38,10 +38,11 @@ KEYS_FACTS = "1 facts   2 evidence   ctrl+s save   o open file   ctrl+r reload  
 """The key line on the facts tab; every binding the tab has, in one place."""
 
 KEYS_EVIDENCE = (
-    "1 facts   2 evidence   p polish   u my words   a add   D delete   ctrl+s save   "
-    "o open file   ctrl+r reload   esc back"
+    "1 facts   2 evidence   \N{LEFTWARDS ARROW} u my words  p polish \N{RIGHTWARDS ARROW}   "
+    "a add   D delete   ctrl+s save   o open file   ctrl+r reload   esc back"
 )
-"""The key line on the evidence tab; every binding the tab has, in one place."""
+"""The key line on the evidence tab; every binding the tab has, in one place. ``u`` and ``p`` are
+a pair, back and forward, as undo and redo are; the arrows are signs, not keys."""
 
 SAVED = "saved, used from the next posting"
 """Said after a save on either tab: a posting already running keeps what it started with."""

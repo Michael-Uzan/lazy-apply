@@ -122,9 +122,10 @@ said better by recent work. The summary's declared years are unaffected.
 
 
 MAX_POLISH_QUESTIONS = 3
-"""The most questions shown beside a polished draft.
+"""The most questions one polish asks.
 
-Each is a box to fill before the next round. Three covers what a story usually lacks (your part,
+For the whole polish, not for each draft: they come once, with the first. Each is a box to
+fill before a redraft. Three covers what a story usually lacks (your part,
 the hard bit, the result) and still fits on the screen with the draft; more reads as a form to
 start over."""
 

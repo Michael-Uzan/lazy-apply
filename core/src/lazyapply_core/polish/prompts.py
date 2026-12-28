@@ -49,7 +49,9 @@ Tags: short names of skills and tools, each a name or phrase exactly as it \
 appears in the notes.
 
 Questions:
-- At most {cap}, the ones whose answers would add the most. None if nothing \
+- If the notes end with <no_questions>, the person has said what they want \
+to say: return no questions.
+- Otherwise at most {cap}, the ones whose answers would add the most. None if nothing \
 important is vague.
 - Each asks about one vague or missing thing, and names the key of the answer \
 field it would fill.

@@ -15,8 +15,10 @@ which called the owner's own save an outside change. The hold ends once the answ
 with, and the files are looked at then, so it does not matter which Textual runs first.
 
 A story with no questions (written or edited by hand) is sent with its paragraph in the
-template's main field, after anything already there, and its tags in the tags field, so an
-accepted polish loses neither. The file changes only when something is accepted or saved.
+template's main field and its tags in the tags field, so an accepted polish loses neither. For
+an edited one they stand in place of the old answers. Sending both was tried: a number the
+owner had corrected in the file still counted as something they said, so the old one could come
+back. The file changes only when something is accepted or saved.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from lazyapply_core.ingest.slug import slugify
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.polish.answers import merged
 from lazyapply_core.polish.request import PolishRequest, main_field
-from lazyapply_core.stories.file import Story, StoryFile
+from lazyapply_core.stories.file import Story, StoryFile, hand_edited
 from lazyapply_core.stories.polished import accept, own_words, polish_state
 from lazyapply_core.stories.templates import StoryTemplate, render
 from lazyapply_core.tui.confirm import Confirm
@@ -65,7 +67,9 @@ def request_for(
         assert entry is not None, "a story is in a file or has a place picked for it"
         group, heading = entry.group, entry.heading
     template = template_for(story, group)
-    answers = dict(story.words.fields) if story.words is not None else {}
+    answers: dict[str, str] = {}
+    if story.words is not None and not hand_edited(story):
+        answers = dict(story.words.fields)
     if template_of(story) is None:
         answers = _with_paragraph(answers, story, template)
     job_title = _job_title(profile, heading, front) if group == "job" else None

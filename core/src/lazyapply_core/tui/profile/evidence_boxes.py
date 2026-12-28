@@ -20,6 +20,7 @@ from textual.widgets import Input, Static, TextArea
 
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.stories.file import Story
+from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.stories.templates import StoryTemplate
 from lazyapply_core.tui.profile.evidence_form import unwrap
 from lazyapply_core.tui.theme import PALETTE
@@ -50,6 +51,28 @@ POLISH_WHY = (
 """Under the offer, muted: what the polish does, and what leaving the notes raw costs."""
 
 
+POLISHED_HEADING = "\N{SPARKLES} Polished text"
+"""Over the accepted draft, which is shown and not typed in: the answers below are the form."""
+
+POLISHED_HINT = "matching and CVs read this, not the answers below"
+"""Beside that heading: which of the two texts on the form counts."""
+
+
+class PolishedText(Static):
+    """The accepted draft and its tags, to read. ``e`` on the polish screen edits a draft."""
+
+    DEFAULT_CSS = """
+    PolishedText { margin: 1 0; padding: 0 1; border: round $c-role; background: $c-side-panel; }
+    """
+
+    def __init__(self, story: Story) -> None:
+        heading = (POLISHED_HEADING, PALETTE["role"])
+        hint = (f"  {POLISHED_HINT}\n", PALETTE["muted"])
+        tags = (f"\ntags: {', '.join(story.tags)}" if story.tags else "", PALETTE["muted"])
+        text = Text.assemble(heading, hint, unwrap(story.paragraph), tags)
+        super().__init__(text, id="e-polished")
+
+
 class PolishBox(Static):
     """The offer to polish; a click asks what ``p`` asks."""
 
@@ -76,7 +99,10 @@ def field_id(index: int) -> str:
 
 
 def template_boxes(story: Story, answers: Words, template: StoryTemplate) -> Iterator[Widget]:
-    """One labelled box per question, holding the story's answer to it."""
+    """One labelled box per question, holding the story's answer to it, under the polished text
+    when there is one. An outdated polish is shown too: it is what the file still says."""
+    if polish_state(story) != "own":
+        yield PolishedText(story)
     for index, field in enumerate(template.fields):
         yield Static(Text(field.label), classes="label")
         placeholder = f"e.g. {field.example}"

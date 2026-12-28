@@ -212,7 +212,8 @@ def test_answers_are_merged_declined_or_left_out(tmp_path: Path) -> None:
         assert "<question>Did you lead it?</question>" in second
         assert "Checked how?" not in second
         assert "I don't know" not in second
-        assert not screen.query("#p-answer-0")
+        assert "Checked how?" in _shown(screen) and _box(screen).text == ""
+        assert not screen.query("#p-answer-1")
         await _redraft(pilot, screen)
         assert "<question>Did you lead it?</question>" in polisher.briefs[2]
         assert polisher.briefs[2].count("adopted by four teams") == 1
@@ -240,6 +241,41 @@ def test_a_claim_the_owner_did_not_make_blocks_accept_until_edited_out(tmp_path:
         assert [each.paragraph for each in seen.accepted] == ["Built shared components."]
         assert seen.accepted[0].tags == ("react", "storybook")
         assert seen.results == [None]
+
+    _on_polish(tmp_path, polisher, scenario)
+
+
+def test_questions_come_once_and_only_skipped_ones_stay(tmp_path: Path) -> None:
+    """Catches a limit counted per draft: every redraft brought new questions, and the owner
+    was at nine with no end in sight."""
+    first = _story(DRAFT, _asked("result", "What changed?"), _asked("role", "Your part?"))
+    again = _story("Listed every variant.", _asked("problem", "Anything else?"))
+    polisher = Scripted(first, again, again)
+
+    async def scenario(pilot: Pilot[None], screen: PolishScreen, seen: Seen) -> None:
+        _box(screen, 0).text = "teams stopped filing bugs"
+        await _redraft(pilot, screen)
+        assert "Your part?" in _shown(screen)
+        assert "What changed?" not in _shown(screen)
+        assert "Anything else?" not in _shown(screen)
+        assert "<no_questions>" not in polisher.briefs[0]
+        assert "<no_questions>" in polisher.briefs[1]
+        _box(screen, 0).text = "i don't know"
+        await _redraft(pilot, screen)
+        assert not screen.query("#p-questions TextArea")
+        assert polish_menu.NO_QUESTIONS in _shown(screen)
+
+    _on_polish(tmp_path, polisher, scenario)
+
+
+def test_a_first_call_that_failed_still_gets_its_questions(tmp_path: Path) -> None:
+    """Catches the one round of questions being spent on a call that brought no draft."""
+    polisher = Scripted(PolishError("usage limit"), _story(DRAFT, _asked()))
+
+    async def scenario(pilot: Pilot[None], screen: PolishScreen, seen: Seen) -> None:
+        await _redraft(pilot, screen)
+        assert "<no_questions>" not in polisher.briefs[1]
+        assert "What changed?" in _shown(screen)
 
     _on_polish(tmp_path, polisher, scenario)
 

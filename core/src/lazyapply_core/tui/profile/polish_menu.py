@@ -43,6 +43,9 @@ ANSWER_HINT = (
 )
 """Under the count of questions, so that nobody makes a figure up to fill a box."""
 
+NO_QUESTIONS = "No more questions. a accepts the draft, r writes it again, e edits it."
+"""Over the empty question area, so that a finished polish looks finished."""
+
 PASSED = "✓ nothing in the draft that your words don't say"
 """The check's line for a draft it found nothing in."""
 
@@ -58,16 +61,21 @@ def heading(title: str, round_number: int) -> str:
     if not round_number:
         return f"✨ polish · {title}"
 
-    return f"✨ polish · {title}   round {round_number} of as many as you like"
+    return f"✨ polish · {title}   draft {round_number}"
 
 
 def asking(count: int) -> str:
-    """The line over the questions; empty when there are none."""
+    """The line over the questions, or that there are none left."""
     if not count:
-        return ""
+        return NO_QUESTIONS
     noun = "question" if count == 1 else "questions"
 
     return f"AI has {count} {noun}. Answer any, skip any:\n{ANSWER_HINT}"
+
+
+def skipped(typed: Sequence[tuple[Question, str]]) -> tuple[Question, ...]:
+    """The questions left blank. They stay under the next draft, which brings no new ones."""
+    return tuple(question for question, text in typed if not text.strip())
 
 
 def goes_into(label: str) -> str:

@@ -35,19 +35,30 @@ def test_a_hand_written_story_sends_its_paragraph_and_tags_in_the_main_field() -
     assert request.job_title == "Senior Full-Stack Engineer"
 
 
-def test_a_hand_edited_story_adds_its_paragraph_after_the_answers_it_kept() -> None:
-    """Catches a paragraph that replaces the old answer, tags listed twice, and an
-    answer under a key the template lacks being dropped."""
-    fields = {"what it does": "tracks", "what you built": "the sync", "tools": "React"}
+def test_a_hand_edited_story_sends_the_edit_and_none_of_the_old_answers() -> None:
+    """Catches old answers sent beside the edit: a number the owner corrected in the file
+    would still count as something they said, and could come back in the draft."""
+    fields = {"what it does": "synced 40 files", "what you built": "the sync", "tools": "React"}
     fields["who"] = "friends"
-    story = Story("T", ("react", "sqlite"), "Edited by hand.", Words("side-project", fields, "x"))
+    words = Words("side-project", fields, "x", "y")
+    story = Story("T", ("react", "sqlite"), "Synced\n14 files.", words)
 
     request = request_for(story, _entry("project", "Lazy Apply"), None, _profile())
 
-    assert request.answers["what you built"] == "the sync\nEdited by hand."
-    assert request.answers["tools"] == "React, sqlite"
-    assert request.answers["what it does"] == "tracks" and request.answers["who"] == "friends"
+    assert request.template.slug == "side-project"
+    assert request.answers == {"what you built": "Synced 14 files.", "tools": "react, sqlite"}
     assert request.job_title is None
+
+
+def test_a_story_whose_template_is_gone_keeps_its_answers() -> None:
+    """Catches every story with one box treated as edited: nothing was corrected here, and
+    dropping the answers would lose what the owner typed."""
+    words = Words("no-such-template", {"what you did": "the sync"}, "")
+    story = stamped(Story("T", (), "The sync, joined.", words))
+
+    request = request_for(story, _entry(), None, _profile())
+
+    assert request.answers["what you did"] == "the sync\nThe sync, joined."
 
 
 def test_a_story_with_questions_sends_its_answers_and_not_its_paragraph() -> None:

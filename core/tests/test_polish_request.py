@@ -415,6 +415,12 @@ class TestDraft:
 
         assert [(q.field, q.label) for q in draft.questions] == [("what you did", "What you did")]
 
+    def test_no_question_is_kept_once_they_were_asked(self) -> None:
+        """Catches a stop that lives only in the prompt: a model that asks anyway would."""
+        draft = to_draft(_answer(questions=[_asked()]), _request(ask=False))
+
+        assert draft.questions == ()
+
     def test_questions_past_the_cap_are_cut(self) -> None:
         """Catches a cap that lives only in the prompt."""
         asked = tuple(_asked(question=f"Question {i}?") for i in range(MAX_POLISH_QUESTIONS + 2))

@@ -5,12 +5,23 @@ from __future__ import annotations
 from pathlib import Path
 
 from textual.pilot import Pilot
-from textual.widgets import Static
+from textual.widgets import Static, TextArea
 
-from evidence_fixtures import pick, titles
+from evidence_fixtures import TITLE, add_templated, pick, titles
+from lazyapply_core.stories.file import read_story_file, save_story
+from lazyapply_core.stories.polished import accept
 from lazyapply_core.tui.profile.polish_screen import PolishScreen
 from lazyapply_core.tui.profile.screen import KEYS_EVIDENCE, ProfileScreen
-from polish_fixtures import BOX, DASHBOARD, northwind, until
+from polish_fixtures import (
+    BOX,
+    DASHBOARD,
+    back,
+    northwind,
+    open_polish,
+    open_story,
+    story_of,
+    until,
+)
 from profile_fixtures import on_profile, shown
 
 WHY = (
@@ -27,7 +38,7 @@ def test_the_box_and_the_keys_line_offer_the_polish_and_a_click_opens_it(tmp_pat
     async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
         await pick(pilot, screen, DASHBOARD)
         assert BOX in shown(screen)
-        assert "p polish   u my words" in KEYS_EVIDENCE and KEYS_EVIDENCE in shown(screen)
+        assert "← u my words  p polish →" in KEYS_EVIDENCE and KEYS_EVIDENCE in shown(screen)
         assert "your own words, then p." in shown(screen)
         screen.query_one("#e-polish").scroll_visible(animate=False)
         await pilot.pause()
@@ -54,5 +65,50 @@ def test_the_marks_are_explained_under_a_list_too_long_for_the_screen(tmp_path: 
         assert not any("your words only" in row for row in titles(screen))
         visible = "\n".join(strip.text for strip in screen._compositor.render_strips())
         assert LEGEND in visible
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_the_form_shows_the_polished_text_above_the_answers(tmp_path: Path) -> None:
+    """Catches a polish seen only by opening the file, one shown for a story that has none,
+    one still showing after ``u``, and one that counts as something typed."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = add_templated(path)
+        tab = await open_story(pilot, screen, TITLE)
+        assert not tab.query("#e-polished")
+        await open_polish(pilot)
+        await back(pilot, "a")
+        story = story_of(file, TITLE)
+        drawn = str(tab.query_one("#e-polished", Static).render())
+        assert story.paragraph in drawn and ", ".join(story.tags) in drawn
+        order = [child.id for child in tab.children]
+        assert order.index("e-polished") < order.index("e-field-0")
+        assert not tab.dirty()
+        screen.set_focus(None)
+        await pilot.press("u")
+        await pilot.pause()
+        await back(pilot, "y")
+        assert not tab.query("#e-polished")
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_an_outdated_polish_is_still_shown_and_never_read_as_markup(tmp_path: Path) -> None:
+    """Catches a text hidden once an answer changes, though matching still reads it, and
+    brackets a model wrote being swallowed as a style."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = add_templated(path)
+        held = read_story_file(file)
+        polished = accept(story_of(file, TITLE), "Built [bold]one[/bold] library.", ("react",))
+        save_story(file, polished, replacing=TITLE, expected=held.fingerprint)
+        tab = await open_story(pilot, screen, TITLE)
+        tab.query_one("#e-field-2", TextArea).text = "something else"
+        await pilot.press("ctrl+s")
+        await pilot.pause()
+        assert BOX in shown(screen)
+        drawn = str(tab.query_one("#e-polished", Static).render())
+        assert "Built [bold]one[/bold] library." in drawn
 
     on_profile(tmp_path, scenario, tab="evidence")

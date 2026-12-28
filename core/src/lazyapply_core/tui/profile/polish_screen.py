@@ -166,15 +166,17 @@ class PolishScreen(Screen[dict[str, str] | None]):
 
     async def _show(self, sent: PolishRequest, draft: Draft) -> None:
         # ``sent`` already holds what the old boxes said, and ``show`` stops counting them.
-        self._request = sent
-        await self.query_one(QuestionBoxes).show(draft.questions)
+        self._request = sent.model_copy(update={"ask": False})
+        boxes = self.query_one(QuestionBoxes)
+        questions = draft.questions if sent.ask else polish_menu.skipped(boxes.typed())
+        await boxes.show(questions)
         self._tags = draft.tags
         self._round += 1
         self._editing = False
         self.query_one("#p-draft", TextArea).text = draft.paragraph
         head = polish_menu.heading(sent.title, self._round)
         self.query_one("#p-head", Static).update(head)
-        self.query_one("#p-asking", Static).update(polish_menu.asking(len(draft.questions)))
+        self.query_one("#p-asking", Static).update(polish_menu.asking(len(questions)))
         self._recheck()
 
     # -- what is on screen -----------------------------------------------------

@@ -40,8 +40,11 @@ NO_EVIDENCE = "no evidence yet: press a"
 BROKEN_FILE_FIX = "Fix the file, then press ctrl+r (o opens it)."
 """What to do about a file that does not parse."""
 
-NOTE_HAND_EDITED = "paragraph edited outside lazyapply; your fields are kept"
-"""Above the single box of a story whose paragraph no longer matches its answers."""
+NOTE_HAND_EDITED = (
+    "edited outside lazyapply. Your old answers are kept until you polish; then this text "
+    "replaces them"
+)
+"""Above the single box of a story whose paragraph or tags no longer match its answers."""
 
 NOTE_CHANGED = (
     "\N{LOWER RIGHT PENCIL} changed since polish: p to polish again, u to use your own words"
