@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from lazyapply_core.config import load_settings
-from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.loader import load_evidence_if_any
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import build_deps
@@ -43,12 +43,13 @@ def make_session(cache: Path, *, opener: RecordingOpener, data: Path = EXAMPLE) 
     real requirements. ``data`` is the example unless a test adds to a copy.
     """
     settings = load_settings(data, cache)
+    evidence = load_evidence_if_any(settings.evidence_dir)
 
     return Session(
         settings=settings,
         profile=load_profile(settings.profile_path),
-        evidence={ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)},
-        deps=build_deps(settings, fake=True, run=Run.off()),
+        evidence=evidence,
+        deps=build_deps(settings, fake=True, run=Run.off(), search=bool(evidence)),
         jobs=JobStore(cache / "jobs"),
         out_dir=cache / "out",
         top_k=5,

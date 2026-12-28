@@ -81,8 +81,11 @@ class QueueRunner:
         return self._stages.get(job_id)
 
     def kick(self) -> None:
-        """Start the worker if idle, not paused, and a job is queued."""
-        if self.busy or self.paused_reason is not None:
+        """Start the worker if idle, not paused, and a job is queued. With no
+        evidence nothing runs: every requirement would come back a gap and the
+        verdict would be confidently wrong. Retry and resume pass through here
+        too, and ``use`` keeps the session current, so one guard covers them."""
+        if self.busy or self.paused_reason is not None or not self._session.evidence:
             return
         if self._session.jobs.next_queued(self._session.profile.profile_id) is None:
             return

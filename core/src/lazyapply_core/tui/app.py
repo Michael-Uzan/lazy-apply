@@ -14,6 +14,7 @@ from textual.app import App
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
+from lazyapply_core.tui.profile.screen import ProfileScreen
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Revised, Reviser
@@ -40,6 +41,8 @@ class LazyApplyApp(App[None]):
     def on_mount(self) -> None:
         self.session.jobs.requeue_running(self.session.profile.profile_id)
         self.push_screen(DashboardScreen(self.session, self.queue, self.reviser))
+        if not self.session.evidence:
+            self.push_screen(ProfileScreen(self.session, "facts"))
         self.queue.kick()
 
     def on_unmount(self) -> None:
