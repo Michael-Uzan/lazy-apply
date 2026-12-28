@@ -34,6 +34,7 @@ def split(text: str, source_file: str) -> tuple[dict[str, Any], str, int]:
 
 
 def read_kind(meta: dict[str, Any], source_file: str) -> EvidenceKind:
+    """The ``kind:`` value, employment when absent; an unknown one raises."""
     raw = meta.get("kind")
     if raw is None:
         return EvidenceKind.EMPLOYMENT
@@ -47,6 +48,7 @@ def read_kind(meta: dict[str, Any], source_file: str) -> EvidenceKind:
 
 
 def read_ai(meta: dict[str, Any], source_file: str) -> AiKind | None:
+    """The ``ai:`` value, None when absent; an unknown one raises."""
     raw = meta.get("ai")
     if raw is None:
         return None
@@ -81,6 +83,10 @@ def read_links(meta: dict[str, Any], source_file: str) -> tuple[Link, ...]:
 
 
 def validate(adapter: TypeAdapter[Any], value: Any, field: str, source_file: str) -> Any:
+    """``value`` through ``adapter`` (None passes); a bad one raises naming ``field``.
+
+    The message says "date" because its callers are start, end and year.
+    """
     if value is None:
         return None
     try:

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from lazyapply_core.ingest.errors import ParseError
 
 _HEADING = re.compile(r"^##[ \t]+(?P<title>.+?)[ \t]*$", re.MULTILINE)
-TAGS_LINE = re.compile(r"^tags:[ \t]*\[(?P<tags>.*?)\][ \t]*$", re.MULTILINE)
+_TAGS_LINE = re.compile(r"^tags:[ \t]*\[(?P<tags>.*?)\][ \t]*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -41,10 +41,16 @@ def split(body: str, source_file: str, first_line: int) -> list[Block]:
 
 
 def extract_tags(raw: str) -> tuple[str, ...]:
-    match = TAGS_LINE.search(raw)
+    """The tags on the block's ``tags: [a, b]`` line, in order; empty when there is none."""
+    match = _TAGS_LINE.search(raw)
     if match is None:
         return ()
     return tuple(tag.strip() for tag in match.group("tags").split(",") if tag.strip())
+
+
+def prose(raw: str) -> str:
+    """``raw`` without its tags line, stripped: the paragraph a reader sees."""
+    return _TAGS_LINE.sub("", raw).strip()
 
 
 def compose(*, context: str | None, title: str, tags: tuple[str, ...], prose: str) -> str:

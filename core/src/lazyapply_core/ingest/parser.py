@@ -36,7 +36,7 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.domain.evidence import Year
 from lazyapply_core.hashing import content_hash
-from lazyapply_core.ingest import blocks, front_matter
+from lazyapply_core.ingest import blocks, front_matter, words
 from lazyapply_core.ingest.blocks import Block
 from lazyapply_core.ingest.errors import ParseError
 from lazyapply_core.ingest.slug import slugify
@@ -80,8 +80,12 @@ def _build(
 ) -> Evidence:
     title = block.title
     where = f"{source_file} line {block.line}"
-    tags = blocks.extract_tags(block.raw)
-    prose = blocks.TAGS_LINE.sub("", block.raw).strip()
+    try:
+        raw = words.strip(block.raw)
+    except ValueError as exc:
+        raise ParseError(f"{where}: block '{title}' {exc}") from exc
+    tags = blocks.extract_tags(raw)
+    prose = blocks.prose(raw)
     if not prose:
         raise ParseError(f"{where}: block '{title}' has an empty body")
 
