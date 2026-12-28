@@ -17,8 +17,8 @@ from lazyapply_core.home import env_file, shown
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_voyage
 
-DEFAULT_MODEL = "voyage-3-lite"
-DEFAULT_DIMENSIONS = 512
+DEFAULT_MODEL = "voyage-4-lite"
+DEFAULT_DIMENSIONS = 1024
 
 #: Voyage accepts up to 128 texts per request.
 DEFAULT_BATCH_SIZE = 128

@@ -44,6 +44,9 @@ PRICES: dict[str, Price] = {
     # docs.voyageai.com/docs/pricing -- embeddings produce no output tokens,
     # so the output price is zero rather than absent, keeping the arithmetic
     # uniform across providers.
+    "voyage-4-lite": Price(0.02, 0.0, "2026-12-28"),
+    # No longer called. Kept because the usage log still holds its lines, and the
+    # report prices every line it reads.
     "voyage-3-lite": Price(0.02, 0.0, CHECKED),
 }
 

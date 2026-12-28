@@ -19,7 +19,7 @@ Code subscription, from the command line or the terminal UI.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/setup-dark.svg">
-  <img alt="Evidence markdown files are parsed into blocks, composed into text, sent to the Voyage API which returns a 512-float vector, and stored in the vector store. Separately, profile.json is validated and kept verbatim on disk, never embedded." src="docs/diagrams/setup-light.svg">
+  <img alt="Evidence markdown files are parsed into blocks, composed into text, sent to the Voyage API which returns a 1024-float vector, and stored in the vector store. Separately, profile.json is validated and kept verbatim on disk, never embedded." src="docs/diagrams/setup-light.svg">
 </picture>
 
 ### ② Check: does this posting fit?
@@ -48,7 +48,7 @@ page, and trims it to exactly one.
 |---|---|---|
 | 🐍 | Python 3.12 · uv · pydantic v2 | the engine, typed end to end |
 | 🧭 | in memory, or [Qdrant](docs/how-it-works.md#where-evidence-is-searched) | vector store for evidence blocks |
-| 🔢 | Voyage `voyage-3-lite` | embeddings, 512-dim |
+| 🔢 | Voyage `voyage-4-lite` | embeddings, 1024-dim |
 | 🧠 | Claude `claude-opus-5` | reads the posting into requirements, once per role, cached; polishes a story when you ask |
 | ⚖️ | Claude `claude-haiku-4-5` | judges each requirement, writes CV prose |
 | 🔁 | LangGraph | the CV pipeline, with its one repair loop |

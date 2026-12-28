@@ -28,7 +28,7 @@ run `python docs/diagrams/build.py` to rebuild both themes.</sub>
 | Concern | Choice | Why |
 |---|---|---|
 | Vector store | In memory; Qdrant optional | A profile is a few dozen blocks, so there is nothing to run or install |
-| Embeddings | Voyage `voyage-3-lite` (512-dim) | ~$0.02/1M tokens; no heavyweight local dependency |
+| Embeddings | Voyage `voyage-4-lite` (1024-dim) | ~$0.02/1M tokens; no heavyweight local dependency |
 | Extraction | `claude-opus-5` | Highest-leverage call; runs once per role and is cached |
 | Judgment | `claude-haiku-4-5` | Repeated, well-structured task over pre-retrieved evidence |
 | Core | Hand-written, no RAG framework | The mechanics are the point |
@@ -184,13 +184,13 @@ vectors are hashes and would replace the real ones.
 ## What lands in Qdrant
 
 This applies only when `QDRANT_URL` is set. One evidence block becomes one
-point. Collection `evidence_v2`, 512-dim, cosine, reached through the alias
+point. Collection `evidence_v3`, 1024-dim, cosine, reached through the alias
 `evidence`.
 
 ```json
 {
   "id": "81f1cd44-29a4-5b17-853e-5efa02c19978",
-  "vector": [-0.017, 0.0026, 0.0607, 0.0104, "... 508 more"],
+  "vector": [-0.017, 0.0026, 0.0607, 0.0104, "... 1020 more"],
   "payload": {
     "evidence_id":   "ev_orchid__python-etl-for-clinical-data",
     "title":         "Python ETL for clinical data",
@@ -304,32 +304,34 @@ across both example postings:
 
 | Posting | Requirements | Weakest match | Average | Strongest match |
 |---|---|---|---|---|
-| Full-stack (Dana's field) | 11 | 0.353 | 0.465 | 0.561 |
-| Embedded firmware (not her field) | 10 | 0.197 | 0.249 | 0.333 |
+| Full-stack (Dana's field) | 11 | 0.438 | 0.519 | 0.594 |
+| Embedded firmware (not her field) | 9 | 0.138 | 0.256 | 0.351 |
 
 Read the first row as: of 11 requirements, even the worst-retrieving one found
-evidence at 0.353. Read the second as: of 10 firmware requirements, even the
-best one only reached 0.333.
+evidence at 0.438. Read the second as: of 9 firmware requirements, even the
+best one only reached 0.351. (The tenth asks for a degree, and is not searched
+for; see below.)
 
-So the two ranges do not overlap — **by 0.020**.
+So the two ranges do not overlap — **by 0.087**. With `voyage-3-lite`,
+used until 2026-12-28, the gap was 0.017.
 
-**Is 0.353 a good score?** On its own it means nothing. These are cosine
-similarities, not percentages, and the scale is specific to `voyage-3-lite` —
+**Is 0.438 a good score?** On its own it means nothing. These are cosine
+similarities, not percentages, and the scale is specific to `voyage-4-lite` —
 another model would score the same pair differently and be equally right. Only
 reading the pair tells you:
 
 | Score | Requirement | Retrieved block | Correct? |
 |---|---|---|---|
-| 0.353 | "Made architectural decisions and owned a major part of a product" | GraphQL federation | yes — it describes designing a federated schema and owning the review process |
-| 0.333 | "Followed a safety-critical lifecycle such as DO-178C" | Event-driven order pipeline | no — shares words like "pipeline", nothing else |
+| 0.438 | "Built and ran Node.js backend services in production" | GraphQL federation | yes — the hand labels name this block |
+| 0.351 | "Developed software under medical device regulation such as IEC 62304" | Python ETL for clinical data | no — clinical data, but nothing about regulation |
 
-Twenty thousandths apart; one right, one nonsense. Which is why the numbers
+Less than a tenth apart; one right, one wrong. Which is why the numbers
 below are labelled by hand before any threshold is chosen.
 
-That thin margin is the most useful result here, and it argues for the
+That small margin is the most useful result here, and it argues for the
 architecture rather than against it. A score threshold alone would be
-fragile: 0.34 separates these two postings perfectly and would likely fail on
-a third, since rewording one requirement moves a score by more than 0.02.
+fragile: 0.40 separates these two postings perfectly, but two postings cannot
+show that it would hold on a third, and changing the model moves every score.
 
 Retrieval always returns *something* — asked for firmware evidence it returns
 the least-irrelevant block it has. So distance narrows the candidates; whether
@@ -340,7 +342,7 @@ One requirement shows the limit of retrieval entirely:
 
 ```
 ee_ce_degree  [must-have]  Earned a bachelor's degree in electrical engineering
-    0.251  ev_orchid__mentoring-and-code-review-culture
+    0.231  ev_orchid__python-etl-for-clinical-data
 ```
 
 No impact story says "I have a degree". Searching for one returns the
@@ -552,8 +554,8 @@ $ lazyapply eval --sweep
 | k | recall@k | MRR |
 |---|---|---|
 | 1 | 0.818 | 1.000 |
-| 2 | 0.955 | 1.000 |
-| **3** | **0.955** | **1.000** |
+| 2 | 0.864 | 1.000 |
+| **3** | **1.000** | **1.000** |
 | 4 | 1.000 | 1.000 |
 | 5 | 1.000 | 1.000 |
 
@@ -564,10 +566,9 @@ first relevant block is always ranked first. Recall climbs with k only
 because four requirements have two relevant blocks each, and a narrow window
 can only return one.
 
-So **`top_k` stays at 3**. k=4 buys full recall, and the single block it
-recovers is a second piece of evidence for a requirement already met STRONG
-by the block at rank 1 — no decision changes, and every check pays the extra
-tokens. That is a measured choice rather than the guess it was in slice 1.
+So **`top_k` stays at 3**: the smallest cutoff with full recall. A wider one
+finds nothing more here, and every check pays the extra tokens. With
+`voyage-3-lite`, k=3 found 0.955 and full recall needed k=4.
 
 The sweep costs one embedding request, not five: a retrieved vector does not
 depend on k, so one pack is scored at every cutoff. On a 3 RPM free tier that
@@ -630,7 +631,7 @@ a provider call happens
 ```
 
 One line per call, append-only, never rewritten. You can `tail -f` it while a
-command runs:
+command runs. (Recorded before the move to `voyage-4-lite`, which costs the same.)
 
 ```json
 {"command": "fit", "model": "voyage-3-lite",    "input_tokens": 100,  "output_tokens": 0,   "latency_ms": 459,  "cost_usd": 0.000002, "run": "9a0c470f6ff7"}
@@ -729,7 +730,7 @@ CHECKED = "2026-11-19"          # every entry carries the date it was verified
 PRICES = {
     "claude-opus-5":    Price(5.0, 25.0, CHECKED),   # $5 in / $25 out per MTok
     "claude-haiku-4-5": Price(1.0,  5.0, CHECKED),
-    "voyage-3-lite":    Price(0.02, 0.0, CHECKED),
+    "voyage-4-lite":    Price(0.02, 0.0, "2026-12-28"),
 }
 ```
 
@@ -827,7 +828,7 @@ for the fit judgment, $0.0051 to write the CV. The warm run embeds the queries
 again and nothing else, and its PDF is byte-identical to the cold one.
 
 **Reuse is an exact hash match, never a similarity score.** Retrieval above
-separates a right match from a wrong one by 0.020, and sending a CV aimed at a
+separates a right match from a wrong one by 0.087, and sending a CV aimed at a
 different job costs far more than the half a cent it saves.
 
 `lazyapply eval --cv --real` on the same posting:

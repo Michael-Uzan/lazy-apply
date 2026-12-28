@@ -28,7 +28,7 @@ def build_embedder(
 ) -> CachedEmbedder:
     context = run or Run.off()
     inner: Embedder = (
-        FakeEmbedder(dimensions=settings.vector_size)
+        FakeEmbedder()
         if fake
         else VoyageEmbedder(
             api_key=settings.voyage_api_key,
