@@ -49,11 +49,11 @@ page, and trims it to exactly one.
 | 🐍 | Python 3.12 · uv · pydantic v2 | the engine, typed end to end |
 | 🧭 | in memory, or [Qdrant](docs/how-it-works.md#where-evidence-is-searched) | vector store for evidence blocks |
 | 🔢 | Voyage `voyage-3-lite` | embeddings, 512-dim |
-| 🧠 | Claude `claude-opus-5` | reads the posting into requirements, once per role, cached |
+| 🧠 | Claude `claude-opus-5` | reads the posting into requirements, once per role, cached; polishes a story when you ask |
 | ⚖️ | Claude `claude-haiku-4-5` | judges each requirement, writes CV prose |
 | 🔁 | LangGraph | the CV pipeline, with its one repair loop |
 | 📄 | WeasyPrint | PDF rendering, with real measured layout |
-| ✅ | pytest · ruff · mypy strict | 1,500+ offline tests, no API key |
+| ✅ | pytest · ruff · mypy strict | 2,500+ offline tests, no API key |
 
 ## Run it
 
@@ -97,9 +97,13 @@ checked as you leave it.
 
 <img src="docs/images/tui-evidence.png" alt="The evidence tab for Dana Levi: the sample's positions and stories in a list on the left, one story's fields in the middle, and help on the right." width="760">
 
-`v` is your evidence, also with no model: `a` writes a story from a template, `D` deletes one,
-`ctrl+s` saves, `o` opens the file. A save is used from the next posting; a hand edit is kept,
-and `ctrl+r` reloads it.
+`v` is your evidence: `a` writes a story from a template, `D` deletes one, `ctrl+s` saves, `o`
+opens the file. A save is used from the next posting; a hand edit is kept, `ctrl+r` reloads it.
+
+<img src="docs/images/tui-polish.png" alt="The polish screen: a story's draft at the top, one question with an answer box under it, and on the right a code check saying the draft holds nothing the owner's words don't say." width="760">
+
+`p` polishes a story: Claude turns your notes into clear sentences and asks at most three questions.
+Code refuses a draft with a number, tool or level you never gave. `u` goes back to your words.
 
 ## Example
 
@@ -186,14 +190,13 @@ Each requirement gets a status, and each status is worth points:
 | NONE | 0.0 | Nothing supports it |
 
 **Coverage** counts must-haves only. **Score** is 80% must-haves, 20% nice-to-haves.
+The thresholds live in `config.py`, never inside a prompt.
 
 | Coverage | Score | Verdict | What happens |
 |---|---|---|---|
 | < 60% | — | **SKIP** | No CV. You get the gap list |
 | ≥ 80% | ≥ 70 | **GENERATE** | The CV is written |
 | anything else | | **BORDERLINE** | You decide |
-
-The thresholds live in `config.py`, never inside a prompt.
 
 ## The CV
 

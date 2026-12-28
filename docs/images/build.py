@@ -15,6 +15,7 @@ the dashboard draws, and saves:
 - ``tui-dashboard.png``: the queue, a posting in each state it can end in
 - ``tui-hard-facts.png``: the profile screen's hard-facts tab
 - ``tui-evidence.png``: its evidence tab
+- ``tui-polish.png``: the polish screen, on the story open in that tab
 - ``hero.png``: the header image, the hard-facts screen and the dashboard beside the CV
 
 Textual saves SVG; Google Chrome, run headless, turns it into PNG, because
@@ -78,7 +79,7 @@ class _NoOpen:
         return None
 
 
-async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path]:
+async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
     from lazyapply_core.applications import profile_folder
     from lazyapply_core.cli._shared import run_for, settings_for
     from lazyapply_core.domain import JobState, Mode
@@ -120,7 +121,7 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path]:
     app = LazyApplyApp(session)
     dashboard, facts = folder / "tui-dashboard.svg", folder / "tui-hard-facts.svg"
     small = folder / "hero-dashboard.svg"
-    evidence_shot = folder / "tui-evidence.svg"
+    evidence_shot, polish_shot = folder / "tui-evidence.svg", folder / "tui-polish.svg"
     async with app.run_test(size=SIZE) as pilot:
         await pilot.pause(1)
         app.save_screenshot(str(dashboard))
@@ -137,8 +138,11 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path]:
         await pilot.press("down", "enter")  # a story open, as the tab is used
         await pilot.pause(1)
         app.save_screenshot(str(evidence_shot))
+        await pilot.press("p")
+        await pilot.pause(1)
+        app.save_screenshot(str(polish_shot))
 
-    return dashboard, facts, small, evidence_shot
+    return dashboard, facts, small, evidence_shot, polish_shot
 
 
 def _to_png(svg: Path, png: Path) -> None:
@@ -219,8 +223,8 @@ def main() -> None:
             check=True,
             capture_output=True,
         )
-        dashboard, facts, small, evidence_shot = asyncio.run(_shoot(folder))
-        for svg in (dashboard, facts, evidence_shot):
+        dashboard, facts, small, evidence_shot, polish_shot = asyncio.run(_shoot(folder))
+        for svg in (dashboard, facts, evidence_shot, polish_shot):
             _to_png(svg, HERE / svg.with_suffix(".png").name)
         _to_png(small, small.with_suffix(".png"))  # only a part of the header, never committed
         _hero(
@@ -229,7 +233,7 @@ def main() -> None:
             HERE / "cv-example-top.png",
             HERE / "hero.png",
         )
-    print("wrote tui-dashboard.png, tui-hard-facts.png, tui-evidence.png and hero.png in docs/images")
+    print("wrote the dashboard, hard-facts, evidence, polish and hero images in docs/images")
 
 
 if __name__ == "__main__":
