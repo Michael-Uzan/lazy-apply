@@ -177,6 +177,7 @@ class PolishScreen(Screen[dict[str, str] | None]):
         head = polish_menu.heading(sent.title, self._round)
         self.query_one("#p-head", Static).update(head)
         self.query_one("#p-asking", Static).update(polish_menu.asking(len(questions)))
+        self.query_one("#p-main", VerticalScroll).scroll_home(animate=False)
         self._recheck()
 
     # -- what is on screen -----------------------------------------------------

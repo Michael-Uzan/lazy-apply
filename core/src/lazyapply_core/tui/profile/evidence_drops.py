@@ -56,6 +56,8 @@ async def delete(pane: EvidencePane) -> None:
             return
         refused = remove_story(entry, story_file)
         if refused is not None:
+            # After the files: following an outside edit redraws the form and clears the line.
+            await pane.check_files()
             pane.say(refused.message)
             return
         pane.say("")

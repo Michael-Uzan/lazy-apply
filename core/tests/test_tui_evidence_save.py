@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from textual.pilot import Pilot
-from textual.widgets import Input, OptionList, TextArea
+from textual.widgets import Input, OptionList, Static, TextArea
 
 from evidence_fixtures import (
     DRAFT,
@@ -364,6 +364,27 @@ def test_delete_asks_by_title_and_removes_only_that_story(
         assert not any(DASHBOARD in t for t in titles(screen))
         assert not screen.query_one(EvidenceTab).query(Input)
         assert saved_messages == [True]
+
+    on_profile(tmp_path, scenario, tab="evidence")
+
+
+def test_a_refused_delete_is_still_said_after_the_form_follows_the_file(tmp_path: Path) -> None:
+    """Catches a refusal wiped by the redraw that follows the outside edit: the story is
+    still there and the owner is told nothing."""
+
+    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+        file = path.parent / "evidence" / "northwind.md"
+        await pick(pilot, screen, DASHBOARD)
+        await pilot.press("D")
+        await pilot.pause()
+        file.write_text(file.read_text() + "\nedited elsewhere\n")
+        edited = file.read_bytes()
+        await pilot.press("y")
+        await pilot.pause()
+        await back_from_editor(pilot)
+        status = str(screen.query_one("#ev-status", Static).render())
+        assert "changed since it was opened" in status
+        assert file.read_bytes() == edited
 
     on_profile(tmp_path, scenario, tab="evidence")
 

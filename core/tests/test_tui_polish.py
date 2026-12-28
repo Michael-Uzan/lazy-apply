@@ -516,6 +516,24 @@ def test_a_long_draft_is_read_to_the_end_without_editing(tmp_path: Path) -> None
     _on_polish(tmp_path, polisher, scenario, size=(80, 24))
 
 
+def test_a_new_draft_is_shown_from_its_top(tmp_path: Path) -> None:
+    """Catches a redraft that leaves the screen scrolled to the question just answered, so
+    the new text arrives above the top edge."""
+    polisher = Scripted(_story(LONG), _story("Newdraft. " + LONG))
+
+    async def scenario(pilot: Pilot[None], screen: PolishScreen, seen: Seen) -> None:
+        main = screen.query_one("#p-main")
+        main.scroll_end(animate=False)
+        await pilot.pause()
+        assert main.scroll_y > 0
+        await pilot.press("r")
+        await _idle(pilot, screen)
+        await pilot.pause()
+        assert "Newdraft" in _visible(screen)
+
+    _on_polish(tmp_path, polisher, scenario, size=(80, 24))
+
+
 def test_the_cursor_stays_on_screen_while_editing_a_long_draft(tmp_path: Path) -> None:
     """Catches a draft box grown to the whole text while edited: it never scrolls itself,
     so the cursor walks off the bottom of the terminal."""
