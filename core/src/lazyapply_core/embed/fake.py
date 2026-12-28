@@ -4,6 +4,10 @@ Carries no semantics: "cat" and "kitten" land nowhere near each other. It
 exists to exercise plumbing — caching, batching, upserts, retrieval wiring —
 without a key, a network, or a cent. Retrieval quality is measured against
 real embeddings in slice 9.
+
+Its vector size is its own and not the real model's. Which fake neighbours are
+nearest depends on the size, so following the setting would change every
+``--fake`` verdict on the example each time the real model changed.
 """
 
 from __future__ import annotations

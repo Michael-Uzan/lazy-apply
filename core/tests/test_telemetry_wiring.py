@@ -22,6 +22,7 @@ from lazyapply_core.domain import (
     RequirementKind,
     ScoredEvidence,
 )
+from lazyapply_core.embed.voyage import DEFAULT_DIMENSIONS
 from lazyapply_core.evaluate.claude import ClaudeEvaluator
 from lazyapply_core.evaluate.schema import Judgment
 from lazyapply_core.llm.claude_code import ClaudeCodeClient
@@ -223,7 +224,10 @@ class TestVoyage:
                 return type(
                     "R",
                     (),
-                    {"embeddings": [[0.1] * 512 for _ in texts], "total_tokens": total_tokens},
+                    {
+                        "embeddings": [[0.1] * DEFAULT_DIMENSIONS for _ in texts],
+                        "total_tokens": total_tokens,
+                    },
                 )()
 
         return StubVoyage()

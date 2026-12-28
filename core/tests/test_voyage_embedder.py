@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
+from lazyapply_core.config import Settings
 from lazyapply_core.embed.base import EmbeddingError
-from lazyapply_core.embed.voyage import VoyageEmbedder
+from lazyapply_core.embed.voyage import DEFAULT_DIMENSIONS, DEFAULT_MODEL, VoyageEmbedder
 
 
 @dataclass
@@ -37,6 +38,16 @@ def stub() -> StubClient:
 
 def embedder(stub: StubClient, **kwargs: Any) -> VoyageEmbedder:
     return VoyageEmbedder(client=stub, dimensions=8, **kwargs)
+
+
+class TestDefaults:
+    def test_the_client_and_the_settings_name_the_same_model(self) -> None:
+        """Catches changing the model in one place only: the app would run on
+        one model, and code that builds the client directly on another."""
+        fields = Settings.model_fields
+
+        assert fields["embedding_model"].default == DEFAULT_MODEL
+        assert fields["vector_size"].default == DEFAULT_DIMENSIONS
 
 
 class TestInputTypes:

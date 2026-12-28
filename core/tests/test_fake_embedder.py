@@ -5,6 +5,10 @@ exists to exercise plumbing (caching, batching, upserts), never retrieval
 quality. Quality is measured in slice 9 against real embeddings.
 """
 
+from pathlib import Path
+
+from lazyapply_core.config import Settings
+from lazyapply_core.embed import build_embedder
 from lazyapply_core.embed.fake import FakeEmbedder
 
 
@@ -16,6 +20,16 @@ class TestDeterminism:
     def test_different_text_gives_a_different_vector(self) -> None:
         e = FakeEmbedder()
         assert e.embed_documents(["hello"]) != e.embed_documents(["goodbye"])
+
+    def test_the_real_models_vector_size_does_not_change_the_fake(self, tmp_path: Path) -> None:
+        """Catches sizing the fake from the settings: moving to a model with
+        longer vectors then reshuffles its neighbours, and every `--fake`
+        verdict on the example changes with nothing in the pipeline changed."""
+        small, large = (
+            build_embedder(Settings(vector_size=size), fake=True, cache_dir=tmp_path)
+            for size in (512, 1024)
+        )
+        assert small.embed_query("hello") == large.embed_query("hello")
 
 
 class TestShape:

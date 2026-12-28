@@ -225,7 +225,7 @@ class Settings(BaseSettings):
     # so it gets the expensive model. Judgment runs on every check.
     extraction_model: str = "claude-opus-5"
     judgment_model: str = "claude-haiku-4-5"
-    embedding_model: str = "voyage-3-lite"
+    embedding_model: str = "voyage-4-lite"
 
     composition_model: str = "claude-haiku-4-5"
     """Writes the CV's bullets and summary. Arrives in the next slice.
@@ -273,14 +273,16 @@ class Settings(BaseSettings):
     collection_alias: str = "evidence"
     """Stable name the app always queries."""
 
-    collection_version: str = "evidence_v2"
+    collection_version: str = "evidence_v3"
     """Physical collection the alias points at. Changing chunking or embedding
     model means building a new one alongside, then repointing the alias
     atomically. v2 because the payload gained ``profile_id`` and the point id now
-    derives from it, so v1 points cannot be read or replaced by a scoped store."""
+    derives from it, so v1 points cannot be read or replaced by a scoped store.
+    v3 because voyage-4-lite returns 1024 numbers, and a collection's vector size
+    is fixed when it is created."""
 
-    vector_size: int = 512
-    """voyage-3-lite output dimensions."""
+    vector_size: int = 1024
+    """voyage-4-lite output dimensions, its default."""
 
     # --- Retrieval ----------------------------------------------------------
     top_k: int = 3

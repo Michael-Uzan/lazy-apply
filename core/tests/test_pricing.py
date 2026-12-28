@@ -8,6 +8,7 @@ under-reports is worse than one that refuses to guess.
 
 import pytest
 
+from lazyapply_core.config import Settings
 from lazyapply_core.telemetry.pricing import (
     PRICES,
     UnknownModelError,
@@ -30,9 +31,14 @@ class TestPriceTable:
     def test_knows_the_embedding_model(self) -> None:
         """Embeddings have no output tokens, so the output price is zero
         rather than absent -- the arithmetic stays uniform."""
-        price = price_for("voyage-3-lite")
+        price = price_for(Settings.model_fields["embedding_model"].default)
         assert price.input_per_million == 0.02
         assert price.output_per_million == 0.0
+
+    def test_still_knows_the_embedding_model_used_before(self) -> None:
+        """Catches dropping a price with the model it belonged to: the usage
+        log keeps its old lines, and one unpriced line stops the whole report."""
+        assert price_for("voyage-3-lite").input_per_million == 0.02
 
     def test_an_unknown_model_raises_rather_than_costing_nothing(self) -> None:
         with pytest.raises(UnknownModelError, match="claude-imaginary-9"):
