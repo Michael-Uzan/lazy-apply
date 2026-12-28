@@ -164,15 +164,19 @@ def test_the_evidence_tab_lists_stories_and_reveals_the_folder(tmp_path: Path) -
 
 
 def test_the_status_line_is_hidden_on_the_evidence_tab(tmp_path: Path) -> None:
-    """Catches a facts error line showing over a tab it says nothing about."""
+    """Catches a facts error line showing over a tab it says nothing about. A widget is
+    hidden when anything around it is, so the whole chain is asked, not the line alone."""
+
+    def showing(screen: ProfileScreen) -> bool:
+        return all(node.display for node in screen.query_one("#status").ancestors_with_self)
 
     async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
         await pilot.press("2")
         await pilot.pause()
-        assert screen.query_one("#status").display is False
+        assert not showing(screen)
         await pilot.press("1")
         await pilot.pause()
-        assert screen.query_one("#status").display is True
+        assert showing(screen)
 
     on_profile(tmp_path, scenario)
 
