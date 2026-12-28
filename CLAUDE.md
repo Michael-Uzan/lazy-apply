@@ -71,10 +71,11 @@ core/src/lazyapply_core/
   tui/            Textual screens: dashboard, paste, fit result, failed, review/, settings (`s`;
                   settings_menu.py holds its words and parsing, no widgets; folder_picker.py
                   is Finder's window for the output folder, macOS only), profile/ (`f` hard facts,
-                  `v` evidence: screen.py, facts_tab.py, facts_save.py, evidence_*.py (list, form,
-                  menu, writes), story_targets.py, template_picker.py, field_flags.py marks a
-                  bad field: a red box and the message under it; facts_menu.py holds the words
-                  and parsing, no widgets; a new user with no evidence lands on hard facts). A
+                  `v` evidence: screen.py is tabs and keys, facts_pane.py and evidence_pane.py each
+                  own one tab; facts_tab.py, facts_save.py, evidence_*.py (list, form, menu,
+                  writes), story_targets.py, template_picker.py, field_flags.py marks a bad
+                  field: a red box and the message under it; facts_menu.py holds the words and
+                  parsing, no widgets; a new user with no evidence lands on hard facts). A
                   saved setting is SettingsChanged to the app, which hands a retuned session
                   (nothing reloaded) to the queue, the reviser and the dashboard, from the next
                   posting on. queue.py runs the jobs, reviser.py the moves, both on
