@@ -150,6 +150,26 @@ class TestDateConventions:
         assert line(education, "entry-head") == "Technion | 2018 | B.Sc, Computer Science"
 
 
+class TestHonours:
+    def test_honours_follow_the_degree(self, profile: Profile, content: CvContent) -> None:
+        """Catches honours stored but never printed: the CV is the one place
+        the candidate wants them seen."""
+        honoured = profile.education[0].model_copy(update={"honours": "cum laude"})
+        html = assemble(profile.model_copy(update={"education": (honoured,)}), content)
+        education = re.split(r"<h2>Education</h2>", html)[1]
+
+        assert (
+            line(education, "entry-head") == "Technion | 2018 | B.Sc, Computer Science, cum laude"
+        )
+
+    def test_no_honours_adds_no_comma(self, profile: Profile, content: CvContent) -> None:
+        """Catches a template that prints the comma unconditionally and leaves
+        ``B.Sc, Computer Science,`` on every CV without honours."""
+        education = re.split(r"<h2>Education</h2>", assemble(profile, content))[1]
+
+        assert line(education, "entry-head") == "Technion | 2018 | B.Sc, Computer Science"
+
+
 class TestHardFacts:
     def test_name_appears_verbatim(self, profile, content) -> None:
         assert "Jane Doe" in assemble(profile, content)

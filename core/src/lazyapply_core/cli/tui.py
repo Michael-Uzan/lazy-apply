@@ -28,7 +28,7 @@ from lazyapply_core.cli._shared import (
     settings_for,
 )
 from lazyapply_core.home import prepare_private
-from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.loader import load_evidence_if_any
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import USER_ERRORS, build_deps
@@ -61,8 +61,10 @@ def tui(
         assert_fonts_available()
         profile = load_profile(settings.profile_path)
         out_dir = profile_folder(settings, profile.profile_id)
-        evidence = {ev.evidence_id: ev for ev in load_evidence_dir(settings.evidence_dir)}
-        deps = build_deps(settings, fake=fake, run=run)
+        # A new user has none yet: the app opens on the profile screen, and
+        # nothing is embedded or opened over zero evidence.
+        evidence = load_evidence_if_any(settings.evidence_dir)
+        deps = build_deps(settings, fake=fake, run=run, search=bool(evidence))
     except user_errors as exc:
         raise abort(str(exc)) from exc
 

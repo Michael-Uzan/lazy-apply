@@ -37,7 +37,7 @@
   {% for item in profile.education %}
   <li class="entry-head">
     <span class="who">{% if item.url %}<a href="{{ item.url }}">{{ item.institution }}</a>{% else %}{{ item.institution }}{% endif %}</span>
-    <span class="meta"> | {{ item.graduated | year }} | </span><span class="what">{{ item.degree }}</span>
+    <span class="meta"> | {{ item.graduated | year }} | </span><span class="what">{{ item.degree }}{% if item.honours %}, {{ item.honours }}{% endif %}</span>
   </li>
   {% endfor %}
 </ul>

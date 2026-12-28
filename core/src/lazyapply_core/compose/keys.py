@@ -41,9 +41,10 @@ from lazyapply_core.compose.fingerprints import (
 from lazyapply_core.domain import Evidence, EvidenceKind, Move, PositionPlan, SelectionPlan
 from lazyapply_core.hashing import content_hash
 
-TEMPLATE_VERSION = 7
+TEMPLATE_VERSION = 8
 """Bumped whenever the CV template, or what the render loop removes to fit it,
-changes. In the plan key so either one invalidates every stored CV."""
+changes (8: honours print after the degree). In the plan key so either one
+invalidates every stored CV."""
 
 _STOPWORDS = frozenset(
     {"a", "an", "and", "at", "experience", "for", "in", "of", "or", "the", "to", "with", "years"}

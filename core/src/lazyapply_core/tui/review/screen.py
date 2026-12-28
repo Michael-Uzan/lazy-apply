@@ -54,7 +54,7 @@ from lazyapply_core.tui.review.detail import MOVE_KEYS, detail_markup, move_labe
 from lazyapply_core.tui.review.rows import Row, build_rows
 from lazyapply_core.tui.review.terms import TermPicker
 from lazyapply_core.tui.reviser import Reviser
-from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.session import NO_EVIDENCE, Session, open_posting
 from lazyapply_core.tui.theme import PALETTE, styled
 
 KEY_HELP = (
@@ -362,6 +362,9 @@ class ReviewScreen(Screen[None]):
 
     def action_retry(self) -> None:
         if self.refusal is None or self._job.state not in (JobState.READY, JobState.EXPORTED):
+            return
+        if not self._session.evidence:
+            self.notify(NO_EVIDENCE)
             return
         requeued = advance(
             self._job,

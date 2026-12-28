@@ -98,6 +98,25 @@ class TestFacts:
         assert "B.Sc. Computer Science" in text
         assert "University of Lisbon" in text
 
+    def test_omits_the_location_line_when_empty(self, profile: Profile) -> None:
+        """Catches printing ``Location: `` with nothing after it: the model
+        would read an empty location as a stated fact about the candidate."""
+        assert "Location" not in render_facts(profile.model_copy(update={"location": ""}))
+
+    def test_includes_honours_in_education(self, profile: Profile) -> None:
+        """Catches honours stored on the profile but left out of the facts: a
+        posting asking for a first-class degree would be judged unmet."""
+        honoured = profile.education[0].model_copy(update={"honours": "cum laude"})
+        text = render_facts(profile.model_copy(update={"education": (honoured,)}))
+
+        assert "B.Sc. Computer Science, cum laude, University of Lisbon" in text
+
+    def test_no_honours_leaves_the_degree_line_unchanged(self, profile: Profile) -> None:
+        """Catches a stray comma or empty slot when honours is empty."""
+        text = render_facts(profile)
+
+        assert "- B.Sc. Computer Science, University of Lisbon (graduated" in text
+
     def test_includes_employment_dates(self, profile: Profile) -> None:
         text = render_facts(profile)
         assert "2022-03" in text

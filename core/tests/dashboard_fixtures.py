@@ -30,9 +30,9 @@ LINK = "https://www.linkedin.com/jobs/view/4012345678/"
 
 
 class Harness:
-    def __init__(self, cache: Path) -> None:
+    def __init__(self, cache: Path, data: Path = EXAMPLE) -> None:
         self.opener = RecordingOpener()
-        self.session = make_session(cache, opener=self.opener)
+        self.session = make_session(cache, opener=self.opener, data=data)
         self.app = LazyApplyApp(self.session)
 
     def add(self, posting: str, mode: Mode = Mode.DEEP, url: str | None = None) -> Job:

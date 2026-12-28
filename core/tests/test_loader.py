@@ -6,7 +6,7 @@ from textwrap import dedent
 import pytest
 
 from lazyapply_core.config import REPO_ROOT
-from lazyapply_core.ingest.loader import load_evidence_dir
+from lazyapply_core.ingest.loader import has_evidence, load_evidence_dir, load_evidence_if_any
 from lazyapply_core.ingest.parser import ParseError
 
 EXAMPLE_DIR = REPO_ROOT / "data/example/evidence"
@@ -83,3 +83,31 @@ class TestAgainstCommittedSample:
     def test_source_file_is_relative_to_the_directory(self) -> None:
         sources = {ev.source_file for ev in load_evidence_dir(EXAMPLE_DIR)}
         assert sources == {"northwind.md", "orchid.md", "lazy-apply.md"}
+
+
+def test_has_evidence_is_false_for_an_empty_or_missing_folder(tmp_path: Path) -> None:
+    """Catches a check on the folder alone (``is_dir``), which calls an empty
+    one ready, and then the first ``load_evidence_dir`` raises at start-up. Also
+    catches counting a stray non-markdown file as evidence."""
+    assert not has_evidence(tmp_path / "nope")
+    empty = tmp_path / "evidence"
+    empty.mkdir()
+    assert not has_evidence(empty)
+    (empty / "notes.txt").write_text("not evidence")
+    assert not has_evidence(empty)
+    (empty / "a.md").write_text("# x")
+    assert has_evidence(empty)
+
+
+def test_load_evidence_if_any_is_empty_for_a_new_folder_and_full_otherwise(
+    tmp_path: Path,
+) -> None:
+    """Catches a helper that raises on an empty folder (the new user's start),
+    or one that returns nothing when evidence is there."""
+    assert load_evidence_if_any(tmp_path / "nope") == {}
+    folder = tmp_path / "evidence"
+    folder.mkdir()
+    assert load_evidence_if_any(folder) == {}
+    write(folder, "a.md", "Alpha")
+    loaded = load_evidence_if_any(folder)
+    assert set(loaded) == {ev.evidence_id for ev in load_evidence_dir(folder)}

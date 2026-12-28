@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, HttpUrl
 
+from lazyapply_core.domain.text import NonEmpty
+
 
 class Link(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    label: str
+    label: NonEmpty
     url: HttpUrl

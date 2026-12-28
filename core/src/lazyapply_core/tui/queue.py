@@ -81,8 +81,11 @@ class QueueRunner:
         return self._stages.get(job_id)
 
     def kick(self) -> None:
-        """Start the worker if idle, not paused, and a job is queued."""
-        if self.busy or self.paused_reason is not None:
+        """Start the worker if idle, not paused, and a job is queued. With no
+        evidence nothing runs: every requirement would come back a gap and the
+        verdict would be confidently wrong. Retry and resume pass through here
+        too, and ``use`` keeps the session current, so one guard covers them."""
+        if self.busy or self.paused_reason is not None or not self._session.evidence:
             return
         if self._session.jobs.next_queued(self._session.profile.profile_id) is None:
             return
@@ -134,11 +137,16 @@ class QueueRunner:
 
     def retry(self, job_id: str) -> bool:
         """Put a job that failed or did not fit back in the queue and wake the
-        worker. False for any other. UI thread only, like ``kick``.
+        worker. False for any other, and False with no evidence loaded: the
+        worker would never run it, so requeueing would strand the job and drop
+        its verdict for nothing. Callers say ``NO_EVIDENCE`` then. UI thread
+        only, like ``kick``.
 
         The old verdict goes with it, so the row does not show one that may no
         longer hold; the title and link stay, so the row is still recognisable.
         """
+        if not self._session.evidence:
+            return False
         with self._lock:
             job = self._session.jobs.get(job_id)
             if job is None or job.state not in (JobState.FAILED, JobState.DOESNT_FIT):

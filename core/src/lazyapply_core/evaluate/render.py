@@ -21,8 +21,17 @@ Two layout decisions carry weight:
 
 from __future__ import annotations
 
-from lazyapply_core.domain import EvidencePack, Profile
+from lazyapply_core.domain import Education, EvidencePack, Profile
 from lazyapply_core.evaluate.prompts import HARD_FACT, NOTHING_RETRIEVED
+
+
+def _education_line(education: Education) -> str:
+    """One degree, with its honours between the degree and the institution."""
+    honours = f", {education.honours}" if education.honours else ""
+
+    return (
+        f"- {education.degree}{honours}, {education.institution} (graduated {education.graduated})"
+    )
 
 
 def render_facts(profile: Profile) -> str:
@@ -33,13 +42,13 @@ def render_facts(profile: Profile) -> str:
     of the part of the system that can invent. Empty sections are omitted
     rather than left as headings a model might feel obliged to fill.
     """
-    lines = [f"{profile.name} — {profile.headline}", f"Location: {profile.location}"]
+    lines = [f"{profile.name} — {profile.headline}"]
+    if profile.location:
+        lines.append(f"Location: {profile.location}")
 
     if profile.education:
         lines.append("\nEducation:")
-        lines += [
-            f"- {e.degree}, {e.institution} (graduated {e.graduated})" for e in profile.education
-        ]
+        lines += [_education_line(e) for e in profile.education]
 
     if profile.positions:
         lines.append("\nEmployment:")

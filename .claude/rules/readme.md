@@ -5,5 +5,13 @@
 - Plain words, short sentences. Design reasoning belongs in docstrings and `docs/`.
 - Use a table, diagram or image only where it replaces text.
 - Diagrams are generated: edit the source and run `python docs/diagrams/build.py`.
+- Screenshots are generated too: `cd core && uv run python ../docs/images/build.py` retakes
+  the dashboard, the hard-facts tab and the header image (`hero.png`) on `data/example/`.
+- **Keep the README current without being asked.** A change to a screen the README shows, its
+  keys, or `data/example/` reruns that script in the same branch, and the new images are
+  looked at before they are committed. A change to a command, a key, a file in `~/LazyApply`
+  or a sample output updates the README text in the same branch. A screen the script does not
+  take yet gets a step in it, not a hand-taken picture. Say what changed in the PR's `README:`
+  line; "no changes needed" only after checking.
 - Examples and screenshots use `data/example/` only, never real data.
 - Every number is measured, not estimated.

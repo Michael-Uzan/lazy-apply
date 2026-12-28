@@ -26,6 +26,9 @@ from lazyapply_core.domain import Evidence, Job, Profile
 from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import Deps
 
+NO_EVIDENCE = "add your evidence first: press v (new files are read at the next start)"
+"""Said by every key that would queue work the queue will not run."""
+
 
 class Opener(Protocol):
     def open(self, path: Path) -> None:

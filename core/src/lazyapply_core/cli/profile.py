@@ -66,7 +66,8 @@ def use(name: str) -> None:
 
 def _print(profile: Profile) -> None:
     typer.echo(f"{profile.name} — {profile.headline}")
-    typer.echo(f"{profile.location} · {profile.email}")
+    contact = " · ".join(part for part in (profile.location, profile.email) if part)
+    typer.echo(contact)
 
     for link in profile.links:
         typer.echo(f"  {link.label:<10} {link.url}")
@@ -74,7 +75,8 @@ def _print(profile: Profile) -> None:
     if profile.education:
         typer.echo("\neducation")
         for item in profile.education:
-            typer.echo(f"  {item.graduated}  {item.degree}, {item.institution}")
+            honours = f", {item.honours}" if item.honours else ""
+            typer.echo(f"  {item.graduated}  {item.degree}{honours}, {item.institution}")
 
     if profile.positions:
         typer.echo("\npositions")

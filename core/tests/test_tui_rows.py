@@ -112,3 +112,23 @@ def test_a_link_line_name_shared_with_a_full_entry_takes_no_spec(started: Starte
     linked = [row for row in rows if row.detail == "named on the link line"]
     assert [row.spec for row in linked] == [""]
     assert linked[0].kind is RowKind.FACT
+
+
+def test_an_education_row_shows_the_honours_the_pdf_prints(started: Started) -> None:
+    """Catches a review screen that shows the bare degree while the PDF prints
+    ``degree, honours``: the owner would approve a line they never saw."""
+    stored = started.deps.cvs.get(started.key)
+    assert stored is not None
+    profile = started.fit.profile
+    honoured = profile.model_copy(
+        update={
+            "education": tuple(
+                item.model_copy(update={"honours": "cum laude"}) for item in profile.education
+            )
+        }
+    )
+    rows = build_rows(stored.content, honoured, started.moves())
+    details = [row.detail for row in rows if row.section == "education" and row.heading]
+
+    assert details
+    assert all(detail.endswith(", cum laude") for detail in details)

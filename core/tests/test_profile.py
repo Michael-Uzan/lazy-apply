@@ -11,8 +11,15 @@ from pathlib import Path
 import pytest
 
 from lazyapply_core.config import REPO_ROOT, load_settings
+from lazyapply_core.domain import MAX_LINKS, Education, Profile
+from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.parser import ParseError
-from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
+from lazyapply_core.ingest.profile import (
+    load_profile,
+    profile_id_for,
+    profile_version,
+    unmatched_positions,
+)
 
 EXAMPLE = REPO_ROOT / "data/example/profile.json"
 
@@ -146,3 +153,72 @@ class TestProfileId:
         hard-coded value instead of the profile the settings point at."""
         settings = load_settings(data_dir=REPO_ROOT / "data/example")
         assert profile_id_for(settings) == "dana-levi"
+
+
+class TestHardFactsSchema:
+    def test_honours_is_optional_and_kept(self) -> None:
+        """Catches an honours field that is required (every stored profile
+        would stop loading) or one that is dropped on validation."""
+        edu = Education(
+            degree="B.Sc", institution="Technion", graduated="2018-06", honours="cum laude"
+        )
+        assert edu.honours == "cum laude"
+        assert Education(degree="B.Sc", institution="Technion", graduated="2018-06").honours == ""
+
+    def test_location_may_be_left_out(self) -> None:
+        """Catches a location that is still required: a profile written by the
+        form with no location would be refused at load."""
+        raw = json.loads(EXAMPLE.read_text())
+        del raw["location"]
+        assert Profile.model_validate(raw).location == ""
+
+    def test_a_hand_edited_blank_company_is_refused_naming_the_field(self, tmp_path: Path) -> None:
+        """Catches a model that takes "" for a required text fact, so a blank
+        employer loads and prints on every CV."""
+        raw = json.loads(EXAMPLE.read_text())
+        raw["positions"][0]["company"] = ""
+        path = tmp_path / "profile.json"
+        path.write_text(json.dumps(raw))
+        with pytest.raises(ParseError, match="company"):
+            load_profile(path)
+
+    def test_a_sixth_link_is_refused_naming_links(self, tmp_path: Path) -> None:
+        """Catches a cap enforced only in the form: a hand-edited profile.json
+        with too many links would load and overflow the one-line header."""
+        raw = json.loads(EXAMPLE.read_text())
+        raw["links"] = [
+            {"label": f"L{i}", "url": f"https://e{i}.example"} for i in range(MAX_LINKS + 1)
+        ]
+        path = tmp_path / "profile.json"
+        path.write_text(json.dumps(raw))
+        with pytest.raises(ParseError, match=rf"links.*at most {MAX_LINKS}"):
+            load_profile(path)
+
+    def test_five_links_load(self, tmp_path: Path) -> None:
+        """Catches an off-by-one cap (max_length=MAX_LINKS - 1) that refuses
+        exactly the number of links the header is sized for."""
+        raw = json.loads(EXAMPLE.read_text())
+        raw["links"] = [
+            {"label": f"L{i}", "url": f"https://e{i}.example"} for i in range(MAX_LINKS)
+        ]
+        path = tmp_path / "profile.json"
+        path.write_text(json.dumps(raw))
+        assert len(load_profile(path).links) == MAX_LINKS
+
+
+class TestUnmatchedPositions:
+    def test_names_those_with_no_evidence(self) -> None:
+        """Catches a check that compares raw company names to evidence ids, or
+        reports every position, instead of the slug match the composer uses."""
+        profile = load_profile(EXAMPLE)
+        renamed = profile.model_copy(
+            update={
+                "positions": (
+                    profile.positions[0].model_copy(update={"company": "Contoso Ltd"}),
+                    profile.positions[1],
+                )
+            }
+        )
+        evidence = load_evidence_dir(EXAMPLE.parent / "evidence")
+        assert [p.company for p in unmatched_positions(renamed, evidence)] == ["Contoso Ltd"]
+        assert unmatched_positions(profile, evidence) == ()

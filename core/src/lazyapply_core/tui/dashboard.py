@@ -17,7 +17,7 @@ shows the text read-only, because its CV was made from exactly that text.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from rich.markup import escape
 from rich.text import Text
@@ -36,16 +36,17 @@ from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_result import FitResultScreen
 from lazyapply_core.tui.paste import Pasted, PasteScreen
 from lazyapply_core.tui.posting_view import PostingView
+from lazyapply_core.tui.profile.screen import ProfileScreen
 from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Reviser
-from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.session import NO_EVIDENCE, Session, open_posting
 from lazyapply_core.tui.settings_screen import SettingsScreen
 from lazyapply_core.tui.theme import PALETTE, styled
 
 KEY_HELP = (
     "n paste a posting   e edit / view   t deep / quick   enter open   l open posting\n"
-    "r retry   D remove   p pause / resume   s settings   q quit"
+    "r retry   D remove   p pause / resume   f hard facts   v evidence   s settings   q quit"
 )
 
 
@@ -75,6 +76,8 @@ class DashboardScreen(Screen[None]):
         Binding("r", "retry", show=False),
         Binding("D", "remove", show=False),
         Binding("p", "pause", show=False),
+        Binding("f", "profile('facts')", show=False),
+        Binding("v", "profile('evidence')", show=False),
         Binding("s", "settings", show=False),
         Binding("q", "quit", show=False),
     ]
@@ -184,7 +187,14 @@ class DashboardScreen(Screen[None]):
         listing = self.query_one("#jobs", OptionList)
         listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
 
+    def action_profile(self, tab: Literal["facts", "evidence"]) -> None:
+        self.app.push_screen(ProfileScreen(self._session, tab))
+
     def action_paste(self) -> None:
+        if not self._session.evidence:
+            self.notify(NO_EVIDENCE)
+            return
+
         def pasted(result: Pasted | None) -> None:
             if result is None:
                 return
@@ -259,7 +269,12 @@ class DashboardScreen(Screen[None]):
     def action_retry(self) -> None:
         job = self._selected()
         if job is None or not self._queue.retry(job.job_id):
-            self.notify("only a posting that failed or did not fit can be retried")
+            no_evidence = job is not None and not self._session.evidence
+            self.notify(
+                NO_EVIDENCE
+                if no_evidence
+                else "only a posting that failed or did not fit can be retried"
+            )
             return
         self.refresh_jobs()
 

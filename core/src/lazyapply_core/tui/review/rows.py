@@ -135,7 +135,7 @@ def _education(profile: Profile) -> list[Row]:
             item.institution,
             links=(Link(label=item.institution, url=item.url),) if item.url else (),
             period=item.graduated[:4],
-            detail=item.degree,
+            detail=f"{item.degree}, {item.honours}" if item.honours else item.degree,
             heading=True,
         )
         for item in profile.education

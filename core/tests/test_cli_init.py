@@ -15,14 +15,13 @@ from lazyapply_core.cli import app
 from lazyapply_core.home import default_profile, profile_names
 from lazyapply_core.ingest.profile import load_profile
 
-ANSWERS = "software\nDana Levi\ndana@example.com\nTel Aviv\nSenior Full-Stack Engineer\n"
+ANSWERS = "software\nDana Levi\ndana@example.com\nSenior Full-Stack Engineer\n"
 FACTS = (
     *("--full-name", "Dana Levi"),
     *("--email", "dana@example.com"),
-    *("--location", "Tel Aviv"),
     *("--headline", "Senior Full-Stack Engineer"),
 )
-QUESTIONS = ("Profile name", "Full name", "Email", "Location", "Headline")
+QUESTIONS = ("Profile name", "Full name", "Email", "Headline")
 
 
 @pytest.fixture(autouse=True)
@@ -167,14 +166,13 @@ def test_a_bad_answer_is_asked_again(_own_home: Path) -> None:
     """Catches losing every answer to one typo in the last."""
     answers = ANSWERS.replace("software\n", "My Profile\ndana-levi\nsoftware\n")
     answers = answers.replace("dana@example.com\n", "dana\ndana@example.com\n")
-    answers = answers.replace("Tel Aviv\n", "   \nTel Aviv\n")
 
     result = init(answers=answers)
 
     assert result.exit_code == 0, result.output
-    assert result.output.count("Error: ") == 4
+    assert result.output.count("Error: ") == 3
     profile = load_profile(_own_home / "profiles/software/profile.json")
-    assert (profile.email, profile.location) == ("dana@example.com", "Tel Aviv")
+    assert profile.email == "dana@example.com"
 
 
 @pytest.mark.parametrize(
@@ -297,3 +295,35 @@ def test_a_home_others_can_read_is_pointed_out(_own_home: Path) -> None:
     assert f"chmod 700 {_own_home}" in result.output
     _own_home.chmod(0o700)
     assert "chmod" not in init().output
+
+
+def test_init_does_not_ask_for_location(_own_home: Path) -> None:
+    """Catches a location prompt left in the questions: the answers here carry
+    no location line, so a fifth prompt would swallow the headline as its
+    answer and leave the profile with no headline."""
+    result = init(answers=ANSWERS)
+
+    assert result.exit_code == 0, result.output
+    assert "Location" not in result.output
+    profile = load_profile(_own_home / "profiles/software/profile.json")
+    assert (profile.location, profile.headline) == ("", "Senior Full-Stack Engineer")
+
+
+def test_a_location_option_is_still_stored(_own_home: Path) -> None:
+    """Catches dropping the option along with the question: a script that
+    passes --location would lose the value without a word."""
+    result = init("--profile", "software", *FACTS, "--location", "Tel Aviv")
+
+    assert result.exit_code == 0, result.output
+    profile = load_profile(_own_home / "profiles/software/profile.json")
+    assert profile.location == "Tel Aviv"
+
+
+def test_location_help_does_not_claim_it_is_printed() -> None:
+    """Catches help text that still says the CV prints the location, which it
+    stopped doing: a user would fill it in expecting to see it on the page."""
+    result = CliRunner().invoke(app, ["init", "--help"], env={"COLUMNS": "200"})
+
+    location_help = result.output.split("--location")[1].split("--headline")[0]
+    assert "Printed on the CV" not in location_help
+    assert "relocation" in location_help
