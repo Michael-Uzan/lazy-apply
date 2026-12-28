@@ -10,6 +10,7 @@ from lazyapply_core.domain import MAX_LINKS, Profile
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.tui.profile.facts_menu import (
     FieldError,
+    errors_by_path,
     form_from,
     to_profile,
 )
@@ -243,3 +244,144 @@ def test_the_first_error_is_the_one_returned() -> None:
 
     assert isinstance(error, FieldError)
     assert error.field == "email"
+
+
+def test_errors_by_path_lists_every_bad_field_once() -> None:
+    """Catches a check that stops at the first error (the save's old shape), so
+    leaving a field would say nothing about a second bad one, and one that lists a
+    field twice because a date has two union branches."""
+    form = form_from(example())
+    form["positions"][1]["start"] = "march"
+    form["education"][0]["graduated"] = "soon"
+    form["looking_for"][0]["years"] = "one"
+
+    errors = errors_by_path(form, profile_id="dana-levi")
+
+    assert set(errors) == {"positions.1.start", "education.0.graduated", "looking_for.0.years"}
+    assert not any(path.endswith("constrained-str") for path in errors)
+
+
+def test_a_valid_form_has_no_errors_by_path() -> None:
+    """Catches a check that cries wolf on the committed example."""
+    assert errors_by_path(form_from(example()), profile_id="dana-levi") == {}
+
+
+def test_to_profile_reports_the_first_of_those_errors() -> None:
+    """Catches two error paths (one for save, one for leaving a field) that drift:
+    the save's error must be the first entry of the same list."""
+    form = form_from(example())
+    form["positions"][1]["start"] = "march"
+    form["positions"][0]["title"] = ""
+
+    errors = errors_by_path(form, profile_id="dana-levi")
+    error = to_profile(form, profile_id="dana-levi")
+
+    assert isinstance(error, FieldError)
+    first_path = next(iter(errors))
+    assert error.field == first_path
+    assert error.message.endswith(errors[first_path])
+
+
+def test_a_bare_address_is_saved_with_https() -> None:
+    """Catches refusing what the box invites: the example shows no scheme, so the
+    owner types exactly that and must not be told it is wrong."""
+    form = form_from(example())
+    form["links"][0]["url"] = "linkedin.com/in/example-dana"
+    form["positions"][0]["url"] = "example.com"
+    form["education"][0]["url"] = "example.org/school"
+
+    profile = to_profile(form, profile_id="dana-levi")
+
+    assert isinstance(profile, Profile)
+    assert str(profile.links[0].url) == "https://linkedin.com/in/example-dana"
+    assert str(profile.positions[0].url) == "https://example.com/"
+    assert str(profile.education[0].url) == "https://example.org/school"
+
+
+def test_ordinary_bare_addresses_get_https() -> None:
+    """Catches a host test so strict it refuses a subdomain, a path, a port or a
+    multi-part suffix."""
+    for typed in (
+        "example.com",
+        "example.com/me",
+        "www.example.com",
+        "sub.example.co.uk/path",
+        "example.com:8080/x",
+    ):
+        form = form_from(example())
+        form["links"][0]["url"] = typed
+
+        profile = to_profile(form, profile_id="dana-levi")
+
+        assert isinstance(profile, Profile), typed
+        assert str(profile.links[0].url).startswith(f"https://{typed.split('/')[0]}"), typed
+
+
+def test_an_address_with_a_scheme_is_kept_as_typed() -> None:
+    """Catches prepending https:// to everything (https://https://x) or upgrading a
+    typed http:// the owner meant."""
+    form = form_from(example())
+    form["links"][0]["url"] = "http://old.example/me"
+    form["links"][1]["url"] = "https://new.example/me"
+
+    profile = to_profile(form, profile_id="dana-levi")
+
+    assert isinstance(profile, Profile)
+    assert str(profile.links[0].url) == "http://old.example/me"
+    assert str(profile.links[1].url) == "https://new.example/me"
+
+
+def test_a_blank_optional_url_is_still_left_out() -> None:
+    """Catches the convenience turning a blank website into "https://"."""
+    form = form_from(example())
+    form["positions"][0]["url"] = "   "
+
+    profile = to_profile(form, profile_id="dana-levi")
+
+    assert isinstance(profile, Profile)
+    assert profile.positions[0].url is None
+
+
+def test_junk_for_an_address_is_still_refused_without_a_scheme_in_the_words() -> None:
+    """Catches the prepend swallowing junk ("frfrfrfrf" would become the valid host
+    https://frfrfrfrf unless a dot is required), and an error that names https://."""
+    for junk in (
+        "frfrfrfrf",
+        "[b]x[/b]",
+        "two words.com",
+        "ftp://example.com",
+        ".",
+        "..",
+        "-.-",
+        "x..com",
+        "1.2",
+        "user@x.com",
+        "mailto:x@y.com",
+    ):
+        form = form_from(example())
+        form["links"][0]["url"] = junk
+
+        message = errors_by_path(form, profile_id="dana-levi")["links.0.url"]
+
+        assert message == "use an address such as linkedin.com/in/example-dana", junk
+
+
+def test_non_number_years_say_use_a_whole_number() -> None:
+    """Catches pydantic's "unable to parse string as an integer" text."""
+    form = form_from(example())
+    form["looking_for"][0]["years"] = "frfrfrfrf"
+
+    assert errors_by_path(form, profile_id="dana-levi")["looking_for.0.years"] == (
+        "use a whole number, such as 8"
+    )
+
+
+def test_negative_years_say_use_a_whole_number() -> None:
+    """Catches pydantic's "greater than or equal to 0" reaching the owner: -1 is a
+    number, so only the error type tells it from a typo."""
+    form = form_from(example())
+    form["looking_for"][0]["years"] = "-1"
+
+    assert errors_by_path(form, profile_id="dana-levi")["looking_for.0.years"] == (
+        "use a whole number, such as 8"
+    )

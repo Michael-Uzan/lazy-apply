@@ -15,6 +15,7 @@ from lazyapply_core.tui.profile.facts_menu import (
     SECTIONS,
     STACK_WARNING,
     FieldError,
+    _message,
     blank_record,
     form_from,
     readable,
@@ -130,3 +131,31 @@ def test_an_error_names_the_example_without_the_placeholder_prefix() -> None:
     assert isinstance(error, FieldError)
     assert "such as 2022-03" in error.message
     assert "e.g." not in error.message
+
+
+def test_no_app_text_contains_http() -> None:
+    """Catches any sentence the app writes carrying "http": the owner's terminal turns
+    it into a clickable link, which belongs to what the user typed, never to our words."""
+    texts = [HELP["facts"], *BANNER, *STACK_WARNING]
+    for words in FIELDS.values():
+        texts += [words.example, words.placeholder, words.hint, words.label]
+    for section in SECTIONS:
+        texts += [section.title, section.help]
+    for kind in ("url_parsing", "url_scheme", "int_parsing", "greater_than_equal"):
+        for path in ("links.0.url", "positions.0.url", "education.0.url", "looking_for.0.years"):
+            texts.append(_message(kind, path, ""))
+    for text in texts:
+        assert "http" not in text.lower(), text
+
+
+def test_the_url_boxes_show_bare_examples_and_plain_hints() -> None:
+    """Catches the owner being told to type a scheme the save no longer needs."""
+    assert FIELDS["links.url"].placeholder == "e.g. linkedin.com/in/example-dana"
+    assert FIELDS["url"].placeholder == "e.g. example.com"
+    assert FIELDS["links.url"].hint == "the click target"
+    assert FIELDS["url"].hint == "optional"
+
+
+def test_the_help_says_fields_are_checked_on_leaving() -> None:
+    """Catches help that still says only saving checks."""
+    assert "leave a field" in HELP["facts"]

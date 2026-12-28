@@ -47,6 +47,7 @@ from lazyapply_core.tui.profile.facts_menu import (
     to_profile,
 )
 from lazyapply_core.tui.profile.facts_tab import FactsTab
+from lazyapply_core.tui.profile.field_flags import ERROR_CLASS
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import PALETTE, styled
 
@@ -81,7 +82,8 @@ Tab = Literal["facts", "evidence"]
 
 class ProfileScreen(Screen[None]):
     AUTO_FOCUS = ""
-    DEFAULT_CSS = """
+    DEFAULT_CSS = (
+        """
     ProfileScreen { background: $c-background; padding: 1 2; }
     #tabs { height: auto; background: $c-bars; padding: 0 2; }
     #banner {
@@ -111,6 +113,8 @@ class ProfileScreen(Screen[None]):
     #chips { height: auto; }
     #keys { height: auto; background: $c-bars; color: $c-muted; padding: 0 2; margin-top: 1; }
     """
+        + f".{ERROR_CLASS} {{ color: $c-move-drop; }}"
+    )
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("1", "tab('facts')", show=False),
         Binding("2", "tab('evidence')", show=False),
@@ -128,6 +132,8 @@ class ProfileScreen(Screen[None]):
         """The profile as last read or saved: its id is the form's."""
         self._print = ""
         """The fingerprint of the file as last read or saved: what a save must find on disk."""
+        self._saying_field = ""
+        """The field the status line's save error is about; fixing it clears the line."""
 
     def compose(self) -> ComposeResult:
         yield Static(id="tabs")
@@ -174,7 +180,13 @@ class ProfileScreen(Screen[None]):
                 )
             )
             return
-        await slot.mount(FactsTab(form_from(self._profile), self._unmatched(self._profile)))
+        await slot.mount(
+            FactsTab(
+                form_from(self._profile),
+                self._unmatched(self._profile),
+                profile_id=self._profile.profile_id,
+            )
+        )
 
     def _unmatched(self, profile: Profile) -> list[str]:
         missing = unmatched_positions(profile, self._session.evidence.values())
@@ -253,8 +265,9 @@ class ProfileScreen(Screen[None]):
             return
         result = to_profile(tab.values(), profile_id=self._profile.profile_id)
         if isinstance(result, FieldError):
+            await tab.show_error(result)
             self._say(result.message)
-            tab.show_error(result)
+            self._saying_field = result.field
             return
         try:
             self._print = save_profile(
@@ -284,7 +297,15 @@ class ProfileScreen(Screen[None]):
 
         return found.first() if found and self._tab == "facts" else None
 
+    def on_facts_tab_field_fixed(self, event: FactsTab.FieldFixed) -> None:
+        if event.field == self._saying_field:
+            self._say("")
+
+    def on_facts_tab_rebuilt(self, event: FactsTab.Rebuilt) -> None:
+        self._say("")
+
     def _say(self, text: str) -> None:
+        self._saying_field = ""
         self.query_one("#status", Static).update(text)
 
     def _draw_tab(self) -> None:

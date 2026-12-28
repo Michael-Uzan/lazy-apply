@@ -8,7 +8,11 @@ to ``Profile`` itself. No rule about a date, an email or the link limit is
 written here a second time, the same stance as ``cli.init._problem``: a copy of
 a rule drifts, and then the screen accepts what the file refuses. What this
 module adds is only what a person needs and pydantic does not give: a blank
-optional field means "left out" rather than an invalid empty value, and an error
+optional field means "left out" rather than an invalid empty value, a web address typed
+without its scheme gets ``https://`` (a convenience of typing, not a second copy of the
+rule: ``HttpUrl`` still judges the result, and only text that starts with a real host
+name is given the scheme, so ``frfrfrfrf``, ``user@x.com`` or ``1.2`` are refused rather
+than made into addresses), and an error
 is named in the form's own words ("Positions 2 · From") instead of a dotted
 path with a union branch on the end.
 
@@ -19,11 +23,13 @@ error names the field's own hint, so no regex ever reaches the user.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, get_args
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, HttpUrl, ValidationError
+from pydantic.fields import FieldInfo
 
 from lazyapply_core.domain import MAX_LINKS, Profile
 from lazyapply_core.domain.links import Link
@@ -107,7 +113,7 @@ FIELDS: Mapping[str, FieldWords] = {
     ),
     "start": FieldWords("From", "2022-03", "YYYY-MM"),
     "end": FieldWords("To", "present", "YYYY-MM, or present"),
-    "url": FieldWords("Website", "https://www.example.com", "optional"),
+    "url": FieldWords("Website", "example.com", "optional"),
     "degree": FieldWords("Degree", "B.Sc. Computer Science", "as on the diploma"),
     "institution": FieldWords("Institution", "Technion"),
     "graduated": FieldWords("Graduated", "2018-06", "YYYY-MM"),
@@ -129,7 +135,7 @@ FIELDS: Mapping[str, FieldWords] = {
         "Hobbies", "Bouldering, long-distance cycling, and restoring film cameras."
     ),
     "looking_for.title": FieldWords("Role", "Full-Stack & AI Engineer"),
-    "links.url": FieldWords("URL", "https://linkedin.com/in/example-dana", "the click target"),
+    "links.url": FieldWords("URL", "linkedin.com/in/example-dana", "the click target"),
 }
 """Label, example and hint per field, keyed by the field's last name. ``section.field``
 wins where one name means two things: a role's title is not a job's title."""
@@ -148,7 +154,8 @@ HELP: Mapping[str, str] = {
         "• A typo here is printed on every CV.\n"
         "• Each position here should have an evidence file. The evidence tab warns you when "
         "one is missing.\n"
-        "• Saving checks the format (dates, emails, links) and names the bad field."
+        "• The format (dates, emails, links) is checked when you leave a field, and again on "
+        "save. A red box says what to fix."
     ),
 }
 """The right-hand panel, per tab. Paragraphs are separated by a blank line, each starting with its
@@ -211,19 +218,39 @@ def to_profile(form: Mapping[str, Any], *, profile_id: str) -> Profile | FieldEr
     Blank optional fields are left out, blank required ones are kept so the
     model reports them; the model's own rules do the rest.
     """
+    result = _validate(form, profile_id)
+    if isinstance(result, Profile):
+        return result
+    path, message = next(iter(result.items()))
+
+    return FieldError(path, f"{readable(path)}: {message}")
+
+
+def errors_by_path(form: Mapping[str, Any], *, profile_id: str) -> dict[str, str]:
+    """Every bad field as dotted path to sentence, the first error per path, in the
+    model's order; empty when the form is a valid profile.
+
+    The one error path: ``to_profile`` takes its first entry, and the screen reads
+    the rest to flag a field when it is left, so a rule is never written twice.
+    """
+    result = _validate(form, profile_id)
+
+    return {} if isinstance(result, Profile) else result
+
+
+def _validate(form: Mapping[str, Any], profile_id: str) -> Profile | dict[str, str]:
     data: dict[str, Any] = {"profile_id": profile_id}
     for key, value in form.items():
         data[key] = _clean(key, value)
     try:
-        profile = Profile.model_validate(data)
+        return Profile.model_validate(data)
     except ValidationError as exc:
-        first = exc.errors()[0]
-        path = _path(first["loc"])
-        message = _message(first["type"], path, first["msg"])
+        errors: dict[str, str] = {}
+        for each in exc.errors():
+            path = _path(each["loc"])
+            errors.setdefault(path, _message(each["type"], path, each["msg"]))
 
-        return FieldError(path, f"{readable(path)}: {message}")
-
-    return profile
+        return errors
 
 
 def readable(path: str) -> str:
@@ -246,6 +273,10 @@ def _message(kind: str, path: str, text: str) -> str:
     """The sentence for one error, keyed by pydantic's error type, never by its text."""
     if kind == "string_too_short":
         return "cannot be empty"
+    if kind in ("url_parsing", "url_scheme"):
+        return f"use an address such as {_example(path)}"
+    if kind in ("int_parsing", "greater_than_equal"):
+        return f"use a whole number, such as {_example(path)}"
     if kind in ("string_pattern_mismatch", "literal_error"):
         words = words_for(path.split(".")[0], path.split(".")[-1])
         example = "" if words.example in words.hint else f", such as {words.example}"
@@ -253,6 +284,12 @@ def _message(kind: str, path: str, text: str) -> str:
         return f"use {words.hint}{example}"
 
     return text.removeprefix("Value error, ")
+
+
+def _example(path: str) -> str:
+    parts = path.split(".")
+
+    return words_for(parts[0], parts[-1]).example
 
 
 def words_for(section: str | None, key: str) -> FieldWords:
@@ -276,7 +313,7 @@ def _text(value: object) -> str:
 
 
 def _clean(key: str, value: Any) -> Any:
-    """``value`` stripped, with blank optional strings dropped from a record."""
+    """``value`` stripped, blank optional strings dropped, bare web addresses given https://."""
     if isinstance(value, str):
         return value.strip()
     if key == "stack":
@@ -290,11 +327,32 @@ def _clean_record(model: type[BaseModel], record: Mapping[str, Any]) -> dict[str
     kept: dict[str, Any] = {}
     for name, value in record.items():
         text = value.strip() if isinstance(value, str) else value
-        if text == "" and not model.model_fields[name].is_required():
+        info = model.model_fields[name]
+        if text == "" and not info.is_required():
             continue
+        if text and _is_url(info) and _is_bare_address(text):
+            text = f"https://{text}"
         kept[name] = text
 
     return kept
+
+
+_HOST = re.compile(r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(:\d+)?")
+"""A host name, optionally with a port: labels of letters, digits and hyphens joined by single
+dots, ending in a letters-only label of two or more. It only decides whether to add
+``https://``, never whether the address is valid (``HttpUrl`` does that). Narrow on purpose:
+a looser test turned ``user@x.com`` into a live link to x.com and ``1.2`` into an IP."""
+
+
+def _is_bare_address(text: str) -> bool:
+    """Whether ``text`` has no scheme and begins, before its first ``/``, with a host name."""
+    return "://" not in text and _HOST.fullmatch(text.split("/", 1)[0]) is not None
+
+
+def _is_url(info: FieldInfo) -> bool:
+    """Whether the model types this field as a web address, read from its annotation so a
+    new link field is covered without being listed here."""
+    return info.annotation is HttpUrl or HttpUrl in get_args(info.annotation)
 
 
 def _path(location: tuple[int | str, ...]) -> str:

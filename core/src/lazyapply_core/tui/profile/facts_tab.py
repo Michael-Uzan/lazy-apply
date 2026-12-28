@@ -19,10 +19,12 @@ from typing import Any
 
 from rich.markup import escape
 from rich.text import Text
+from textual import events
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.content import Content
 from textual.css.query import NoMatches
+from textual.message import Message
 from textual.widgets import Button, Input, Static, TextArea
 
 from lazyapply_core.domain import MAX_LINKS
@@ -33,8 +35,11 @@ from lazyapply_core.tui.profile.facts_menu import (
     STACK_WARNING,
     FieldError,
     blank_record,
+    errors_by_path,
+    readable,
     words_for,
 )
+from lazyapply_core.tui.profile.field_flags import BAD, clear_flags, flag, unflag
 from lazyapply_core.tui.theme import PALETTE, styled
 
 LISTS = ("positions", "education", "looking_for", "links")
@@ -58,6 +63,16 @@ def field_id(*parts: object) -> str:
     return "-".join(("f", *map(str, parts)))
 
 
+def field_path(dom_id: str) -> str | None:
+    """The dotted path ``field_id`` was made from (``positions.1.start``), or ``None`` for a
+    widget that is not a checked field: the stack's new-tool box, the hobbies area, a button."""
+    parts = dom_id.split("-")
+    if parts[0] != "f" or len(parts) < 2 or parts[1] in ("stack", "hobbies"):
+        return None
+
+    return ".".join(parts[1:])
+
+
 def _preview(form: dict[str, Any]) -> str:
     """The CV header's contact line as typed: email, phone, then each link's label.
 
@@ -69,10 +84,27 @@ def _preview(form: dict[str, Any]) -> str:
 
 
 class FactsTab(VerticalScroll):
+    class Rebuilt(Message):
+        """The form was rebuilt after an add or delete: every flag is gone, and a path
+        no longer means the box it named."""
+
+    class FieldFixed(Message):
+        """A flagged field now holds a valid value; ``field`` is its dotted path."""
+
+        def __init__(self, field: str) -> None:
+            super().__init__()
+            self.field = field
+
     def __init__(
-        self, form: dict[str, Any], unmatched: Collection[str] = (), *, id: str | None = None
+        self,
+        form: dict[str, Any],
+        unmatched: Collection[str] = (),
+        *,
+        profile_id: str,
+        id: str | None = None,
     ) -> None:
         super().__init__(id=id)
+        self._profile_id = profile_id
         self._form = form
         self._unmatched = frozenset(unmatched)
         """Companies in the saved profile that no evidence file is filed under."""
@@ -154,15 +186,15 @@ class FactsTab(VerticalScroll):
     def _typed(self, dom_id: str) -> str:
         return self.query_one(f"#{dom_id}", Input).value
 
-    def show_error(self, error: FieldError) -> None:
+    async def show_error(self, error: FieldError) -> None:
         """Mark the field the error is about, scroll to it and focus it."""
-        for each in self.query(".bad"):
-            each.remove_class("bad")
+        await clear_flags(self)
         target = self.query(f"#{field_id(*error.field.split('.'))}")
         if target:
-            target.first().add_class("bad")
-            target.first().focus()
-            target.first().scroll_visible(animate=False)
+            box = target.first(Input)
+            flag(box, error.message.removeprefix(f"{readable(error.field)}: "))
+            box.focus()
+            box.scroll_visible(animate=False)
 
     async def load(self, form: dict[str, Any], unmatched: Collection[str]) -> None:
         """Show ``form`` (what a save wrote) and which companies have no evidence file."""
@@ -174,6 +206,7 @@ class FactsTab(VerticalScroll):
         self._form = self.values()
         change(self._form)
         await self.recompose()
+        self.post_message(self.Rebuilt())
 
     # -- events ---------------------------------------------------------------
 
@@ -198,8 +231,32 @@ class FactsTab(VerticalScroll):
         await self._rebuild(lambda form: form["stack"].append(text))
         self.query_one(f"#{field_id('stack', 'new')}", Input).focus()
 
-    def on_input_changed(self, event: Input.Changed) -> None:
-        """Keep the header preview current as email, phone or a label is typed."""
+    async def _check(self, box: Input) -> None:
+        """Flag ``box`` if its value is wrong, unflag it if not. The rules are the model's."""
+        path = field_path(box.id or "")
+        if path is None:
+            return
+        try:
+            errors = errors_by_path(self.values(), profile_id=self._profile_id)
+        except NoMatches:  # a rebuild is under way and the form is half there
+            return
+        if path in errors:
+            flag(box, errors[path])
+        elif box.has_class(BAD):
+            await unflag(box)
+            self.post_message(self.FieldFixed(path))
+
+    async def on_descendant_blur(self, event: events.DescendantBlur) -> None:
+        """Check a field when the user leaves it, never while they are typing in it.
+
+        A terminal that lost focus blurs the box too; that is not leaving it."""
+        if self.app.app_focus and isinstance(event.widget, Input):
+            await self._check(event.widget)
+
+    async def on_input_changed(self, event: Input.Changed) -> None:
+        """Re-check a flagged field as it is fixed; keep the header preview current."""
+        if event.input.has_class(BAD):
+            await self._check(event.input)
         dom_id = event.input.id or ""
         if dom_id in (field_id("email"), field_id("phone")) or "links" in dom_id:
             try:
