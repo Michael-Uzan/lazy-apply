@@ -24,6 +24,7 @@ brief's changed "<" is changed back, unless the owner's own words hold that char
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 from pydantic import BaseModel, ConfigDict
 
@@ -37,6 +38,9 @@ _MARK = re.compile(r"<(?=/?\s*(?:story|title|answer|declined|question|refused|it
 
 _UNMARKED = "\u2039"
 """What that "<" is sent as."""
+
+_EG = re.compile(r"^e\.\s?g\.[\s:,]*", re.I)
+"""A model's own "e.g." before an example. The box adds one, as the form's other boxes do."""
 
 _HEADING = re.compile(r"^(?:#+(?:\s+|$))+")
 """Heading marks at the start of a paragraph, which the story file reads as a new story."""
@@ -118,8 +122,7 @@ def to_draft(answer: PolishedStory, request: PolishRequest) -> Draft:
         return restored.strip()
 
     paragraph = _HEADING.sub("", " ".join(shown(answer.paragraph).split()))
-    _, typed = render(request.template, request.answers)
-    tags = draft_tags(answer.tags, typed, request.sources())
+    tags = tags_for(answer.tags, request)
     fields = {field.key: field for field in request.template.fields if field.use != "title"}
     fallback = main_field(request.template)
     asked = [question for question in answer.questions if question.question.strip()]
@@ -131,11 +134,23 @@ def to_draft(answer: PolishedStory, request: PolishRequest) -> Draft:
                 field=field.key,
                 label=field.label,
                 text=shown(question.question),
-                example=shown(question.example),
+                example=_EG.sub("", shown(question.example)),
             )
         )
 
     return Draft(paragraph=paragraph, tags=tags, questions=tuple(questions))
+
+
+def tags_for(offered: Iterable[str], request: PolishRequest) -> tuple[str, ...]:
+    """The tags of a story polished from ``request``: the owner's typed tools, then those of
+    ``offered`` that the owner said.
+
+    The one rule, for a draft that has just arrived and for one being accepted, when an answer
+    typed since may name another tool.
+    """
+    _, typed = render(request.template, request.answers)
+
+    return draft_tags(offered, typed, request.sources())
 
 
 def _fields(request: PolishRequest) -> list[tuple[str, str, str]]:

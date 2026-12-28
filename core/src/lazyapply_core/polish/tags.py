@@ -51,13 +51,18 @@ def draft_tags(
     """``typed`` as they are, then each of ``offered`` that a source says; no repeats.
 
     A typed tool the file cannot hold stays, so that the save refuses it by name. An offered
-    one is dropped, and so is one holding a comma, which would read back as two.
+    one is dropped, and so is one holding a comma, which would read back as two. An offered
+    tag that is already typed is left to the typed one, so that building from a list built
+    before changes nothing: tidied, "(React)." would be added again as "React".
     """
     spoken = [phrase for source in sources for phrase in _phrases(source)]
-    supported = (_tidy(tag) for tag in offered if _is_said(tag, spoken))
+    own = tuple(typed)
+    held = {tag.casefold() for tag in own}
+    new = (tag for tag in offered if tag.casefold() not in held)
+    supported = (_tidy(tag) for tag in new if _is_said(tag, spoken))
     storable = (tag for tag in supported if "]" not in tag and "," not in tag)
     kept: dict[str, str] = {}
-    for tag in (*typed, *storable):
+    for tag in (*own, *storable):
         kept.setdefault(tag.casefold(), tag)
 
     return tuple(kept.values())

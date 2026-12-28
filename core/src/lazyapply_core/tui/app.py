@@ -14,6 +14,7 @@ from textual.app import App
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
+from lazyapply_core.tui.profile.polish_screen import Polished, PolishScreen
 from lazyapply_core.tui.profile.screen import ProfileSaved, ProfileScreen
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
 from lazyapply_core.tui.reload import FilesChecked, Reloaded, ReloadFailed, ReloadRunner
@@ -59,6 +60,12 @@ class LazyApplyApp(App[None]):
         for screen in self.screen_stack:
             if isinstance(screen, ReviewScreen):
                 screen.revised(message.plan_key)
+
+    async def on_polished(self, message: Polished) -> None:
+        """Each polish screen knows whether the call was its own."""
+        for screen in self.screen_stack:
+            if isinstance(screen, PolishScreen):
+                await screen.polished(message)
 
     def on_settings_changed(self, message: SettingsChanged) -> None:
         """One new session for everything that starts from now on. A posting

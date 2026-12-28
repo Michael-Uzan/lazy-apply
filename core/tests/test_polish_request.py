@@ -6,7 +6,14 @@ import pytest
 
 from evidence_fixtures import ANSWERS, TITLE
 from lazyapply_core.config import MAX_POLISH_QUESTIONS
-from lazyapply_core.polish.request import PolishRequest, Question, brief, main_field, to_draft
+from lazyapply_core.polish.request import (
+    PolishRequest,
+    Question,
+    brief,
+    main_field,
+    tags_for,
+    to_draft,
+)
 from lazyapply_core.polish.schema import AskedQuestion, PolishedStory
 from lazyapply_core.stories.templates import render, template_by_slug
 
@@ -370,6 +377,35 @@ class TestDraft:
                 example="teams stopped asking",
             ),
         )
+
+    @pytest.mark.parametrize(
+        ("offered", "kept"),
+        [
+            ("e.g. teams stopped asking", "teams stopped asking"),
+            ("E.g.: teams stopped asking", "teams stopped asking"),
+            ("e.g., teams stopped asking", "teams stopped asking"),
+            ("egress costs fell", "egress costs fell"),
+        ],
+    )
+    def test_an_example_loses_a_leading_eg(self, offered: str, kept: str) -> None:
+        """Catches the box's own "e.g. " doubled by the model's, and a strip that
+        eats the start of an ordinary word."""
+        asked = AskedQuestion(field="result", question="What changed?", example=offered)
+
+        draft = to_draft(_answer(questions=(asked,)), _request())
+
+        assert draft.questions[0].example == kept
+
+    def test_tags_built_twice_are_the_same_and_take_in_a_new_tool(self) -> None:
+        """Catches a rebuild at accept that stores "(React)." a second time as "React", or
+        that keeps the tags from before a tool was typed."""
+        request = _request(answers={"tools": "(React)., storybook"})
+        first = tags_for(("shared components", "react"), request)
+        later = _request(answers={"tools": "(React)., storybook, figma"})
+
+        assert tags_for(first, request) == first
+        assert tags_for(first, later)[:3] == ("(React).", "storybook", "figma")
+        assert tags_for(first, later)[3:] == first[2:]
 
     @pytest.mark.parametrize("field", ["impact", "title", ""])
     def test_a_question_for_an_unknown_field_goes_to_the_main_field(self, field: str) -> None:
