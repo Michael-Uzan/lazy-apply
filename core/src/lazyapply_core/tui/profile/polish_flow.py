@@ -73,7 +73,7 @@ def request_for(
     answers: dict[str, str] = {}
     if story.words is not None and not edited:
         answers = dict(story.words.fields)
-    if template_of(story) is None:
+    if edited or template_of(story) is None:
         answers = _with_paragraph(answers, story, template)
     job_title = _job_title(profile, heading, front) if group == "job" else None
 

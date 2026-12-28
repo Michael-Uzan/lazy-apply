@@ -52,6 +52,18 @@ def test_a_hand_edited_story_sends_the_edit_and_none_of_the_old_answers() -> Non
     assert request.job_title is None
 
 
+def test_an_edit_undone_in_the_form_still_sends_the_paragraph() -> None:
+    """Catches the two halves of the choice made from different stories: the file says
+    edited, so the answers are left out, and what is typed matches the stamp again, so the
+    paragraph was left out too. The model got an empty story, and an accept wrote it."""
+    words = Words("high-impact-work", dict(ANSWERS), "")
+    story = stamped(Story("T", ("react",), "Built it.", words))
+
+    request = request_for(story, _entry(), None, _profile(), edited=True)
+
+    assert request.answers == {"what you did": "Built it.", "tools": "react"}
+
+
 def test_a_story_whose_template_is_gone_keeps_its_answers() -> None:
     """Catches a story judged by what is typed in its box and not by its file: the stamp no
     longer matches here, yet nobody was told that the old answers go."""
