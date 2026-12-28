@@ -80,8 +80,8 @@ core/src/lazyapply_core/
                   own one tab; facts_tab.py, facts_save.py, evidence_*.py (list, form, boxes,
                   menu, writes, drops), polish_*.py (`p` and `u`: polish_flow.py joins the form, the
                   polish screen and the file), story_targets.py, template_picker.py,
-                  field_flags.py marks a bad field: a red box and the message under it; facts_menu.py holds the words and
-                  parsing, no widgets; a new user with no evidence lands on hard facts). A
+                  field_flags.py marks a bad field: a red box and the message under it;
+                  facts_menu.py holds the words and parsing, no widgets; a new user with no evidence lands on hard facts). A
                   saved setting is SettingsChanged to the app, which hands a retuned session
                   (nothing reloaded) to the queue, the reviser and the dashboard, from the next
                   posting on. queue.py runs the jobs, reviser.py the moves, both on
