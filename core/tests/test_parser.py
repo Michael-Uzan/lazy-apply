@@ -232,3 +232,10 @@ class TestProjectHeaderFacts:
         and sort before every real one."""
         with pytest.raises(ParseError, match="year"):
             self.parse_project(PROJECT_DOC.replace("year: 2026", "year: 26"))
+
+    def test_an_empty_block_names_its_heading_line(self) -> None:
+        """Catches line numbers counted from the body, not the file: the front matter's
+        lines would be missing and the owner would look at the wrong heading."""
+        text = "---\ncompany: Acme\n---\n\n## First\nprose\n\n## Empty\n"
+        with pytest.raises(ParseError, match=r"x\.md line 8: block 'Empty' has an empty body"):
+            parse_evidence(text, source_file="x.md")

@@ -13,9 +13,9 @@
 - **Not enforced by a linter** — ruff has no file-length rule, unlike ESLint's `max-lines`. It
   is a review item, which is why it needs saying out loud when a file crosses, and why the
   judgement above has to be written down rather than left to whoever is reviewing.
-- Over the ceiling and genuinely owing a split: `ingest/parser.py` (216), `compose/quota.py`
-  (213), `evals/runner.py` (205). Dense logic in all three — stateful parsing, the rank taper,
-  the eval loop — so length really does track difficulty. Don't add to these without splitting.
+- Over the ceiling and genuinely owing a split: `compose/quota.py` (213) and
+  `evals/runner.py` (205). Dense logic in both — the rank taper, the eval loop — so length
+  really does track difficulty. Don't add to these without splitting.
 - Over the ceiling and fine, by the rule above: `compose/nodes.py` (nine thin node
   functions, no shared state beyond `ComposeState`, each delegating to something unit-tested
   elsewhere; splitting means nine 25-line modules behind a barrel, or an arbitrary cut).
