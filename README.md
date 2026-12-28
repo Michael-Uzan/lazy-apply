@@ -1,17 +1,17 @@
 # Lazy Apply
 
+<img src="docs/images/hero.png" alt="Three pictures of the sample candidate Dana Levi: the terminal UI's hard-facts screen, the dashboard of pasted postings with their verdicts, and the one-page CV it writes, with her contact line and links, a summary and cited experience bullets." width="100%">
+
 **Register your career evidence once. Check yourself against any job posting.** Lazy Apply
 tells you whether you genuinely fit, shows why with citations to your own evidence, and writes
-a tailored one-page CV when you do. When you don't, it says so instead.
+a tailored one-page CV when you do. When you don't, it says so instead. It runs on your Claude
+Code subscription, from the command line or the terminal UI.
 
 - **Facts are never generated.** Dates, titles, degrees and links come from `profile.json`,
   verbatim. The model has no field to invent them in.
 - **Every claim is cited.** A citation to evidence that was not retrieved is a hard failure.
 - **Code owns the verdict.** The model judges each requirement. A pure function decides, so
   the verdict is reproducible, testable offline, and explainable.
-
-> **Status:** the fit engine and the CV composer are built, and run on your Claude Code
-> subscription, from the command line or the terminal UI.
 
 ## How it works
 
@@ -87,13 +87,17 @@ pytest` runs the suite: offline, about a minute.
 
 ## The terminal UI
 
-<img src="docs/images/tui-dashboard.png" alt="The dashboard: a list of pasted postings with title, company and status, such as writing bullets, ready to review, exported and doesn't fit with 5 gaps." width="760">
+<img src="docs/images/tui-dashboard.png" alt="The dashboard: a list of pasted postings with title, company and status: exported, ready to review, borderline with 1 gap, doesn't fit with 5 gaps, and failed." width="760">
 
 Paste postings with `n` and keep working: they run one at a time, and the queue survives a quit.
 `enter` opens the result. A CV can be revised line by line, undone, redone and exported; a
 posting that does not fit shows its gaps. **Deep** mode waits for your review before writing to
-`out/`, **quick** mode exports at once. `f` edits your hard facts (no model); `v` lists your
-evidence files. `s` opens the settings, shared by every profile.
+`out/`, **quick** mode exports at once. `s` opens the settings, shared by every profile.
+
+<img src="docs/images/tui-hard-facts.png" alt="The hard-facts tab for Dana Levi: a section list on the left, the contact and position fields in the middle, and help on the right. A banner reads: no AI on this tab." width="760">
+
+`f` edits your hard facts with no model: what you type is what every CV prints, and a field is
+checked as you leave it. `v` lists your evidence files.
 
 ## Example
 
@@ -167,8 +171,7 @@ none      ee_ce_degree  [must-have]
           electrical engineering or computer engineering.
 ```
 
-`lazyapply cv` refuses this one, and no model is asked to write it. Instead of a weak
-application, you get the gap list.
+`lazyapply cv` refuses this one: no model is asked to write it, and you get the gap list.
 
 ## The verdict
 
@@ -211,10 +214,9 @@ A second run of the same posting reuses the cache: 28.5s and $0.035 become 3.2s 
 
 ## Revising a CV
 
-Shorten a line, push a term your evidence backs, swap the example, rewrite, drop, promote a
-project from the link line to a full entry, or omit a phrase from the summary. Each revision is
-a new version that passes the same checks, and no free text reaches a model. Do it in the
-terminal UI, or with `moves <plan_key>` and `revise` (`cv` prints the key).
+Shorten, rewrite or drop a line, push a term your evidence backs, swap the example, promote a
+project to a full entry, or omit a phrase from the summary. Each revision is a new version that
+passes the same checks, and no free text reaches a model: use the terminal UI, or `revise`.
 
 ## Where things are
 
@@ -222,7 +224,6 @@ Everything of yours is in `~/LazyApply`, readable only by you: `profiles/<name>/
 and evidence, `out/<name>/` with the CVs, `jobs/` with pasted postings, and `.env` with your key.
 Keep one profile per kind of role: `init --profile <name>` adds one, `profile use <name>` sets the
 default. In this repository, the engine is in `core/` and the sample in `data/example/`.
-
 **Want the details?** [docs/how-it-works.md](docs/how-it-works.md) covers the evidence format,
 retrieval scores, evals, cost, and every design decision.
 

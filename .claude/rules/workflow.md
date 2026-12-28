@@ -23,6 +23,8 @@
 6. **Stage explicitly, file by file. Never `git add -A` or `git add .`** — the owner edits
    configuration in parallel, and staging everything commits his work by accident.
 7. Before committing: check the diff against `README.md`, `CLAUDE.md` and `.claude/rules/`.
+   A change to a screen, a key or the sample retakes the README screenshots
+   (`docs/images/build.py`, see [README](readme.md)); the owner should never have to ask.
    Update what the change made wrong, delete what is stale, and add a rule only if it would have
    prevented a real mistake in this PR. Most changes need no README edit; check every time.
 8. After approval: commit (Conventional Commits), push, open the PR.
