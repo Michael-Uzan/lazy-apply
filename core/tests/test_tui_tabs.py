@@ -27,6 +27,7 @@ from lazyapply_core.tui.profile.polish_questions import QuestionBoxes
 from lazyapply_core.tui.profile.template_picker import TemplatePicker
 from lazyapply_core.tui.review.terms import TermPicker
 from lazyapply_core.tui.tabs.bar import TabBar
+from lazyapply_core.tui.tabs.bar_look import ARROW, TALL_ARROW
 from lazyapply_core.tui.tabs.names import Tab
 from polish_fixtures import DASHBOARD, open_polish
 from profile_fixtures import field
@@ -366,6 +367,23 @@ def test_the_bar_fits_its_width(
             last = bar.query_one("#tab-info").region
             assert last.width > 0 and last.right <= bar.region.right
             assert "0 Info" in tabs.bar() and "2 Facts •" in tabs.bar()
+
+    drive(scenario)
+
+
+@pytest.mark.parametrize(("width", "arrow"), [(160, TALL_ARROW), (80, ARROW)])
+def test_an_arrow_is_as_tall_as_the_bars_text(
+    tmp_path: Path, seeded_cache: Path, width: int, arrow: str
+) -> None:
+    """Catches a one-line arrow beside two lines of text: it stands by the names alone and
+    reads as off centre."""
+    tabs = Tabs(tmp_path, seeded_cache)
+
+    async def scenario() -> None:
+        async with tabs.app.run_test(size=(width, 30)) as pilot:
+            await pilot.pause()
+            arrows = tabs.app.screen.query(".arrow")
+            assert [str(each.render()) for each in arrows] == [arrow] * 4
 
     drive(scenario)
 

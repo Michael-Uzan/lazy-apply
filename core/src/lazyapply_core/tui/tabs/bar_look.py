@@ -29,6 +29,10 @@ REVIEW_MAX = 20
 ARROW = "\N{SINGLE RIGHT-POINTING ANGLE QUOTATION MARK}"
 """Between the steps, and on to Dashboard and Review: the order is the order of the work."""
 
+TALL_ARROW = "\u2572\n\u2571"
+"""The same arrow over two lines. A character cannot stand between two rows, so in the wide bar a
+single one stood beside the names and looked off centre."""
+
 LINE = "│"
 """Before Info, which is not a step."""
 

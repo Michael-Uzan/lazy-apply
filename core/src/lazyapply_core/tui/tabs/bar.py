@@ -20,6 +20,7 @@ from textual.widgets import Static
 from lazyapply_core.tui.tabs.bar_look import (
     ARROW,
     LINE,
+    TALL_ARROW,
     WIDE_FROM,
     Cell,
     bar_width,
@@ -75,7 +76,7 @@ class TabBar(Horizontal, can_focus=False):
                 yield Static(classes="gap")
                 yield Static(f"{LINE}\n{LINE}", classes="between")
             elif tab is not Tab.SETTINGS:
-                yield Static(ARROW, classes="between")
+                yield Static(ARROW, classes="between arrow")
             cell = TabCell(tab)
             cell.set_class(tab is self._tab, "open")
             yield cell
@@ -101,6 +102,8 @@ class TabBar(Horizontal, can_focus=False):
         beside = 2 * (len(self._cells) - 1)
         fits = bar_width(self._cells, wide=False) + beside <= self.size.width
         self.set_class(not wide and fits, "roomy")
+        for arrow in self.query(".arrow").results(Static):
+            arrow.update(TALL_ARROW if wide else ARROW)
         for cell in self._cells:
             markup = cell_markup(cell, open_tab=cell.tab is self._tab, wide=wide)
             self.query_one(f"#tab-{cell.tab}", TabCell).update(styled(markup))
