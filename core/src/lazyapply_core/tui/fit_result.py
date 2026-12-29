@@ -23,7 +23,10 @@ from textual.widgets import Static
 from lazyapply_core.domain import Job
 from lazyapply_core.tui.fit_look import matches_view, summary_line, title_line
 from lazyapply_core.tui.queue import QueueRunner
-from lazyapply_core.tui.session import NO_EVIDENCE, Session, open_posting
+from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.tabs.bar import TabBar
+from lazyapply_core.tui.tabs.names import Tab
+from lazyapply_core.tui.tabs.steps import hold_reason
 from lazyapply_core.tui.theme import styled
 
 
@@ -46,12 +49,17 @@ class FitResultScreen(Screen[None]):
         self._job = job
         self._queue = queue
 
+    def use(self, session: Session) -> None:
+        """Files reloaded or settings changed while this was open, maybe under another tab."""
+        self._session = session
+
     def compose(self) -> ComposeResult:
+        yield TabBar(Tab.DASHBOARD)
         yield Static(styled(f"{title_line(self._job)}\n{summary_line(self._job)}"), id="bar")
         with VerticalScroll(id="result") as result:
             result.border_title = "what the posting asks for"
             yield Static(matches_view(self._job, self._session.evidence), id="matches")
-        yield Static("↑↓ scroll   r try again   l open posting   esc back", id="keys")
+        yield Static("0-5 tabs   ↑↓ scroll   r try again   l open posting   esc back", id="keys")
 
     def on_mount(self) -> None:
         self.query_one("#result").focus()
@@ -59,8 +67,8 @@ class FitResultScreen(Screen[None]):
     def action_retry(self) -> None:
         if self._queue.retry(self._job.job_id):
             self.app.pop_screen()
-        elif not self._session.evidence:
-            self.notify(NO_EVIDENCE)
+        elif reason := hold_reason(self._session):
+            self.notify(reason, markup=False)
 
     def action_posting(self) -> None:
         open_posting(self, self._job, self._session.opener)

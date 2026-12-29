@@ -14,8 +14,10 @@ from lazyapply_core.domain import Move
 from lazyapply_core.service import revise_cv
 from lazyapply_core.tui import reviser as reviser_module
 from lazyapply_core.tui.review.screen import NO_CV, ReviewScreen
+from lazyapply_core.tui.tabs.names import Tab
 from profile_fixtures import shown
 from review_fixtures import Harness, ready_job, settle
+from tabs_fixtures import go
 from tui_fixtures import drive
 
 EVERY_KEY = (*"sedrxPOuUpoflRjk", "enter", "down")
@@ -36,11 +38,11 @@ def test_with_no_cv_every_key_is_harmless(seeded_cache: Path) -> None:
     """Catches a key that assumes a CV: the tab can be opened before there is one, and
     ``f`` or ``l`` on it would close the app."""
     harness = Harness(seeded_cache)
-    screen = ReviewScreen(harness.session, harness.app.reviser)
+    screen = harness.screen
 
     async def scenario() -> None:
         async with harness.app.run_test(notifications=True) as pilot:
-            await harness.app.push_screen(screen)
+            await go(pilot, Tab.REVIEW)
             assert screen.job is None
             assert showing(screen, "#no-cv") and not showing(screen, "#cv")
             assert NO_CV in shown(screen)
@@ -64,7 +66,7 @@ def test_opening_another_cv_shows_it_from_the_top(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(screen)
+            await harness.open(pilot)
             first_rows = screen.rows
             await pilot.press("down", "down", "down")
             assert cursor(screen) == 3
@@ -85,11 +87,11 @@ def test_the_first_cv_opened_on_an_empty_review_takes_the_keys(seeded_cache: Pat
     """Catches a list that was hidden when the screen looked for something to focus: the
     CV would show, and the arrows would do nothing."""
     harness = Harness(seeded_cache)
-    screen = ReviewScreen(harness.session, harness.app.reviser)
+    screen = harness.screen
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(screen)
+            await go(pilot, Tab.REVIEW)
             screen.open_job(harness.job)
             await pilot.pause()
             assert showing(screen, "#cv") and not showing(screen, "#no-cv")
@@ -106,7 +108,7 @@ def test_clear_empties_the_screen(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(screen)
+            await harness.open(pilot)
             screen.clear()
             await pilot.pause()
             assert screen.job is None and screen.rows == ()
@@ -124,11 +126,11 @@ def test_a_missing_cv_does_not_hide_the_next_one(seeded_cache: Path) -> None:
     to show", and could not be revised."""
     harness = Harness(seeded_cache)
     gone = harness.job.model_copy(update={"job_id": "gone", "plan_key": "0" * 16})
-    screen = harness.review(gone)
+    screen = harness.screen
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(screen)
+            await harness.open(pilot, gone)
             assert screen.refusal is not None
             screen.open_job(harness.job)
             await pilot.pause()
@@ -160,7 +162,7 @@ def test_a_move_on_the_first_cv_ends_while_the_second_is_open(
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(screen)
+            await harness.open(pilot)
             screen.select(harness.first_bullet_offering(Move.SHORTER))
             await pilot.press("s")
             screen.open_job(second)
@@ -188,7 +190,7 @@ def test_a_new_session_rereads_the_open_cv_and_keeps_the_cursor(seeded_cache: Pa
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
             screen.use(harness.session)  # before it is mounted: nothing to redraw yet
-            await harness.app.push_screen(screen)
+            await harness.open(pilot)
             await pilot.press("down", "down", "down")
             screen.use(replace(harness.session, profile=renamed))
             await pilot.pause()

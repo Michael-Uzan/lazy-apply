@@ -175,18 +175,14 @@ def test_a_file_changed_in_the_editor_is_refused_untouched(tmp_path: Path) -> No
 
 def test_a_hand_story_opened_and_left_untouched_is_clean_and_unwrapped(tmp_path: Path) -> None:
     """Catches a form that shows the file's hard line breaks (the owner edits a ragged
-    column), and a dirty flag that treats the unwrapping as typing: esc would ask a question
-    about changes nobody made."""
+    column), and a dirty flag that treats the unwrapping as typing: a quit would ask about
+    changes nobody made."""
 
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         tab = await pick(pilot, screen, DASHBOARD)
         text = tab.query_one("#e-paragraph", TextArea).text
         assert "\n" not in text.strip() and "Rebuilt the firm's trading dashboard" in text
         assert not tab.dirty()
-        await pilot.press("escape")
-        await pilot.pause()
-        assert pilot.app.screen is not screen
-        assert not isinstance(pilot.app.screen, Confirm)
 
     on_profile(tmp_path, scenario, tab="evidence")
 
@@ -412,18 +408,18 @@ def test_deleting_the_last_story_says_the_file_goes_too(tmp_path: Path) -> None:
     on_profile(tmp_path, scenario, tab="evidence")
 
 
-def test_esc_with_typed_evidence_asks_before_leaving(tmp_path: Path) -> None:
-    """Catches an esc that drops a half-written story: only the facts tab's typing was
-    guarded."""
+def test_esc_leaves_the_field_and_keeps_the_typing(tmp_path: Path) -> None:
+    """Catches an esc that closes the tab or drops a half-written story, and one that leaves
+    the keys nowhere: the arrows must move in the list again."""
 
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         tab = await pick(pilot, screen, DASHBOARD)
         tab.query_one("#e-tags", Input).focus()
-        await pilot.press("x")
-        await pilot.press("escape", "escape")
+        await pilot.press("x", "escape", "escape")
         await pilot.pause()
-        assert isinstance(pilot.app.screen, Confirm)
-        assert "leave without saving?" in shown(pilot.app.screen)
+        assert pilot.app.screen is screen
+        assert tab.dirty()
+        assert screen.focused is screen.query_one(EvidenceList)
 
     on_profile(tmp_path, scenario, tab="evidence")
 

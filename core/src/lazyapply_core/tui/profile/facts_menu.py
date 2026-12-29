@@ -1,4 +1,4 @@
-"""What the hard-facts tab says, and how it reads what is typed back into a ``Profile``.
+"""What the Facts tab says, and how it reads what is typed back into a ``Profile``.
 
 No widgets and no disk, so every sentence and every rule for reading the form is
 tested without a terminal. The screen draws; this module decides.

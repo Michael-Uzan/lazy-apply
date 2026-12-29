@@ -20,8 +20,8 @@ from lazyapply_core.polish.check import Failure
 from lazyapply_core.polish.request import PolishRequest, Question
 
 KEYS = (
-    "tab next answer   r redraft with my answers   a accept draft   e edit draft by hand   "
-    "esc keep my words, no polish"
+    "0-5 tabs   tab next answer   r redraft with my answers   a accept draft   "
+    "e edit draft by hand   esc keep my words, no polish"
 )
 """The key line; every binding the screen has, in one place."""
 

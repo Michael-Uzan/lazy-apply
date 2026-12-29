@@ -27,9 +27,6 @@ from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import Deps
 from lazyapply_core.tui.tabs.needs import ALL_THERE, Needs
 
-NO_EVIDENCE = "add your evidence first: press v"
-"""Said by every key that would queue work the queue will not run."""
-
 
 class Opener(Protocol):
     def open(self, path: Path) -> None:

@@ -16,28 +16,28 @@ A save applies from the next posting: the screen posts ``ProfileSaved`` and the 
 
 from __future__ import annotations
 
+import contextlib
 from typing import ClassVar, Protocol
 
 from textual.app import ComposeResult
 from textual.binding import Binding, BindingType
+from textual.css.query import NoMatches
 from textual.message import Message
 from textual.screen import Screen
 from textual.widget import Widget
-from textual.widgets import Static
+from textual.widgets import Input, Static, TextArea
 
-from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile.field_flags import ERROR_CLASS
 from lazyapply_core.tui.reload import FilesChecked
 from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.tabs.bar import TabBar, TypingChanged
+from lazyapply_core.tui.tabs.names import Tab
 
 SAVED = "saved, used from the next posting"
 """Said after a save on either screen: a posting already running keeps what it started with."""
 
 DELETED = "story deleted"
 """Said after a story is deleted."""
-
-LEAVE_QUESTION = "leave without saving?"
-"""Asked on esc when a form differs from what its file says."""
 
 
 class ProfileSaved(Message):
@@ -64,6 +64,7 @@ class ProfileTab(Screen[None]):
     """One pane over the keys. A subclass gives the pane and says what ``o`` opens."""
 
     AUTO_FOCUS = ""
+    TAB: ClassVar[Tab]
     KEYS: ClassVar[str] = ""
     """The key line: every key the screen has, in one place."""
 
@@ -93,12 +94,13 @@ class ProfileTab(Screen[None]):
         Binding("ctrl+s", "save", show=False, priority=True),
         Binding("o,ctrl+o", "open", show=False),
         Binding("ctrl+r", "reload", show=False),
-        Binding("escape", "back", show=False),
+        Binding("escape", "leave_field", show=False),
     ]
 
     def __init__(self, session: Session) -> None:
         super().__init__()
         self._session = session
+        self._was_dirty = False
 
     def make_pane(self) -> Widget:
         """The widget over the key line, built once."""
@@ -113,6 +115,7 @@ class ProfileTab(Screen[None]):
         raise NotImplementedError
 
     def compose(self) -> ComposeResult:
+        yield TabBar(self.TAB)
         yield self.make_pane()
         yield Static(self.KEYS, id="keys", markup=False)
 
@@ -127,8 +130,19 @@ class ProfileTab(Screen[None]):
         self._session = session
 
     def dirty(self) -> bool:
-        """True when something is typed and not saved."""
-        return self.is_mounted and self.pane.dirty()
+        """True when something is typed and not saved. A form half drawn cannot say, so it is
+        what it was; the end of the drawing asks again."""
+        if self.is_mounted:
+            with contextlib.suppress(NoMatches):
+                self._was_dirty = self.pane.dirty()
+
+        return self._was_dirty
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        self.post_message(TypingChanged())
+
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        self.post_message(TypingChanged())
 
     # -- back from somewhere else ----------------------------------------------
 
@@ -155,23 +169,9 @@ class ProfileTab(Screen[None]):
     async def action_save(self) -> None:
         await self.pane.save()
 
-    def action_back(self) -> None:
-        if self.in_a_field():
-            self.set_focus(None)
-            return
-        if not self.dirty():
-            self.app.pop_screen()
-            return
-
-        def answered(leave: bool | None) -> None:
-            if leave:
-                self.app.pop_screen()
-
-        self.app.push_screen(Confirm(LEAVE_QUESTION), answered)
-
-    def in_a_field(self) -> bool:
-        """Whether esc should leave what has the focus before it leaves the screen."""
-        return self.focused is not None
+    def action_leave_field(self) -> None:
+        """``esc``: out of a field, so that digits are tabs again. It never leaves the tab."""
+        self.set_focus(None)
 
     def announce(self, text: str) -> None:
         """Something was written: say so, and tell the app."""

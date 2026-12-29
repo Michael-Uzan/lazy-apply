@@ -130,10 +130,10 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
         app.save_screenshot(str(small))
         await pilot.resize_terminal(*SIZE)
         await pilot.pause(1)
-        await pilot.press("f")
+        await pilot.press("2")
         await pilot.pause(1)
         app.save_screenshot(str(facts))
-        await pilot.press("escape", "v")
+        await pilot.press("3")
         await pilot.pause(1)
         await pilot.press("down", "enter")  # a story open, as the tab is used
         await pilot.pause(1)

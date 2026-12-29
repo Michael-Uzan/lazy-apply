@@ -11,15 +11,16 @@ do nothing, so an open field is never left behind.
 
 On a Mac the output folder is chosen in Finder's window, and cancelling it
 opens the field, for a typed or dragged path. The window is waited for on its
-own thread, and keys that would change a row wait with it; ``esc`` still
-leaves, and an answer that comes after is dropped.
+own thread, and keys that would change a row wait with it. Another tab may be
+opened meanwhile; the answer is taken all the same.
 
 A row whose value comes from the environment is locked. Saving it would work
 and change nothing, because the environment is read first, which is the one
 kind of setting the spec forbids: one that looks changed and is not.
 
-The screen opens on what the file says now, not on the values the app started
-with. Another window, or a hand edit, may have changed it since, and the app
+The screen shows what the file says now, not the values the app started
+with, and reads it each time the tab is opened, unless a field is open: the
+typing in it stays. Another window, or a hand edit, may have changed it since, and the app
 is told when they differ, so what is shown is what the next posting uses.
 """
 
@@ -54,9 +55,11 @@ from lazyapply_core.tui.settings_menu import (
     parse,
     shown_value,
 )
+from lazyapply_core.tui.tabs.bar import TabBar
+from lazyapply_core.tui.tabs.names import Tab
 from lazyapply_core.tui.theme import PALETTE, styled
 
-KEYS = "enter change   d back to default   esc close"
+KEYS = "0-5 tabs   enter change   d back to default   esc leave a field   q quit"
 REWRITES = "The next CV for a posting may be written again, which uses your Claude subscription."
 OUTSIDE = "This folder is outside {home}, so it may be synced or readable by other accounts."
 FINDER = "enter opens Finder. Cancel there to type a path or drag a folder in."
@@ -152,7 +155,7 @@ class SettingsScreen(Screen[None]):
         Binding("k,up", "cursor(-1)", show=False),
         Binding("enter", "change", show=False),
         Binding("d", "reset", show=False),
-        Binding("escape", "close", show=False),
+        Binding("escape", "leave_field", show=False),
     ]
 
     def __init__(self, settings: Settings) -> None:
@@ -170,6 +173,7 @@ class SettingsScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         title = f"[b {PALETTE['accent']}]settings[/] · shared by all profiles"
+        yield TabBar(Tab.SETTINGS)
         yield Static(styled(title), id="bar")
         with VerticalScroll(id="rows", can_focus=False):
             for item in ITEMS:
@@ -178,6 +182,17 @@ class SettingsScreen(Screen[None]):
         yield Static(KEYS, id="keys")
 
     def on_mount(self) -> None:
+        self._reread()
+
+    def on_screen_resume(self) -> None:
+        if self.is_mounted:
+            self._reread()
+
+    def _reread(self) -> None:
+        """Show the file's values. Not over a field that is open, or a window that may open one."""
+        if self._editing is not None or self.picking:
+            return
+        self._problem = None
         try:
             fresh = load_settings(self._settings.data_dir, self._settings.cache_dir)
         except ValueError as exc:
@@ -340,12 +355,10 @@ class SettingsScreen(Screen[None]):
             return
         self._apply(lambda: reset(item.name, current=self._settings))
 
-    def action_close(self) -> None:
+    def action_leave_field(self) -> None:
         if self._editing is not None:
             self._problem = None
             self._close_field()
-            return
-        self.app.pop_screen()
 
     def _locked(self, item: Item) -> bool:
         if self._sources[item.name] is not Source.ENVIRONMENT:

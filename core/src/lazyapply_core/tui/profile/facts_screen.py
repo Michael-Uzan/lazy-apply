@@ -9,10 +9,14 @@ from typing import ClassVar
 
 from lazyapply_core.tui.profile.facts_pane import FactsPane
 from lazyapply_core.tui.profile.tab_screen import SAVED, ProfileTab
+from lazyapply_core.tui.tabs.names import Tab
 
 
 class FactsScreen(ProfileTab):
-    KEYS: ClassVar[str] = "ctrl+s save   o open file   ctrl+r reload   esc back"
+    TAB = Tab.FACTS
+    KEYS: ClassVar[str] = (
+        "0-5 tabs   ctrl+s save   o open file   ctrl+r reload   esc leave a field   q quit"
+    )
 
     def make_pane(self) -> FactsPane:
         return FactsPane(lambda: self._session, id="facts")

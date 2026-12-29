@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from rich.markup import escape
 from textual.app import ComposeResult
@@ -52,18 +52,25 @@ from lazyapply_core.service import (
     undo_cv,
 )
 from lazyapply_core.service.stored import current_cv
+from lazyapply_core.tui.queue import QueueChanged
 from lazyapply_core.tui.review import look
 from lazyapply_core.tui.review.detail import MOVE_KEYS, detail_markup, move_label
 from lazyapply_core.tui.review.links import open_link
 from lazyapply_core.tui.review.rows import Row, build_rows
 from lazyapply_core.tui.review.terms import TermPicker
 from lazyapply_core.tui.reviser import Reviser
-from lazyapply_core.tui.session import NO_EVIDENCE, Session, open_posting
+from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.tabs.bar import TabBar
+from lazyapply_core.tui.tabs.names import Tab
+from lazyapply_core.tui.tabs.steps import hold_reason
 from lazyapply_core.tui.theme import PALETTE, styled
 
+if TYPE_CHECKING:
+    from lazyapply_core.tui.app import LazyApplyApp
+
 KEY_HELP = (
-    "s shorter  e emphasize  d other example  r regenerate  x drop  u undo  U redo\n"
-    "p export  o open PDF  f open folder  l open posting  enter open link  esc back"
+    "0-5 tabs  s shorter  e emphasize  d other example  r regenerate  x drop  u undo  U redo\n"
+    "p export  o open PDF  f open folder  l open posting  enter open link  esc dashboard  q quit"
 )
 
 NO_CV = (
@@ -101,7 +108,7 @@ class ReviewScreen(Screen[None]):
         Binding("f", "folder", show=False),
         Binding("l", "posting", show=False),
         Binding("R", "retry", show=False),
-        Binding("escape", "back", show=False),
+        Binding("escape", "app.tab('dashboard')", show=False),
     ]
 
     def __init__(self, session: Session, reviser: Reviser) -> None:
@@ -118,6 +125,7 @@ class ReviewScreen(Screen[None]):
         """The version the file in ``out/`` holds, read at each reload."""
 
     def compose(self) -> ComposeResult:
+        yield TabBar(Tab.REVIEW)
         yield Static(NO_CV, id="no-cv", markup=False)
         yield Static(id="bar")
         with Horizontal(id="body"):
@@ -232,7 +240,7 @@ class ReviewScreen(Screen[None]):
 
     def revised(self, plan_key: str) -> None:
         """A move on ``plan_key`` ended; show the result if it is this CV."""
-        if plan_key == self._plan_key:
+        if self.is_mounted and plan_key == self._plan_key:
             self._reload(self._cursor())
 
     def _fill(self, keep: int | None) -> None:
@@ -401,6 +409,7 @@ class ReviewScreen(Screen[None]):
             self.notify(str(exc), severity="warning", markup=False)
             return
         self._reload(self._cursor())
+        self.post_message(QueueChanged())
         self.notify(f"exported v{exported.exported_version}")
 
     def action_open_pdf(self) -> None:
@@ -430,8 +439,9 @@ class ReviewScreen(Screen[None]):
             return
         if self._job.state not in (JobState.READY, JobState.EXPORTED):
             return
-        if not self._session.evidence:
-            self.notify(NO_EVIDENCE)
+        reason = hold_reason(self._session)
+        if reason is not None:
+            self.notify(reason, markup=False)
             return
         requeued = advance(
             self._job,
@@ -443,10 +453,8 @@ class ReviewScreen(Screen[None]):
         )
         self._session.jobs.save(requeued)
         self.notify("back in the queue")
-        queue = getattr(self.app, "queue", None)
-        if queue is not None:
-            queue.kick()
-        self.app.pop_screen()
-
-    def action_back(self) -> None:
-        self.app.pop_screen()
+        self.clear()
+        self.post_message(QueueChanged())
+        app = cast("LazyApplyApp", self.app)
+        app.queue.kick()
+        app.action_tab(Tab.DASHBOARD)

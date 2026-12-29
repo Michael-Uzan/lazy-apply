@@ -26,7 +26,7 @@ def test_a_failed_export_keeps_the_app_open(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             await pilot.press("p")
             await settle(harness, pilot)
             assert "not exported" in _notices(harness)
@@ -52,7 +52,7 @@ def test_a_full_disk_on_export_keeps_the_app_open(
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             await pilot.press("p")
             await settle(harness, pilot)
             assert "not exported: No space left" in _notices(harness)
@@ -71,7 +71,7 @@ def test_a_cv_whose_evidence_changed_is_shown_but_not_revised(seeded_cache: Path
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             assert any(row.kind is RowKind.BULLET for row in harness.screen.rows)
             assert "v1 original" in harness.bar()
             assert "evidence this CV cites has changed" in harness.bar()
@@ -97,7 +97,7 @@ def test_a_usable_cv_carries_no_warning(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             assert "has changed" not in harness.bar()
             assert harness.first_bullet_offering(Move.SHORTER)
             await pilot.press("R")

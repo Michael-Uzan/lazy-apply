@@ -187,11 +187,11 @@ def _counted_borderline(cache: Path) -> tuple[Harness, Job, CountingEvaluator]:
 
 async def _lower_thresholds(pilot: Any) -> None:
     """Through the settings screen: write a CV from 60% coverage and any score."""
-    await pilot.press("s")
+    await pilot.press("1")
     await pilot.pause()
     assert isinstance(pilot.app.screen, SettingsScreen)
     await pilot.press(*["down"] * 6, "enter", "ctrl+a", "ctrl+k", "6", "0", "enter")
-    await pilot.press("down", "enter", "ctrl+a", "ctrl+k", "0", "enter", "escape")
+    await pilot.press("down", "enter", "ctrl+a", "ctrl+k", "0", "enter", "4")
     await pilot.pause()
 
 

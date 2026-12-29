@@ -1,12 +1,13 @@
-"""The first screen: every pasted posting, what became of it, and the queue.
+"""The Dashboard tab: every pasted posting, what became of it, and the queue.
 
 A list over the job folders, newest first, redrawn whenever the queue says a
 job moved. The screen decides nothing about a job: what ``enter`` opens
 follows from its state, retry and removal go through the state table and the
 store, and a refusal from either is shown as its own sentence.
 
-``enter`` on a queued or running job opens nothing -- there is nothing to
-show yet, and saying so beats an empty screen.
+``enter`` on a finished CV goes to the Review tab, which the app owns; a posting that
+failed or did not fit opens inside this one. On a queued or running job it opens nothing --
+there is nothing to show yet, and saying so beats an empty screen.
 
 ``t``, ``e`` and ``D`` change a job the worker may be saving at the same
 moment, so they go through the queue (``set_mode``, ``edit``, ``remove``),
@@ -17,7 +18,7 @@ shows the text read-only, because its CV was made from exactly that text.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from rich.markup import escape
 from rich.text import Text
@@ -36,19 +37,22 @@ from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_result import FitResultScreen
 from lazyapply_core.tui.paste import Pasted, PasteScreen
 from lazyapply_core.tui.posting_view import PostingView
-from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
-from lazyapply_core.tui.profile.facts_screen import FactsScreen
-from lazyapply_core.tui.queue import QueueRunner
-from lazyapply_core.tui.review.screen import ReviewScreen
-from lazyapply_core.tui.reviser import Reviser
-from lazyapply_core.tui.session import NO_EVIDENCE, Session, open_posting
-from lazyapply_core.tui.settings_screen import SettingsScreen
+from lazyapply_core.tui.queue import QueueChanged, QueueRunner
+from lazyapply_core.tui.session import Session, open_posting
+from lazyapply_core.tui.tabs.bar import TabBar
+from lazyapply_core.tui.tabs.names import Tab
+from lazyapply_core.tui.tabs.steps import hold_reason
 from lazyapply_core.tui.theme import PALETTE, styled
 
+if TYPE_CHECKING:
+    from lazyapply_core.tui.app import LazyApplyApp
+
 KEY_HELP = (
-    "n paste a posting   e edit / view   t deep / quick   enter open   l open posting\n"
-    "r retry   D remove   p pause / resume   f hard facts   v evidence   s settings   q quit"
+    "0-5 tabs   n paste a posting   e edit / view   t deep / quick   r retry\n"
+    "enter open   l open posting   D remove   p pause / resume   q quit"
 )
+
+NOT_RETRIED = "only a posting that failed or did not fit can be retried"
 
 
 class DashboardScreen(Screen[None]):
@@ -77,26 +81,18 @@ class DashboardScreen(Screen[None]):
         Binding("r", "retry", show=False),
         Binding("D", "remove", show=False),
         Binding("p", "pause", show=False),
-        Binding("f", "profile('facts')", show=False),
-        Binding("v", "profile('evidence')", show=False),
-        Binding("s", "settings", show=False),
-        Binding("q", "quit", show=False),
     ]
 
-    def __init__(self, session: Session, queue: QueueRunner, reviser: Reviser) -> None:
+    def __init__(self, session: Session, queue: QueueRunner) -> None:
         super().__init__()
         self._session = session
         self._queue = queue
-        self._reviser = reviser
         self._jobs: tuple[Job, ...] = ()
 
     def compose(self) -> ComposeResult:
+        yield TabBar(Tab.DASHBOARD)
         with Horizontal(id="header"):
-            profile = self._session.profile
-            # The name alone is the same on every profile one person has.
-            owner = f"{escape(profile.name)} · {profile.profile_id}"
-            who = f"[b {PALETTE['accent']}]lazy apply[/] · {owner}"
-            yield Static(styled(who), id="who")
+            yield Static(id="who")
             yield Static(id="queue")
         yield Static(id="banner")
         jobs = OptionList(id="jobs")
@@ -108,8 +104,9 @@ class DashboardScreen(Screen[None]):
         self.refresh_jobs()
 
     def use(self, session: Session) -> None:
-        """Settings changed: screens opened from here get ``session``."""
+        """Files reloaded or settings changed: screens opened from here get ``session``."""
         self._session = session
+        self.refresh_jobs()
 
     def on_screen_resume(self) -> None:
         self.refresh_jobs()
@@ -137,7 +134,15 @@ class DashboardScreen(Screen[None]):
         self.query_one("#jobs", OptionList).highlighted = self._index_of(job_id)
 
     def refresh_jobs(self) -> None:
-        """Reread the job folders and redraw, keeping the cursor on its job."""
+        """Reread the job folders and redraw, keeping the cursor on its job. Nothing before
+        the tab is first opened, which reads them."""
+        if not self.is_mounted:
+            return
+        profile = self._session.profile
+        # The name alone is the same on every profile one person has.
+        owner = f"{escape(profile.name)} · {profile.profile_id}"
+        who = f"[b {PALETTE['accent']}]lazy apply[/] · {owner}"
+        self.query_one("#who", Static).update(styled(who))
         self._jobs = self._session.jobs.jobs(self._session.profile.profile_id)
         paused = self._queue.paused_reason
         self.query_one("#queue", Static).update(
@@ -188,13 +193,10 @@ class DashboardScreen(Screen[None]):
         listing = self.query_one("#jobs", OptionList)
         listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
 
-    def action_profile(self, tab: Literal["facts", "evidence"]) -> None:
-        screen = FactsScreen if tab == "facts" else EvidenceScreen
-        self.app.push_screen(screen(self._session))
-
     def action_paste(self) -> None:
-        if not self._session.evidence:
-            self.notify(NO_EVIDENCE)
+        reason = hold_reason(self._session)
+        if reason is not None:
+            self.notify(reason, markup=False)
             return
 
         def pasted(result: Pasted | None) -> None:
@@ -207,7 +209,7 @@ class DashboardScreen(Screen[None]):
                 now=datetime.now(),
                 url=result.url,
             )
-            self.refresh_jobs()
+            self.post_message(QueueChanged())
             self._queue.kick()
 
         self.app.push_screen(PasteScreen(default_mode=self._session.settings.default_mode), pasted)
@@ -260,9 +262,7 @@ class DashboardScreen(Screen[None]):
         if job is None:
             return
         if job.state in (JobState.READY, JobState.EXPORTED):
-            review = ReviewScreen(self._session, self._reviser)
-            review.open_job(job)
-            self.app.push_screen(review)
+            cast("LazyApplyApp", self.app).open_review(job)
         elif job.state is JobState.DOESNT_FIT:
             self.app.push_screen(FitResultScreen(self._session, job, self._queue))
         elif job.state is JobState.FAILED:
@@ -273,12 +273,8 @@ class DashboardScreen(Screen[None]):
     def action_retry(self) -> None:
         job = self._selected()
         if job is None or not self._queue.retry(job.job_id):
-            no_evidence = job is not None and not self._session.evidence
-            self.notify(
-                NO_EVIDENCE
-                if no_evidence
-                else "only a posting that failed or did not fit can be retried"
-            )
+            reason = hold_reason(self._session) if job is not None else None
+            self.notify(reason or NOT_RETRIED, markup=False)
             return
         self.refresh_jobs()
 
@@ -306,9 +302,3 @@ class DashboardScreen(Screen[None]):
             self._queue.pause()
         else:
             self._queue.resume()
-
-    def action_settings(self) -> None:
-        self.app.push_screen(SettingsScreen(self._session.settings))
-
-    def action_quit(self) -> None:
-        self.app.exit()

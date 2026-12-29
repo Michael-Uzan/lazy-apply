@@ -57,6 +57,9 @@ from lazyapply_core.tui.profile.template_picker import Pick, TemplatePicker
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import styled
 
+NEW_STORY = "the new story"
+"""What a question calls a story that is not in a file yet."""
+
 
 class EvidencePane(Horizontal):
     """The list, the picked story's form and the help; the screen asks it to check or reload."""
@@ -132,10 +135,26 @@ class EvidencePane(Horizontal):
         """True when the form holds typing the file does not."""
         return self.query_one(EvidenceTab).dirty()
 
+    def story_name(self) -> str:
+        """What a question calls the story in the form."""
+        entry = self.tab.entry
+
+        return f'"{entry.title}"' if entry is not None and entry.title else NEW_STORY
+
     async def reload(self) -> None:
-        """Reread the folder and the picked story, dropping anything typed in it."""
+        """Reread the folder and the picked story, dropping anything typed in it. A new story
+        has no file to go back to, so it is dropped whole, after a question: with no other
+        story to pick instead, this is the only way out of one."""
+        if self.tab.pending is not None:
+            await evidence_drops.may_drop(self, self._drop_new)
+            return
         rows = self.refill()
         await self._reshow(rows)
+
+    async def _drop_new(self) -> None:
+        await self.tab.show(None, None)
+        self.say("")
+        self.refill()
 
     async def check_files(self) -> None:
         """Back from the editor, or a screen was popped: follow the files, keep the typing."""

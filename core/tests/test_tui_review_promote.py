@@ -44,7 +44,7 @@ def test_pressing_promote_on_a_link_line_row_revises_with_promote(tmp_path: Path
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select(_linked_row(harness).spec)
             await pilot.press("P")
             await pilot.pause()
@@ -64,7 +64,7 @@ def test_pressing_omit_opens_the_picker_with_the_phrases(seeded_cache: Path) -> 
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             moves = harness.screen._moves
             summary = next(t for t in moves.targets if t.target.kind is TargetKind.SUMMARY)
             offered = TargetMoves(

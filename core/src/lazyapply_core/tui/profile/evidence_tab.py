@@ -64,6 +64,7 @@ from lazyapply_core.tui.profile.evidence_menu import NOTE_NEW, Entry
 from lazyapply_core.tui.profile.facts_menu import FieldError
 from lazyapply_core.tui.profile.field_flags import BAD, clear_flags, flag, unflag
 from lazyapply_core.tui.profile.template_picker import Pick
+from lazyapply_core.tui.tabs.bar import TypingChanged
 
 
 class EvidenceTab(VerticalScroll):
@@ -98,6 +99,7 @@ class EvidenceTab(VerticalScroll):
         await self.recompose()
         self.scroll_home(animate=False)
         self._baseline = self._typed_all() if self._story is not None else None
+        self.post_message(TypingChanged())
 
     async def show_new(self, pick: Pick) -> None:
         """Draw an empty form for a story that is not in a file yet."""
@@ -114,6 +116,7 @@ class EvidenceTab(VerticalScroll):
         await self.recompose()
         self.scroll_home(animate=False)
         self._baseline = self._typed_all()
+        self.post_message(TypingChanged())
 
     @property
     def pending(self) -> Pick | None:
@@ -187,6 +190,7 @@ class EvidenceTab(VerticalScroll):
         self._baseline = None
         await self.recompose()
         self._baseline = ()  # no form reads as this, so what was just filled is unsaved
+        self.post_message(TypingChanged())
 
     def _set(self, dom_id: str, text: str) -> None:
         for area in self.query(f"#{dom_id}").results(TextArea):

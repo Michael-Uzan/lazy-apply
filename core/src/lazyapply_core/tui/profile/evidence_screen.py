@@ -12,18 +12,19 @@ from textual.binding import Binding, BindingType
 
 from lazyapply_core.service import Deps
 from lazyapply_core.tui.background import Background
-from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.evidence_pane import EvidencePane
 from lazyapply_core.tui.profile.tab_screen import DELETED, SAVED, ProfileTab
+from lazyapply_core.tui.tabs.names import Tab
 
 if TYPE_CHECKING:
     from lazyapply_core.tui.app import LazyApplyApp
 
 
 class EvidenceScreen(ProfileTab):
+    TAB = Tab.EVIDENCE
     KEYS: ClassVar[str] = (
-        "\N{LEFTWARDS ARROW} u my words  p polish \N{RIGHTWARDS ARROW}   "
-        "a add   D delete   ctrl+s save   o open file   ctrl+r reload   esc back"
+        "0-5 tabs   \N{LEFTWARDS ARROW} u my words  p polish \N{RIGHTWARDS ARROW}   "
+        "a add   D delete   ctrl+s save   o open file   ctrl+r reload   esc leave a field   q quit"
     )
     """``u`` and ``p`` are a pair, back and forward, as undo and redo are; the arrows are signs,
     not keys."""
@@ -61,8 +62,13 @@ class EvidenceScreen(ProfileTab):
         if self.is_mounted and self.focused is None:
             self.pane.focus_list()
 
-    def in_a_field(self) -> bool:
-        return self.focused is not None and not isinstance(self.focused, EvidenceList)
+    def action_leave_field(self) -> None:
+        """Back to the list, which keeps the arrows working; its keys are not text."""
+        self.pane.focus_list()
+
+    def story_name(self) -> str:
+        """The story in the form, as a question names it."""
+        return self.pane.story_name()
 
     # -- keys ------------------------------------------------------------------
 

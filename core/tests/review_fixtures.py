@@ -18,6 +18,7 @@ from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.review.rows import RowKind
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.tabs.names import Tab
 from service_fixtures import EXAMPLE
 from tui_fixtures import RecordingOpener, make_session
 
@@ -52,6 +53,15 @@ def ready_job(session: Session, url: str | None = None, positions: int | None = 
     return done
 
 
+def offering(screen: ReviewScreen, move: Move) -> str:
+    """The first bullet that offers ``move``."""
+    for row in screen.rows:
+        item = screen.target_for(row)
+        if row.kind is RowKind.BULLET and item is not None and move in item.moves:
+            return row.spec
+    raise AssertionError(f"no bullet offers {move}")
+
+
 class Harness:
     """A session with a READY job, and helpers to read the screen."""
 
@@ -60,23 +70,25 @@ class Harness:
         self.session = make_session(cache, opener=self.opener, data=data)
         self.job = ready_job(self.session, url)
         self.app = LazyApplyApp(self.session)
-        self.screen = self.review(self.job)
 
-    def review(self, job: Job) -> ReviewScreen:
-        screen = ReviewScreen(self.session, self.app.reviser)
-        screen.open_job(job)
+    @property
+    def screen(self) -> ReviewScreen:
+        """The app's Review tab."""
+        screen = self.app.tabs[Tab.REVIEW]
+        assert isinstance(screen, ReviewScreen)
 
         return screen
+
+    async def open(self, pilot: Any, job: Job | None = None) -> None:
+        """Go to Review with ``job``'s CV, or the harness's own."""
+        self.app.open_review(job or self.job)
+        await pilot.pause()
 
     def bar(self) -> str:
         return self.screen.bar_text()
 
     def first_bullet_offering(self, move: Move) -> str:
-        for row in self.screen.rows:
-            item = self.screen.target_for(row)
-            if row.kind is RowKind.BULLET and item is not None and move in item.moves:
-                return row.spec
-        raise AssertionError(f"no bullet offers {move}")
+        return offering(self.screen, move)
 
 
 async def settle(harness: Harness, pilot: Any) -> None:

@@ -37,7 +37,7 @@ from lazyapply_core.tui.profile.story_targets import (
 NEW_PROJECT = "+ new project"
 """The last row of the project list: a project that has no file yet."""
 
-NO_POSITIONS = "add a position in the hard facts first (press f on the dashboard)"
+NO_POSITIONS = "add a position on Facts first (press 2)"
 """Said when an employment template is picked and the profile has no job to put it under."""
 
 _FIELDS = (

@@ -12,7 +12,9 @@ from evidence_fixtures import add_templated, titles
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.facts_screen import FactsScreen
+from lazyapply_core.tui.tabs.names import Tab
 from profile_fixtures import back_from_editor, edit_file, field, on_profile, shown
+from tabs_fixtures import go
 
 
 def test_evidence_lists_a_job_saved_on_facts(tmp_path: Path) -> None:
@@ -34,9 +36,9 @@ def test_evidence_lists_a_job_saved_on_facts(tmp_path: Path) -> None:
         await pilot.pause()
         assert all(each.company != "Harbor Pay" for each in screen._session.profile.positions)
 
-        evidence = EvidenceScreen(screen._session)
-        await pilot.app.push_screen(evidence)
-        await pilot.pause()
+        await go(pilot, Tab.EVIDENCE)
+        evidence = pilot.app.screen
+        assert isinstance(evidence, EvidenceScreen)
         assert any("Harbor Pay" in row for row in titles(evidence))
 
     on_profile(tmp_path, scenario)
@@ -60,7 +62,7 @@ def test_only_the_open_screen_checks_on_focus(tmp_path: Path) -> None:
     a notice about a tab that is not showing."""
 
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
-        await pilot.app.push_screen(FactsScreen(screen._session))
+        pilot.app.action_tab(Tab.FACTS)  # type: ignore[attr-defined]
         await pilot.pause()
         asked: list[object] = []
         pilot.app.reloads.request = asked.append  # type: ignore[attr-defined]  # a recorder
@@ -69,7 +71,7 @@ def test_only_the_open_screen_checks_on_focus(tmp_path: Path) -> None:
         await back_from_editor(pilot)
         assert len(asked) == 1
         assert titles(screen) == before
-        pilot.app.pop_screen()
+        pilot.app.action_tab(Tab.EVIDENCE)  # type: ignore[attr-defined]
         await pilot.pause()
         assert titles(screen) != before  # and it catches up when it is opened again
 
@@ -96,11 +98,11 @@ def test_a_change_seen_while_facts_was_covered_keeps_the_typing(tmp_path: Path) 
 
     async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, "f-headline").value = "Typed"
-        await pilot.app.push_screen(EvidenceScreen(screen._session))
+        pilot.app.action_tab(Tab.EVIDENCE)  # type: ignore[attr-defined]
         await pilot.pause()
         edit_file(path, headline="Outside")
         await back_from_editor(pilot)
-        pilot.app.pop_screen()
+        pilot.app.action_tab(Tab.FACTS)  # type: ignore[attr-defined]
         await pilot.pause()
         assert field(screen, "f-headline").value == "Typed"
         assert "ctrl+r to reload and drop your typing" in shown(screen)
@@ -133,9 +135,9 @@ def test_coming_back_to_evidence_leaves_the_focus_where_it_was(tmp_path: Path) -
         box = screen.query_one("#e-title")
         box.focus()
         await pilot.pause()
-        await pilot.app.push_screen(FactsScreen(screen._session))
+        pilot.app.action_tab(Tab.FACTS)  # type: ignore[attr-defined]
         await pilot.pause()
-        pilot.app.pop_screen()
+        pilot.app.action_tab(Tab.EVIDENCE)  # type: ignore[attr-defined]
         await pilot.pause()
         assert screen.focused is box
 

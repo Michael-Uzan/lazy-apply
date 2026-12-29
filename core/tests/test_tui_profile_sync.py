@@ -15,7 +15,9 @@ from lazyapply_core.tui.profile.evidence_list import EvidenceList
 from lazyapply_core.tui.profile.evidence_menu import NO_POSITION
 from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.facts_screen import FactsScreen
+from lazyapply_core.tui.tabs.names import Tab
 from profile_fixtures import SAVED, field, on_profile, shown
+from tabs_fixtures import go
 
 NO_FILE = "no evidence file for this job yet"
 
@@ -146,9 +148,9 @@ def test_n_keeps_the_file_and_saves_the_profile(tmp_path: Path) -> None:
         await pilot.pause()
         assert _evidence(path, "northwind.md").exists()
         assert [each.company for each in load_profile(path).positions] == ["Orchid Labs"]
-        evidence = EvidenceScreen(screen._session)
-        await pilot.app.push_screen(evidence)
-        await pilot.pause()
+        await go(pilot, Tab.EVIDENCE)
+        evidence = pilot.app.screen
+        assert isinstance(evidence, EvidenceScreen)
         rows = evidence.query_one(EvidenceList)._rows.values()
         assert any(row.problem == NO_POSITION and row.path.name == "northwind.md" for row in rows)
 

@@ -139,7 +139,7 @@ class QueueRunner:
         """Put a job that failed or did not fit back in the queue and wake the
         worker. False for any other, and False with no evidence loaded: the
         worker would never run it, so requeueing would strand the job and drop
-        its verdict for nothing. Callers say ``NO_EVIDENCE`` then. UI thread
+        its verdict for nothing. Callers say ``hold_reason`` then. UI thread
         only, like ``kick``.
 
         The old verdict goes with it, so the row does not show one that may no

@@ -19,8 +19,7 @@ from textual.screen import Screen
 from textual.widgets import Button, Input, Static
 
 from lazyapply_core.tui.app import LazyApplyApp
-from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
-from lazyapply_core.tui.profile.facts_screen import FactsScreen
+from lazyapply_core.tui.tabs.names import Tab
 from service_fixtures import EXAMPLE
 from tui_fixtures import RecordingOpener, drive, make_session
 
@@ -40,10 +39,9 @@ def on_profile(tmp_path: Path, scenario: Scenario, tab: str = "facts") -> Record
 
     async def run() -> None:
         async with app.run_test(size=(160, 50), notifications=True) as pilot:
-            screen = (EvidenceScreen if tab == "evidence" else FactsScreen)(session)
-            await app.push_screen(screen)
+            app.action_tab(tab)
             await pilot.pause()
-            await scenario(pilot, screen, session.settings.profile_path)
+            await scenario(pilot, app.tabs[Tab(tab)], session.settings.profile_path)
 
     drive(run)
 

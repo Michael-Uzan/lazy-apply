@@ -24,7 +24,7 @@ def row_with(harness: Harness, text: str) -> int:
 
 async def opened(harness: Harness, pilot: Any, text: str) -> None:
     """The review screen, with the cursor on the line holding ``text``."""
-    await harness.app.push_screen(harness.screen)
+    await harness.open(pilot)
     harness.screen.select_row(row_with(harness, text))
     await pilot.pause()
 
