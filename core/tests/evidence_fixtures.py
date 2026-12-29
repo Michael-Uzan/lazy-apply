@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from textual.pilot import Pilot
+from textual.widgets import OptionList
 
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.stories.file import Story, read_story_file, save_story, stamped
@@ -66,3 +67,16 @@ async def pick(pilot: Pilot[None], screen: EvidenceScreen, title: str) -> Eviden
     await pilot.pause()
 
     return screen.query_one(EvidenceTab)
+
+
+async def choose(pilot: Pilot[None], label: str) -> None:
+    """Pick the row of the open picker whose text holds ``label``."""
+    options = pilot.app.screen.query_one("#pick-list", OptionList)
+    index = next(
+        i
+        for i in range(options.option_count)
+        if label in str(options.get_option_at_index(i).prompt)
+    )
+    options.highlighted = index
+    options.action_select()
+    await pilot.pause()

@@ -15,6 +15,7 @@ from evidence_fixtures import (
     TITLE,
     add_polished,
     add_templated,
+    choose,
     pick,
     titles,
 )
@@ -31,19 +32,6 @@ from lazyapply_core.tui.profile.template_picker import TemplatePicker
 from profile_fixtures import SAVED, away_and_back, back_from_editor, field, on_profile, shown
 
 DASHBOARD = "Real-time trading dashboard"
-
-
-async def _choose(pilot: Pilot[None], label: str) -> None:
-    """Pick the row of the open picker whose text holds ``label``."""
-    options = pilot.app.screen.query_one("#pick-list", OptionList)
-    index = next(
-        i
-        for i in range(options.option_count)
-        if label in str(options.get_option_at_index(i).prompt)
-    )
-    options.highlighted = index
-    options.action_select()
-    await pilot.pause()
 
 
 async def _type(pilot: Pilot[None], screen: EvidenceScreen, dom_id: str, text: str) -> None:
@@ -200,8 +188,8 @@ def test_add_a_story_to_a_job_with_a_file(tmp_path: Path, saved_messages: list[b
         await pilot.press("a")
         await pilot.pause()
         assert isinstance(pilot.app.screen, TemplatePicker)
-        await _choose(pilot, "High-impact work")
-        await _choose(pilot, "Northwind Trading")
+        await choose(pilot, "High-impact work")
+        await choose(pilot, "Northwind Trading")
         assert not isinstance(pilot.app.screen, TemplatePicker)
         assert "new story \N{EM DASH} not saved yet" in shown(screen)
         assert len(titles(screen)) == count
@@ -231,8 +219,8 @@ def test_add_a_story_to_a_job_without_a_file_copies_the_hard_facts(tmp_path: Pat
         await pilot.pause()
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "High-impact work")
-        await _choose(pilot, "Orchid Labs")
+        await choose(pilot, "High-impact work")
+        await choose(pilot, "Orchid Labs")
         await _type(pilot, screen, "e-field-0", "Data migration")
         await _type(pilot, screen, "e-field-2", "moved ten years of records")
         await pilot.press("ctrl+s")
@@ -259,8 +247,8 @@ def test_add_a_side_project_with_a_new_project(tmp_path: Path) -> None:
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "Side project")
-        await _choose(pilot, "new project")
+        await choose(pilot, "Side project")
+        await choose(pilot, "new project")
         picker = pilot.app.screen
         picker.query_one("#new-name", Input).value = "Habit Tracker"
         picker.query_one("#new-year", Input).value = "2024"
@@ -288,8 +276,8 @@ def test_a_new_project_named_like_a_job_file_is_refused_at_the_name(tmp_path: Pa
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "Side project")
-        await _choose(pilot, "new project")
+        await choose(pilot, "Side project")
+        await choose(pilot, "new project")
         picker = pilot.app.screen
         picker.query_one("#new-name", Input).value = "Northwind"
         await pilot.press("enter")
@@ -308,7 +296,7 @@ def test_esc_closes_the_picker_at_any_step(tmp_path: Path) -> None:
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "High-impact work")
+        await choose(pilot, "High-impact work")
         await pilot.press("escape")
         await pilot.pause()
         assert pilot.app.screen is screen
@@ -471,8 +459,8 @@ def test_an_unrelated_return_does_not_lose_a_new_story(tmp_path: Path) -> None:
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "High-impact work")
-        await _choose(pilot, "Northwind Trading")
+        await choose(pilot, "High-impact work")
+        await choose(pilot, "Northwind Trading")
         await _type(pilot, screen, "e-field-0", "Draft title")
         await away_and_back(pilot)
         await back_from_editor(pilot)
@@ -505,8 +493,8 @@ def _project_file(path: Path, name: str) -> Path:
 async def _new_job_story(pilot: Pilot[None], screen: EvidenceScreen, company: str) -> None:
     await pilot.press("a")
     await pilot.pause()
-    await _choose(pilot, "High-impact work")
-    await _choose(pilot, company)
+    await choose(pilot, "High-impact work")
+    await choose(pilot, company)
     await _type(pilot, screen, "e-field-0", "Data migration")
     await _type(pilot, screen, "e-field-2", "moved ten years of records")
     await pilot.press("ctrl+s")
@@ -553,8 +541,8 @@ def test_the_form_says_where_the_story_belongs_and_opens_at_its_top(tmp_path: Pa
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "High-impact work")
-        await _choose(pilot, "Northwind Trading")
+        await choose(pilot, "High-impact work")
+        await choose(pilot, "Northwind Trading")
         tab = screen.query_one(EvidenceTab)
         assert "template: High-impact work \N{MIDDLE DOT} job: Northwind Trading" in shown(screen)
         assert tab.scroll_y == 0
@@ -572,7 +560,7 @@ def test_two_positions_at_one_company_are_told_apart_in_the_picker(tmp_path: Pat
     async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "High-impact work")
+        await choose(pilot, "High-impact work")
         options = pilot.app.screen.query_one("#pick-list", OptionList)
         prompts = [str(options.get_option_at_index(i).prompt) for i in range(options.option_count)]
         assert "Northwind Trading \N{EM DASH} Senior Full-Stack Engineer" in prompts
@@ -591,8 +579,8 @@ def test_a_new_story_whose_file_appeared_meanwhile_says_how_to_go_on(tmp_path: P
         await pilot.pause()
         await pilot.press("a")
         await pilot.pause()
-        await _choose(pilot, "High-impact work")
-        await _choose(pilot, "Orchid Labs")
+        await choose(pilot, "High-impact work")
+        await choose(pilot, "Orchid Labs")
         await _type(pilot, screen, "e-field-0", "Data migration")
         await _type(pilot, screen, "e-field-2", "moved ten years of records")
         _project_file(path, "orchid-labs.md")

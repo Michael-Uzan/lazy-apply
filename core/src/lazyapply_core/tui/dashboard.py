@@ -9,6 +9,9 @@ store, and a refusal from either is shown as its own sentence.
 failed or did not fit opens inside this one. On a queued or running job it opens nothing --
 there is nothing to show yet, and saying so beats an empty screen.
 
+While a step is missing the message about it stands over the list and never in its place: the
+postings are the owner's, and can be read and removed whatever else is unfinished.
+
 ``t``, ``e`` and ``D`` change a job the worker may be saving at the same
 moment, so they go through the queue (``set_mode``, ``edit``, ``remove``),
 which holds the one lock on ``job.json``. ``e`` edits only a waiting posting; on one that has run it
@@ -41,7 +44,8 @@ from lazyapply_core.tui.queue import QueueChanged, QueueRunner
 from lazyapply_core.tui.session import Session, open_posting
 from lazyapply_core.tui.tabs.bar import TabBar
 from lazyapply_core.tui.tabs.names import Tab
-from lazyapply_core.tui.tabs.steps import hold_reason
+from lazyapply_core.tui.tabs.steps import hold_reason, ready
+from lazyapply_core.tui.tabs.unready import HEIGHTS, refusal, unready_markup
 from lazyapply_core.tui.theme import PALETTE, styled
 
 if TYPE_CHECKING:
@@ -51,6 +55,10 @@ KEY_HELP = (
     "0-5 tabs   n paste a posting   e edit / view   t deep / quick   r retry\n"
     "enter open   l open posting   D remove   p pause / resume   q quit"
 )
+
+NONE_YET = "no postings yet"
+NONE_YET_PASTE = f"{NONE_YET} — press n to paste one"
+"""Only once ``n`` would paste one."""
 
 NOT_RETRIED = "only a posting that failed or did not fit can be retried"
 
@@ -63,14 +71,21 @@ class DashboardScreen(Screen[None]):
     #queue { width: auto; }
     #banner { height: auto; background: $c-bars; padding: 0 2 1 2; display: none; }
     #banner.paused { display: block; }
+    #unready { height: auto; padding: 1 2 0 2; display: none; }
+    DashboardScreen.waits #unready { display: block; }
     #jobs {
-        height: 1fr; margin-top: 1; padding: 1 2;
+        height: 1fr; min-height: 6; margin-top: 1; padding: 1 2;
         border: round $c-bars; background: $c-background; border-title-color: $c-muted;
     }
     #jobs > .option-list--option-highlighted { background: $c-selection; }
     #empty { color: $c-muted; padding: 1 2; height: auto; }
     #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
+    DashboardScreen.-short.waits #header, DashboardScreen.-short.waits #keys { padding: 0 2; }
+    DashboardScreen.-short.waits #unready { padding: 0 2; }
+    DashboardScreen.-short.waits #jobs { margin-top: 0; padding: 0 2; min-height: 4; }
+    DashboardScreen.-short.waits #keys { margin-top: 0; }
     """
+    VERTICAL_BREAKPOINTS = HEIGHTS
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("j", "cursor(1)", show=False),
         Binding("k", "cursor(-1)", show=False),
@@ -95,6 +110,7 @@ class DashboardScreen(Screen[None]):
             yield Static(id="who")
             yield Static(id="queue")
         yield Static(id="banner")
+        yield Static(id="unready")
         jobs = OptionList(id="jobs")
         jobs.border_title = "postings, newest first"
         yield jobs
@@ -151,11 +167,15 @@ class DashboardScreen(Screen[None]):
         banner = self.query_one("#banner", Static)
         banner.set_class(paused is not None, "paused")
         banner.update(styled(job_look.banner_markup(paused)) if paused else "")
+        waits = not ready(self._session)
+        unready = self.query_one("#unready", Static)
+        self.set_class(waits, "waits")
+        unready.update(styled(unready_markup(self._session)) if waits else "")
         listing = self.query_one("#jobs", OptionList)
         kept = self._selected()
         listing.clear_options()
         if not self._jobs:
-            listing.add_option(Option("no postings yet — press n to paste one", disabled=True))
+            listing.add_option(Option(NONE_YET if waits else NONE_YET_PASTE, disabled=True))
             return
         for job in self._jobs:
             listing.add_option(
@@ -194,9 +214,8 @@ class DashboardScreen(Screen[None]):
         listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
 
     def action_paste(self) -> None:
-        reason = hold_reason(self._session)
-        if reason is not None:
-            self.notify(reason, markup=False)
+        if not ready(self._session):
+            self.notify(refusal(self._session), markup=False)
             return
 
         def pasted(result: Pasted | None) -> None:

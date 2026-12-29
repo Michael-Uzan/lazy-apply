@@ -47,6 +47,8 @@ from lazyapply_core.tui.settings_screen import SettingsChanged, SettingsScreen
 from lazyapply_core.tui.tabs.bar import TabBar, TypingChanged
 from lazyapply_core.tui.tabs.bar_look import Cell, cells
 from lazyapply_core.tui.tabs.names import Tab
+from lazyapply_core.tui.tabs.steps import opening_tab, ready
+from lazyapply_core.tui.tabs.unready import READY
 from lazyapply_core.tui.tabs.unsaved import quit_question, unsaved
 from lazyapply_core.tui.theme import AURORA
 
@@ -79,7 +81,7 @@ class LazyApplyApp(App[None]):
         self._review = ReviewScreen(session, self.reviser)
         self.tabs: dict[Tab, Screen[Any]] = {
             Tab.INFO: InfoScreen(),
-            Tab.SETTINGS: SettingsScreen(session.settings),
+            Tab.SETTINGS: SettingsScreen(session),
             Tab.FACTS: self._facts,
             Tab.EVIDENCE: self._evidence,
             Tab.DASHBOARD: self._dashboard,
@@ -88,6 +90,8 @@ class LazyApplyApp(App[None]):
         self._jobs: tuple[Job, ...] = ()
         """The postings as last read, so a keystroke does not read the job folders."""
         self._dots: frozenset[Tab] = frozenset()
+        self._was_ready = ready(session)
+        """Whether every step was finished at the last look, so the end of the last is said once."""
         self._asking = False
         """True while the quit question is up."""
 
@@ -96,7 +100,7 @@ class LazyApplyApp(App[None]):
         for tab, screen in self.tabs.items():
             self.add_mode(tab, lambda screen=screen: screen)  # type: ignore[misc]  # mypy cannot infer a default's type here
         self.refresh_bars()
-        self.switch_mode(Tab.DASHBOARD if self.session.evidence else Tab.FACTS)
+        self.switch_mode(opening_tab(self.session))
         self.queue.kick()
 
     def on_unmount(self) -> None:
@@ -228,10 +232,25 @@ class LazyApplyApp(App[None]):
         self.reviser.use(session)
         for screen in self.screens():
             if isinstance(
-                screen, DashboardScreen | ProfileTab | ReviewScreen | FitResultScreen | FailedScreen
+                screen,
+                DashboardScreen
+                | ProfileTab
+                | ReviewScreen
+                | SettingsScreen
+                | FitResultScreen
+                | FailedScreen,
             ):
                 screen.use(session)
         self.refresh_bars()
+        self._say_when_ready()
+
+    def _say_when_ready(self) -> None:
+        """The user stays where they are: a jump to the dashboard would take a half-written
+        story off the screen."""
+        now = ready(self.session)
+        if now and not self._was_ready:
+            self.notify(READY, markup=False)
+        self._was_ready = now
 
     def on_queue_changed(self, message: QueueChanged) -> None:
         self._jobs_changed()

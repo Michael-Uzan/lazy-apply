@@ -1,4 +1,4 @@
-"""Starting with no evidence: Facts opens, nothing runs, paste refuses."""
+"""With no evidence nothing runs, paste refuses, and a retry changes nothing."""
 
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ from lazyapply_core.jobs.states import advance
 from lazyapply_core.tui.dashboard import DashboardScreen
 from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_result import FitResultScreen
-from lazyapply_core.tui.profile.facts_screen import FactsScreen
 from lazyapply_core.tui.tabs.names import Tab
 from service_fixtures import EXAMPLE
 from tabs_fixtures import go
 from tui_fixtures import drive
 
 REFUSAL = "write one story first: press 3"
+NOT_READY = "finish first: write one story (press 3)"
 
 
 def bare_harness(tmp_path: Path, cache: Path, *, keep_evidence: bool = False) -> Harness:
@@ -32,32 +32,6 @@ def bare_harness(tmp_path: Path, cache: Path, *, keep_evidence: bool = False) ->
             each.unlink()
 
     return Harness(cache, data)
-
-
-def test_with_no_evidence_the_app_opens_on_facts(tmp_path: Path, seeded_cache: Path) -> None:
-    """Catches a start that lands on an empty dashboard whose only key (n)
-    refuses: a new user needs to be taken to where they begin."""
-    harness = bare_harness(tmp_path, seeded_cache)
-    assert harness.session.evidence == {}
-
-    async def scenario() -> None:
-        async with harness.app.run_test(size=(160, 50)) as pilot:
-            await pilot.pause()
-            assert isinstance(harness.app.screen, FactsScreen)
-
-    drive(scenario)
-
-
-def test_with_evidence_the_app_opens_on_the_dashboard(seeded_cache: Path) -> None:
-    """Catches the profile screen pushed on every start, not only a bare one."""
-    harness = Harness(seeded_cache)
-
-    async def scenario() -> None:
-        async with harness.app.run_test() as pilot:
-            await pilot.pause()
-            assert isinstance(harness.app.screen, DashboardScreen)
-
-    drive(scenario)
 
 
 def test_with_no_evidence_a_queued_job_stays_queued(tmp_path: Path, seeded_cache: Path) -> None:
@@ -94,7 +68,7 @@ def test_paste_with_no_evidence_says_to_add_evidence_first(
             await pilot.press("n")
             await pilot.pause()
             assert isinstance(harness.app.screen, DashboardScreen)
-            assert [note.message for note in harness.app._notifications] == [REFUSAL]
+            assert [note.message for note in harness.app._notifications] == [NOT_READY]
 
     drive(scenario)
     assert harness.session.jobs.jobs(harness.session.profile.profile_id) == ()

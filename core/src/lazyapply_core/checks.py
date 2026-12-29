@@ -18,6 +18,9 @@ from dataclasses import dataclass
 from lazyapply_core.config import Settings
 from lazyapply_core.home import env_file, shown
 
+NO_CLAUDE = "claude: install Claude Code from https://claude.com/claude-code"
+"""How to supply ``claude`` when it is not there."""
+
 
 @dataclass(frozen=True)
 class Check:
@@ -62,7 +65,7 @@ def model_check(settings: Settings) -> Check:
 def claude_check() -> Check:
     """Whether Claude Code is on the PATH."""
     if shutil.which("claude") is None:
-        return Check(False, "claude: install Claude Code from https://claude.com/claude-code")
+        return Check(False, NO_CLAUDE)
 
     return Check(True, "claude found")
 
@@ -72,8 +75,13 @@ def key_check(settings: Settings) -> Check:
     return _key("VOYAGE_API_KEY", settings.voyage_api_key)
 
 
+def key_missing(variable: str) -> str:
+    """How to supply a key that is not there."""
+    return f"{variable}: add it to {shown(env_file())}"
+
+
 def _key(variable: str, value: str) -> Check:
     if not value.strip():
-        return Check(False, f"{variable}: add it to {shown(env_file())}")
+        return Check(False, key_missing(variable))
 
     return Check(True, variable)
