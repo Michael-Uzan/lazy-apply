@@ -23,6 +23,7 @@ import typer
 from pydantic import ValidationError
 
 from lazyapply_core import checks
+from lazyapply_core.cli import _terminal
 from lazyapply_core.cli._shared import abort
 from lazyapply_core.config import BadSettings, load_settings
 from lazyapply_core.domain import Profile
@@ -118,6 +119,8 @@ def _wants_profile(name: str | None) -> bool:
 def _ask(given: dict[str, str]) -> Profile:
     """The new profile's facts, asking for each one not already given."""
     facts = dict(given)
+    if any(field not in facts for field, _, _ in _QUESTIONS):
+        _terminal.repair(_terminal.STDIN)
     for field, _, question in _QUESTIONS:
         if field not in facts:
             facts[field] = typer.prompt(
