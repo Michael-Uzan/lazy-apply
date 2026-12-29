@@ -13,6 +13,7 @@ from textual.binding import Binding, BindingType
 from lazyapply_core.service import Deps
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.profile.evidence_pane import EvidencePane
+from lazyapply_core.tui.profile.open_story import OpenStory
 from lazyapply_core.tui.profile.tab_screen import DELETED, SAVED, ProfileTab
 from lazyapply_core.tui.tabs.names import Tab
 
@@ -69,6 +70,10 @@ class EvidenceScreen(ProfileTab):
     def story_name(self) -> str:
         """The story in the form, as a question names it."""
         return self.pane.story_name()
+
+    def open_story(self) -> OpenStory | None:
+        """The story being worked on: typed in, or with a polish open."""
+        return self.pane.open_story() if self.is_mounted else None
 
     # -- keys ------------------------------------------------------------------
 

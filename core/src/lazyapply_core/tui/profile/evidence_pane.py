@@ -53,12 +53,10 @@ from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
 from lazyapply_core.tui.profile.evidence_writes import moved, write_story
 from lazyapply_core.tui.profile.facts_menu import FieldError
 from lazyapply_core.tui.profile.help import help_markup
+from lazyapply_core.tui.profile.open_story import OpenStory, named
 from lazyapply_core.tui.profile.template_picker import Pick, TemplatePicker
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import styled
-
-NEW_STORY = "the new story"
-"""What a question calls a story that is not in a file yet."""
 
 
 class EvidencePane(Horizontal):
@@ -139,7 +137,20 @@ class EvidencePane(Horizontal):
         """What a question calls the story in the form."""
         entry = self.tab.entry
 
-        return f'"{entry.title}"' if entry is not None and entry.title else NEW_STORY
+        return named(entry.title if entry is not None else None)
+
+    def open_story(self) -> OpenStory | None:
+        """The story being worked on; ``None`` for one only looked at. A polish holds its file
+        as it was read, so an open one counts with nothing typed."""
+        tab = self.tab
+        if not (self.held or tab.dirty()):
+            return None
+        pick, entry = tab.pending, tab.entry
+        if pick is not None:
+            company = pick.heading if pick.template.kind == "employment" else None
+            return OpenStory(pick.target, None, company)
+
+        return OpenStory(entry.path, entry.title, None) if entry is not None else None
 
     async def reload(self) -> None:
         """Reread the folder and the picked story, dropping anything typed in it. A new story

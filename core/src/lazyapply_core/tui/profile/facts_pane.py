@@ -41,6 +41,7 @@ from lazyapply_core.tui.profile.facts_menu import (
 from lazyapply_core.tui.profile.facts_save import Saving, save_facts, unmatched_companies
 from lazyapply_core.tui.profile.facts_tab import FactsTab
 from lazyapply_core.tui.profile.help import help_markup
+from lazyapply_core.tui.profile.open_story import OpenStory
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import styled
 
@@ -73,10 +74,17 @@ class FactsPane(Vertical):
     #help { width: 36; padding: 0 2; background: $c-side-panel; }
     """
 
-    def __init__(self, session: Callable[[], Session], id: str | None = None) -> None:
+    def __init__(
+        self,
+        session: Callable[[], Session],
+        open_story: Callable[[], OpenStory | None],
+        id: str | None = None,
+    ) -> None:
         super().__init__(id=id)
         self._session = session
         """Asked each time, because the app hands the screen a new session after a reload."""
+        self._open_story = open_story
+        """The story being worked on in Evidence, whose file a save must leave alone."""
         self._profile: Profile | None = None
         self._print = ""
         """The fingerprint of the file as last read or saved: what a save must find on disk."""
@@ -164,6 +172,7 @@ class FactsPane(Vertical):
             Saving.of(
                 self._session().settings, self._profile, result, tab.position_origins(), self._print
             ),
+            open_story=self._open_story,
             say=self._say,
             done=lambda print_: self._saved(tab, result, print_),
         )

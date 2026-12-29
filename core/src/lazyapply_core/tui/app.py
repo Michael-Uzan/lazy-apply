@@ -74,7 +74,7 @@ class LazyApplyApp(App[None]):
         self.register_theme(AURORA)
         self.theme = AURORA.name
         self._evidence = EvidenceScreen(session)
-        self._facts = FactsScreen(session)
+        self._facts = FactsScreen(session, self._evidence.open_story)
         self._dashboard = DashboardScreen(session, self.queue)
         self._review = ReviewScreen(session, self.reviser)
         self.tabs: dict[Tab, Screen[Any]] = {

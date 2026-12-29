@@ -39,6 +39,7 @@ from lazyapply_core.profile_file import (
     profile_text,
 )
 from lazyapply_core.stories.sync import SyncPlan, SyncRefusedError, apply_together, plan_sync
+from lazyapply_core.tui.profile.open_story import REFUSED, OpenStory, named, touches
 
 DELETE_QUESTION = "delete its stories too?"
 """Asked once when a deleted position still has evidence files."""
@@ -112,15 +113,23 @@ async def save_facts(
     app: App[None],
     saving: Saving,
     *,
+    open_story: Callable[[], OpenStory | None],
     say: Callable[[str], None],
     done: Callable[[str], Awaitable[None]],
 ) -> None:
     """Plan, ask if a deleted position has files, write the group; ``done`` gets the new
-    fingerprint on success, ``say`` the reason on a refusal, and neither on a cancel."""
+    fingerprint on success, ``say`` the reason on a refusal, and neither on a cancel.
+
+    ``open_story`` is asked before the question: whatever the answer would be, the files of a
+    story being worked on are not this save's to touch."""
     try:
         plan = plan_sync(saving.evidence_dir, saving.old, saving.new, saving.origins)
     except SyncRefusedError as exc:
         say(f"not saved: {exc}")
+        return
+    story = open_story()
+    if story is not None and touches(story, plan, saving.old, saving.new, saving.origins):
+        say(REFUSED.format(what=named(story.title)))
         return
 
     async def write(drop: bool) -> None:
@@ -139,6 +148,7 @@ async def save_facts(
             await write(choice)
 
     if plan.orphaned:
+        say("")
         app.push_screen(DropStories(plan.orphaned), answered)
     else:
         await write(False)
