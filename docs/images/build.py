@@ -13,9 +13,9 @@ It runs in a throwaway home folder, stages the sample postings in every state
 the dashboard draws, and saves:
 
 - ``tui-dashboard.png``: the queue, a posting in each state it can end in
-- ``tui-hard-facts.png``: the profile screen's hard-facts tab
-- ``tui-evidence.png``: its evidence tab
-- ``tui-polish.png``: the polish screen, on the story open in that tab
+- ``tui-hard-facts.png``: the hard facts screen
+- ``tui-evidence.png``: the evidence screen
+- ``tui-polish.png``: the polish screen, on the story open there
 - ``hero.png``: the header image, the hard-facts screen and the dashboard beside the CV
 
 Textual saves SVG; Google Chrome, run headless, turns it into PNG, because
@@ -133,7 +133,7 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
         await pilot.press("f")
         await pilot.pause(1)
         app.save_screenshot(str(facts))
-        await pilot.press("2")
+        await pilot.press("escape", "v")
         await pilot.pause(1)
         await pilot.press("down", "enter")  # a story open, as the tab is used
         await pilot.pause(1)

@@ -1,15 +1,15 @@
-"""The hard-facts tab's panes, and what keeps them true to ``profile.json``.
+"""The Facts tab's panes, and what keeps them true to ``profile.json``.
 
 The twin of ``evidence_pane``: the banner, the status line, the sections, the form and the
-help sit in one widget, so the screen decides only which tab is showing. The screen used to
-hold all of this itself, and every slice added to it until it wired two tabs, a save flow and
-a reread rule in one class. The two tabs never read each other's state, so that is the cut.
+help sit in one widget, so the screen holds only keys. The screen used to hold all of this
+itself, and every slice added to it until it wired two tabs, a save flow and a reread rule in one
+class. The two tabs never read each other's state, so that is the cut.
 
 This pane decides nothing about what a form means (``facts_menu``) or whether a save may
 happen (``profile_file``); it reads the file, shows it, and says what came back.
 
 The file is the truth, not the session's loaded profile: ``o`` opens ``profile.json`` in the
-owner's editor, and ``check_file`` rereads it when the owner is back, so an edit made there is
+owner's editor, and ``check_files`` rereads it when the owner is back, so an edit made there is
 what the form shows and what the next save builds on. Between reading and saving the file may
 still change, which is what the fingerprint is for; the answer to a refused save is
 ``ctrl+r``, never an overwrite.
@@ -133,7 +133,7 @@ class FactsPane(Vertical):
             )
         )
 
-    async def check_file(self) -> None:
+    async def check_files(self) -> None:
         """Reread ``profile.json`` if it moved, unless that would drop typing."""
         try:
             same = fingerprint(self._session().settings.profile_path) == self._print

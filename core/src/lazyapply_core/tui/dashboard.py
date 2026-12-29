@@ -36,7 +36,8 @@ from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_result import FitResultScreen
 from lazyapply_core.tui.paste import Pasted, PasteScreen
 from lazyapply_core.tui.posting_view import PostingView
-from lazyapply_core.tui.profile.screen import ProfileScreen
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
+from lazyapply_core.tui.profile.facts_screen import FactsScreen
 from lazyapply_core.tui.queue import QueueRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Reviser
@@ -188,7 +189,8 @@ class DashboardScreen(Screen[None]):
         listing.action_cursor_down() if step > 0 else listing.action_cursor_up()
 
     def action_profile(self, tab: Literal["facts", "evidence"]) -> None:
-        self.app.push_screen(ProfileScreen(self._session, tab))
+        screen = FactsScreen if tab == "facts" else EvidenceScreen
+        self.app.push_screen(screen(self._session))
 
     def action_paste(self) -> None:
         if not self._session.evidence:

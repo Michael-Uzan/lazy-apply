@@ -14,9 +14,10 @@ from textual.app import App
 from lazyapply_core.llm.claude_code import stop_running
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.dashboard import DashboardScreen
+from lazyapply_core.tui.profile.facts_screen import FactsScreen
 from lazyapply_core.tui.profile.polish_call import Polished
 from lazyapply_core.tui.profile.polish_screen import PolishScreen
-from lazyapply_core.tui.profile.screen import ProfileSaved, ProfileScreen
+from lazyapply_core.tui.profile.tab_screen import ProfileSaved, ProfileTab
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
 from lazyapply_core.tui.reload import FilesChecked, Reloaded, ReloadFailed, ReloadRunner
 from lazyapply_core.tui.review.screen import ReviewScreen
@@ -46,7 +47,7 @@ class LazyApplyApp(App[None]):
         self.session.jobs.requeue_running(self.session.profile.profile_id)
         self.push_screen(DashboardScreen(self.session, self.queue, self.reviser))
         if not self.session.evidence:
-            self.push_screen(ProfileScreen(self.session, "facts"))
+            self.push_screen(FactsScreen(self.session))
         self.queue.kick()
 
     def on_unmount(self) -> None:
@@ -94,7 +95,7 @@ class LazyApplyApp(App[None]):
         self.queue.use(session)
         self.reviser.use(session)
         for screen in self.screen_stack:
-            if isinstance(screen, DashboardScreen | ProfileScreen):
+            if isinstance(screen, DashboardScreen | ProfileTab):
                 screen.use(session)
 
     def on_queue_changed(self, message: QueueChanged) -> None:

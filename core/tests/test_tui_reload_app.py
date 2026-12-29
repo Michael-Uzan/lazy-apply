@@ -18,7 +18,9 @@ from lazyapply_core.store import StoreError
 from lazyapply_core.tui import queue as queue_module
 from lazyapply_core.tui import reload as reload_module
 from lazyapply_core.tui.dashboard import DashboardScreen
-from lazyapply_core.tui.profile.screen import ProfileSaved, ProfileScreen
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
+from lazyapply_core.tui.profile.facts_screen import FactsScreen
+from lazyapply_core.tui.profile.tab_screen import ProfileSaved
 from lazyapply_core.tui.reload import Reloaded, ReloadFailed
 from lazyapply_core.tui.review.screen import ReviewScreen
 from profile_fixtures import back_from_editor, field, shown
@@ -38,7 +40,7 @@ def test_a_facts_save_reaches_the_queue_the_reviser_and_every_dashboard(
 
     async def scenario() -> None:
         async with harness.app.run_test(size=(160, 50)) as pilot:
-            await harness.app.push_screen(ProfileScreen(harness.session, "facts"))
+            await harness.app.push_screen(FactsScreen(harness.session))
             await pilot.pause()
             screen = harness.app.screen
             field(screen, "f-headline").value = "Staff Engineer"
@@ -67,7 +69,7 @@ def test_a_story_changed_in_an_editor_is_reloaded_on_return(
 
     async def scenario() -> None:
         async with harness.app.run_test(size=(160, 50)) as pilot:
-            await harness.app.push_screen(ProfileScreen(harness.session, "evidence"))
+            await harness.app.push_screen(EvidenceScreen(harness.session))
             await pilot.pause()
             add_templated(harness.session.settings.profile_path)
             await back_from_editor(pilot)

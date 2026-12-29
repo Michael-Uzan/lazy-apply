@@ -13,9 +13,10 @@ from lazyapply_core.compose.render.assemble import contact_items
 from lazyapply_core.domain import MAX_LINKS
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.facts_menu import BANNER, form_from
+from lazyapply_core.tui.profile.facts_screen import FactsScreen
 from lazyapply_core.tui.profile.facts_tab import _preview
-from lazyapply_core.tui.profile.screen import ProfileScreen
 from lazyapply_core.tui.theme import PALETTE
 from profile_fixtures import (
     away_and_back,
@@ -31,7 +32,7 @@ def test_the_link_counter_stops_at_the_cap(tmp_path: Path) -> None:
     """Catches a form that lets a sixth link be typed in, and only fails at
     save, after the user has filled it in."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         assert "3 of 5" in shown(screen)
         for _ in range(MAX_LINKS - 3):
             screen.query_one("#add-links", Button).press()
@@ -47,7 +48,7 @@ def test_adding_and_deleting_keep_what_was_typed(tmp_path: Path) -> None:
     """Catches a card list rebuilt from the file on every add or delete, which
     throws away the unsaved text in every other field."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, "f-headline").value = "Typed, not saved"
         screen.query_one("#add-positions", Button).press()
         await pilot.pause()
@@ -65,7 +66,7 @@ def test_stack_chips_add_on_enter_and_remove_on_click(tmp_path: Path) -> None:
     """Catches a stack that is only a text box (a typo cannot be removed) or a
     chip row that is not read back on save."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         box = field(screen, "f-stack-new")
         box.value = "Zig"
         box.focus()
@@ -90,7 +91,7 @@ def test_a_position_without_evidence_is_flagged(tmp_path: Path) -> None:
     instead of from the saved profile, so a position added since stays unwarned.
     (A renamed company is not flagged: its file follows it, see test_tui_profile_sync.)"""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         flag = "no evidence file for this job yet"
         assert flag not in shown(screen)
         screen.query_one("#add-positions", Button).press()
@@ -111,7 +112,7 @@ def test_profile_text_is_not_read_as_markup(tmp_path: Path) -> None:
     """Catches profile text handed to a widget as a markup string: a label like
     [b]x[/b] would vanish from the preview, and a stray bracket could crash."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         assert field(screen, "f-name").value == "[bold]Dana[/bold]"
         text = shown(screen)
         assert "[b]L[/b]" in text
@@ -124,7 +125,7 @@ def test_profile_text_is_not_read_as_markup(tmp_path: Path) -> None:
         data["stack"] = [*data["stack"], "[i]Zig[/i]"]
         path.write_text(json.dumps(data))
 
-    async def edit_then_check(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def edit_then_check(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         prepare(path)
         await away_and_back(pilot)
         await scenario(pilot, screen, path)
@@ -135,7 +136,7 @@ def test_profile_text_is_not_read_as_markup(tmp_path: Path) -> None:
 def test_the_banner_says_no_ai(tmp_path: Path) -> None:
     """Catches a tab that drops the promise the whole screen rests on."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         text = shown(screen)
         assert BANNER[0] in text and BANNER[1] in text
 
@@ -147,9 +148,7 @@ def test_the_evidence_tab_lists_stories_and_reveals_the_folder(tmp_path: Path) -
     nothing: with no story picked, `o` has no file to open and must show the
     folder."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
-        await pilot.press("2")
-        await pilot.pause()
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         text = shown(screen)
         assert "Editing stories comes next" not in text
         options = screen.query_one(EvidenceList)
@@ -159,26 +158,8 @@ def test_the_evidence_tab_lists_stories_and_reveals_the_folder(tmp_path: Path) -
         )
         await pilot.press("o")
 
-    opener = on_profile(tmp_path, scenario)
+    opener = on_profile(tmp_path, scenario, tab="evidence")
     assert opener.calls == [("reveal", str(tmp_path / "data" / "evidence"))]
-
-
-def test_the_status_line_is_hidden_on_the_evidence_tab(tmp_path: Path) -> None:
-    """Catches a facts error line showing over a tab it says nothing about. A widget is
-    hidden when anything around it is, so the whole chain is asked, not the line alone."""
-
-    def showing(screen: ProfileScreen) -> bool:
-        return all(node.display for node in screen.query_one("#status").ancestors_with_self)
-
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
-        await pilot.press("2")
-        await pilot.pause()
-        assert not showing(screen)
-        await pilot.press("1")
-        await pilot.pause()
-        assert showing(screen)
-
-    on_profile(tmp_path, scenario)
 
 
 def test_the_header_preview_matches_the_cv_header() -> None:
@@ -194,7 +175,7 @@ def test_the_banner_is_amber(tmp_path: Path) -> None:
     """Catches a no-AI banner drawn in the body colour, where the promise reads
     as one more line of text."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         colour = screen.query_one("#banner").styles.color
         assert colour is not None
         assert colour.hex.lower() == Color.parse(PALETTE["warning"]).hex.lower()
@@ -206,7 +187,7 @@ def test_a_placeholder_is_dimmer_than_a_value(tmp_path: Path) -> None:
     """Catches placeholders drawn in the value colour, so an empty box looks
     already filled. Checked on an Input and on the hobbies TextArea."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         def luminance(colour: Color) -> float:
             return colour.brightness
 

@@ -15,9 +15,9 @@ from lazyapply_core.stories.file import read_story_file
 from lazyapply_core.stories.polished import polish_state
 from lazyapply_core.tui.profile import polish_flow
 from lazyapply_core.tui.profile.evidence_menu import POLISHED_MARK
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
 from lazyapply_core.tui.profile.field_flags import BAD
-from lazyapply_core.tui.profile.screen import ProfileScreen
 from polish_fixtures import (
     BOX,
     DASHBOARD,
@@ -38,7 +38,7 @@ def test_accepting_writes_only_this_story_and_is_not_an_outside_change(tmp_path:
     """Catches an accept that rewrites the file, keeps the old fingerprint, or lets the
     screen's return call the owner's own write "changed outside"."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = add_templated(path)
         tab = await open_story(pilot, screen, TITLE)
         tab.query_one("#e-field-2", TextArea).text = "rebuilt every variant"
@@ -63,7 +63,7 @@ def test_esc_puts_typed_answers_in_the_form_and_writes_nothing(tmp_path: Path) -
     """Catches an esc that drops the answers, saves them unasked, or lets the screen's
     return redraw the form over them or call the file changed."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = add_templated(path)
         tab = await open_story(pilot, screen, TITLE)
         before = file.read_bytes()
@@ -85,7 +85,7 @@ def test_esc_puts_typed_answers_in_the_form_and_writes_nothing(tmp_path: Path) -
 def test_esc_with_nothing_answered_leaves_the_single_box_as_it_was(tmp_path: Path) -> None:
     """Catches a form turned into questions, and marked dirty, by opening and leaving."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         before = northwind(path).read_bytes()
         tab = await pick(pilot, screen, DASHBOARD)
         await open_polish(pilot)
@@ -102,7 +102,7 @@ def test_answers_on_a_single_box_story_become_a_form_that_saves_them_all(
     """Catches answers with nowhere to go on a story with one box, and a save of the new
     form that loses the paragraph or the tags the story already had."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = northwind(path)
         old = story_of(file, DASHBOARD)
         before = file.read_bytes()
@@ -125,7 +125,7 @@ def test_answers_on_a_single_box_story_become_a_form_that_saves_them_all(
 def test_accepting_a_hand_written_story_keeps_its_paragraph_as_an_answer(tmp_path: Path) -> None:
     """Catches an accept that writes a block with no trace of the words it replaced."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = northwind(path)
         old = " ".join(story_of(file, DASHBOARD).paragraph.split())
         await pick(pilot, screen, DASHBOARD)
@@ -142,7 +142,7 @@ def test_a_new_story_needs_a_title_and_accept_writes_it_in_its_place(tmp_path: P
     """Catches a polish of an untitled story, and an accept that only knows how to
     replace a story already in a file."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = northwind(path)
         count = len(read_story_file(file).stories)
         await pilot.press("a")
@@ -173,7 +173,7 @@ def test_a_file_edited_during_a_polish_refuses_the_accept(tmp_path: Path) -> Non
     """Catches an accept that rereads the file just before writing, over an edit the
     owner made meanwhile, and a refusal that closes the screen and loses the draft."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = add_templated(path)
         await open_story(pilot, screen, TITLE)
         polish = await open_polish(pilot)
@@ -195,7 +195,7 @@ def test_leaving_after_an_outside_edit_cannot_save_over_it(tmp_path: Path) -> No
     """Catches a form redrawn from the edited file while the polish screen is up: the old
     answers then land on the new story, and ctrl+s writes them over the owner's edit."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = add_templated(path)
         tab = await open_story(pilot, screen, TITLE)
         polish = await open_polish(pilot)
@@ -216,7 +216,7 @@ def test_leaving_after_an_outside_edit_cannot_save_over_it(tmp_path: Path) -> No
 def test_a_write_that_raises_is_said_on_the_polish_screen(tmp_path: Path) -> None:
     """Catches an accept that lets an error through: the app would close on it."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         add_templated(path)
         await open_story(pilot, screen, TITLE)
         polish = await open_polish(pilot)
@@ -234,21 +234,16 @@ def _boom(*args: object, **kwargs: object) -> None:
     raise ValueError("boom")
 
 
-def test_p_and_u_type_in_a_box_and_do_nothing_on_the_facts_tab(tmp_path: Path) -> None:
-    """Catches bindings that steal the letters from a title being typed, or act on a
-    story that is not showing."""
+def test_p_and_u_type_in_a_box(tmp_path: Path) -> None:
+    """Catches bindings that steal the letters from a title being typed."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         tab = await pick(pilot, screen, DASHBOARD)
         box = tab.query_one("#e-title", Input)
         box.value = ""
         box.focus()
         await pilot.press("p", "u")
         assert box.value == "pu" and pilot.app.screen is screen
-        screen.set_focus(None)
-        await pilot.press("1", "p", "u")
-        await pilot.pause()
-        assert pilot.app.screen is screen
 
     on_profile(tmp_path, scenario, tab="evidence")
 
@@ -257,7 +252,7 @@ def test_p_uses_the_session_in_force_when_it_is_pressed(tmp_path: Path) -> None:
     """Catches a polisher kept from when the screen opened: a changed setting would not
     apply until a restart."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         session = screen._session
         later = FakePolisher()
         screen.use(

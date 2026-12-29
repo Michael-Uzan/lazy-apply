@@ -11,9 +11,9 @@ from textual.pilot import Pilot
 
 from evidence_fixtures import pick, titles
 from lazyapply_core.stories.file import Story, read_story_file
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
 from lazyapply_core.tui.profile.polish_screen import PolishScreen
-from lazyapply_core.tui.profile.screen import ProfileScreen
 
 DASHBOARD = "Real-time trading dashboard"
 BOX = "✨ Polish with AI: recommended (press p)"
@@ -41,11 +41,11 @@ async def open_polish(pilot: Pilot[None]) -> PolishScreen:
 
 async def back(pilot: Pilot[None], *keys: str) -> None:
     await pilot.press(*keys)
-    await until(pilot, lambda: isinstance(pilot.app.screen, ProfileScreen))
+    await until(pilot, lambda: isinstance(pilot.app.screen, EvidenceScreen))
     await pilot.pause()
 
 
-async def open_story(pilot: Pilot[None], screen: ProfileScreen, title: str) -> EvidenceTab:
+async def open_story(pilot: Pilot[None], screen: EvidenceScreen, title: str) -> EvidenceTab:
     """Reread the folder, then pick ``title``."""
     await pilot.press("ctrl+r")
     await pilot.pause()
@@ -61,5 +61,5 @@ def story_of(file: Path, title: str) -> Story:
     return next(story for story in read_story_file(file).stories if story.title == title)
 
 
-def row_of(screen: ProfileScreen, title: str) -> str:
+def row_of(screen: EvidenceScreen, title: str) -> str:
     return next(row for row in titles(screen) if title in row)

@@ -15,7 +15,8 @@ from lazyapply_core.jobs.states import advance
 from lazyapply_core.tui.dashboard import DashboardScreen
 from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_result import FitResultScreen
-from lazyapply_core.tui.profile.screen import ProfileScreen
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
+from lazyapply_core.tui.profile.facts_screen import FactsScreen
 from service_fixtures import EXAMPLE
 from tui_fixtures import drive
 
@@ -32,18 +33,17 @@ def bare_harness(tmp_path: Path, cache: Path, *, keep_evidence: bool = False) ->
     return Harness(cache, data)
 
 
-def test_f_and_v_open_the_profile_screen_on_their_tab(seeded_cache: Path) -> None:
-    """Catches both keys opening the same tab, or only one being bound: the
+def test_f_and_v_open_their_own_screen(seeded_cache: Path) -> None:
+    """Catches both keys opening the same screen, or only one being bound: the
     owner presses v to add stories and would land on the contact form."""
     harness = Harness(seeded_cache)
 
     async def scenario() -> None:
         async with harness.app.run_test(size=(160, 50)) as pilot:
-            for key, tab in (("f", "facts"), ("v", "evidence")):
+            for key, kind in (("f", FactsScreen), ("v", EvidenceScreen)):
                 await pilot.press(key)
                 await pilot.pause()
-                assert isinstance(harness.app.screen, ProfileScreen)
-                assert harness.app.screen.query_one("#evidence").display is (tab == "evidence")
+                assert isinstance(harness.app.screen, kind)
                 await pilot.press("escape")
                 await pilot.pause()
                 assert isinstance(harness.app.screen, DashboardScreen)
@@ -61,8 +61,7 @@ def test_with_no_evidence_the_app_opens_on_hard_facts(tmp_path: Path, seeded_cac
     async def scenario() -> None:
         async with harness.app.run_test(size=(160, 50)) as pilot:
             await pilot.pause()
-            assert isinstance(harness.app.screen, ProfileScreen)
-            assert not harness.app.screen.query_one("#evidence").display
+            assert isinstance(harness.app.screen, FactsScreen)
             await pilot.press("escape")
             await pilot.pause()
             assert isinstance(harness.app.screen, DashboardScreen)
