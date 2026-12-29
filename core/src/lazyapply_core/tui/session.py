@@ -25,6 +25,7 @@ from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, Job, Profile
 from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import Deps
+from lazyapply_core.tui.tabs.needs import ALL_THERE, Needs
 
 NO_EVIDENCE = "add your evidence first: press v"
 """Said by every key that would queue work the queue will not run."""
@@ -56,6 +57,17 @@ class Session:
 
     top_k: int
     opener: Opener
+
+    needs: Needs = ALL_THERE
+    """What the clients in ``deps`` were built without. Not reread from the settings: a key
+    added to ``.env`` while the app runs is not in the clients."""
+
+    saved_stories: int = 0
+    """How many stories the files hold, for when none is in use yet."""
+
+    waiting: str = ""
+    """Why saved stories are not in use: the provider's own sentence. Empty when they are in
+    use, and when the only reason is a missing key, which ``needs`` already says."""
 
 
 def retuned(session: Session, settings: Settings) -> Session:
