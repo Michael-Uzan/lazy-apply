@@ -6,12 +6,21 @@ fake.
 
 from __future__ import annotations
 
+from typing import Any
+
 from lazyapply_core.config import Settings
 from lazyapply_core.polish.base import Polisher, PolishError
 from lazyapply_core.telemetry import Run
 
 
-def build_polisher(settings: Settings, *, fake: bool = False, run: Run | None = None) -> Polisher:
+def build_polisher(
+    settings: Settings,
+    *,
+    fake: bool = False,
+    run: Run | None = None,
+    client: Any | None = None,
+) -> Polisher:
+    """``client`` is called in place of the one the settings choose."""
     if fake:
         from lazyapply_core.polish.fake import FakePolisher
 
@@ -23,7 +32,7 @@ def build_polisher(settings: Settings, *, fake: bool = False, run: Run | None = 
     context = run or Run.off()
 
     return ClaudePolisher(
-        client=build_client(settings),
+        client=client if client is not None else build_client(settings),
         model=settings.polish_model,
         telemetry=context.telemetry,
         command=context.command,

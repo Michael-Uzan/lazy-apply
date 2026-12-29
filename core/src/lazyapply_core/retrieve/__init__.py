@@ -6,13 +6,22 @@ from Claude or from a canned fake.
 
 from __future__ import annotations
 
+from typing import Any
+
 from lazyapply_core.config import Settings
 from lazyapply_core.retrieve.base import ExtractionError, Extractor
 from lazyapply_core.retrieve.requirements import extract_role
 from lazyapply_core.telemetry import Run
 
 
-def build_extractor(settings: Settings, *, fake: bool = False, run: Run | None = None) -> Extractor:
+def build_extractor(
+    settings: Settings,
+    *,
+    fake: bool = False,
+    run: Run | None = None,
+    client: Any | None = None,
+) -> Extractor:
+    """``client`` is called in place of the one the settings choose."""
     if fake:
         from lazyapply_core.retrieve.fake import canned_extractor
 
@@ -23,7 +32,7 @@ def build_extractor(settings: Settings, *, fake: bool = False, run: Run | None =
 
     context = run or Run.off()
     return ClaudeExtractor(
-        client=build_client(settings),
+        client=client if client is not None else build_client(settings),
         model=settings.extraction_model,
         telemetry=context.telemetry,
         command=context.command,

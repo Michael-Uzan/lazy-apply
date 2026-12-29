@@ -34,6 +34,8 @@ from lazyapply_core.evaluate import CitationError, EvaluationError, build_evalua
 from lazyapply_core.evaluate.base import Evaluator
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import open_store
+from lazyapply_core.llm import no_key
+from lazyapply_core.llm.refusing import RefusingClient
 from lazyapply_core.polish import PolishError, build_polisher
 from lazyapply_core.polish.base import Polisher
 from lazyapply_core.retrieve import ExtractionError, build_extractor
@@ -83,14 +85,22 @@ class Deps:
     extractor's answer is never stored."""
 
 
-def build_deps(settings: Settings, *, fake: bool, run: Run, search: bool = True) -> Deps:
+def build_deps(
+    settings: Settings, *, fake: bool, run: Run, search: bool = True, absent_ok: bool = False
+) -> Deps:
     """Build every collaborator from settings, with a store ready to search.
 
     ``search=False`` is for a command that never searches. Filling a store
     reads all the evidence and may embed it, so undoing a revision would fail
     on a half-written block, or with no network.
+
+    ``absent_ok=True`` is for the terminal UI, which opens without a key to
+    show how to get one: a client whose key is missing then refuses when it is
+    used, in the sentence it would have refused with here.
     """
-    embedder = build_embedder(settings, fake=fake, run=run)
+    embedder = build_embedder(settings, fake=fake, run=run, absent_ok=absent_ok)
+    reason = no_key(settings) if absent_ok and not fake else None
+    client = RefusingClient(reason) if reason is not None else None
     if search:
         store = open_store(settings, embedder=embedder, fake=fake)
     else:
@@ -99,10 +109,10 @@ def build_deps(settings: Settings, *, fake: bool, run: Run, search: bool = True)
     return Deps(
         embedder=embedder,
         store=store,
-        extractor=build_extractor(settings, fake=fake, run=run),
-        evaluator=build_evaluator(settings, fake=fake, run=run),
-        composer=build_composer(settings, fake=fake, run=run),
-        polisher=build_polisher(settings, fake=fake, run=run),
+        extractor=build_extractor(settings, fake=fake, run=run, client=client),
+        evaluator=build_evaluator(settings, fake=fake, run=run, client=client),
+        composer=build_composer(settings, fake=fake, run=run, client=client),
+        polisher=build_polisher(settings, fake=fake, run=run, client=client),
         thresholds=settings.thresholds,
         limits=settings.limits,
         roles_cache=settings.roles_cache,

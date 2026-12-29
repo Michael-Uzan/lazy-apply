@@ -6,6 +6,8 @@ Claude or from the offline fake.
 
 from __future__ import annotations
 
+from typing import Any
+
 from lazyapply_core.config import Settings
 from lazyapply_core.evaluate.base import EvaluationError, Evaluator
 from lazyapply_core.evaluate.cache import CachingEvaluator
@@ -28,6 +30,7 @@ def build_evaluator(
     fake: bool = False,
     run: Run | None = None,
     cached: bool = True,
+    client: Any | None = None,
 ) -> Evaluator:
     """The judge a command should use.
 
@@ -35,6 +38,7 @@ def build_evaluator(
         cached: reuse a stored judgment for an identical question. The evals
             pass False, because they measure the model as it answers now. The
             fake is never cached.
+        client: called in place of the one the settings choose.
     """
     if fake:
         from lazyapply_core.evaluate.fake import OverlapEvaluator
@@ -46,7 +50,7 @@ def build_evaluator(
 
     context = run or Run.off()
     judge = ClaudeEvaluator(
-        client=build_client(settings),
+        client=client if client is not None else build_client(settings),
         model=settings.judgment_model,
         telemetry=context.telemetry,
         command=context.command,

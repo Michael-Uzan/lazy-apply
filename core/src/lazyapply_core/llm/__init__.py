@@ -14,6 +14,17 @@ from lazyapply_core.config import Settings
 from lazyapply_core.home import env_file, shown
 
 
+def no_key(settings: Settings) -> str | None:
+    """Why the chosen backend cannot be called for want of a key, or ``None``."""
+    if settings.model_backend == "claude-code" or settings.anthropic_api_key.strip():
+        return None
+
+    return (
+        f"ANTHROPIC_API_KEY is not set; add it to {shown(env_file())}, "
+        "or set MODEL_BACKEND=claude-code"
+    )
+
+
 def build_client(settings: Settings) -> Any:
     """The client every Claude module calls ``messages.parse`` on.
 
@@ -28,11 +39,9 @@ def build_client(settings: Settings) -> Any:
             max_retries=settings.max_retries, timeout_s=settings.request_timeout_s
         )
 
-    if not settings.anthropic_api_key:
-        raise ValueError(
-            f"ANTHROPIC_API_KEY is not set; add it to {shown(env_file())}, "
-            "or set MODEL_BACKEND=claude-code"
-        )
+    reason = no_key(settings)
+    if reason is not None:
+        raise ValueError(reason)
 
     import anthropic
 

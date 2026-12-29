@@ -125,14 +125,19 @@ class VoyageEmbedder:
         return vectors
 
 
+def no_key() -> str:
+    """What every call without a key ends in, now or when the client is used."""
+    return f"VOYAGE_API_KEY is not set; add it to {shown(env_file())}"
+
+
 def _batched(texts: Sequence[str], size: int) -> Iterator[Sequence[str]]:
     for start in range(0, len(texts), size):
         yield texts[start : start + size]
 
 
 def _build_client(api_key: str | None, *, max_retries: int, request_timeout_s: float) -> Any:
-    if not api_key:
-        raise ValueError(f"VOYAGE_API_KEY is not set; add it to {shown(env_file())}")
+    if not api_key or not api_key.strip():
+        raise ValueError(no_key())
 
     import voyageai
 

@@ -56,6 +56,43 @@ def test_a_second_start_embeds_nothing(tmp_path: Path, monkeypatch: pytest.Monke
     assert deps.store.count(profile_id="dana-levi") == 8
 
 
+@pytest.mark.parametrize("backend", ["claude-code", "api"])
+def test_a_missing_key_stops_every_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: str
+) -> None:
+    """Catches ``absent_ok`` on by default: a command would start, and fail halfway."""
+    monkeypatch.setenv("MODEL_BACKEND", backend)
+    monkeypatch.setenv("VOYAGE_API_KEY", "" if backend == "claude-code" else "pa-made-up")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    missing = "VOYAGE_API_KEY" if backend == "claude-code" else "ANTHROPIC_API_KEY"
+
+    with pytest.raises(ValueError, match=f"^{missing} is not set; add it to "):
+        build_deps(_settings(tmp_path), fake=False, run=Run.off(), search=False)
+
+
+def test_absent_keys_are_refused_when_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Catches a client that is ``None``, whose first use is an ``AttributeError`` and a
+    traceback, and one factory left out of the four that call Claude."""
+    monkeypatch.setenv("MODEL_BACKEND", "api")
+    monkeypatch.setenv("VOYAGE_API_KEY", "")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+
+    deps = build_deps(_settings(tmp_path), fake=False, run=Run.off(), search=False, absent_ok=True)
+
+    for embed in (deps.embedder.embed_documents, deps.embedder.embed_queries):
+        with pytest.raises(EmbeddingError, match=r"^VOYAGE_API_KEY is not set; add it to "):
+            embed(["a story"])
+    with pytest.raises(EmbeddingError, match=r"^VOYAGE_API_KEY is not set; add it to "):
+        deps.embedder.embed_query("a requirement")
+    with pytest.raises(ExtractionError, match=r"ANTHROPIC_API_KEY is not set; add it to "):
+        deps.extractor.extract("a posting")
+    # The judge sits behind its cache.
+    judge = deps.evaluator._inner  # type: ignore[attr-defined]  # a test looks under the cache
+    for stage in (deps.extractor, judge, deps.composer, deps.polisher):
+        with pytest.raises(ValueError, match=r"^ANTHROPIC_API_KEY is not set; add it to "):
+            stage._client.messages.parse()
+
+
 @pytest.mark.parametrize(
     "error",
     [

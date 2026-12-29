@@ -47,6 +47,7 @@ from lazyapply_core.jobs.run import UsageLimitReached, run_job
 from lazyapply_core.jobs.states import advance, annotate
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.session import Session
+from lazyapply_core.tui.tabs.steps import hold_reason
 
 PAUSED_BY_HAND = "queue paused"
 """The banner when the owner pressed ``p``."""
@@ -81,11 +82,13 @@ class QueueRunner:
         return self._stages.get(job_id)
 
     def kick(self) -> None:
-        """Start the worker if idle, not paused, and a job is queued. With no
-        evidence nothing runs: every requirement would come back a gap and the
-        verdict would be confidently wrong. Retry and resume pass through here
-        too, and ``use`` keeps the session current, so one guard covers them."""
-        if self.busy or self.paused_reason is not None or not self._session.evidence:
+        """Start the worker if idle, not paused, and a job is queued. Nothing
+        runs while ``hold_reason`` has one: with no evidence every requirement
+        would come back a gap and the verdict would be confidently wrong, and
+        with no key or no ``claude`` every waiting job would be marked failed.
+        Retry and resume pass through here too, and ``use`` keeps the session
+        current, so one guard covers them."""
+        if self.busy or self.paused_reason is not None or hold_reason(self._session) is not None:
             return
         if self._session.jobs.next_queued(self._session.profile.profile_id) is None:
             return
@@ -137,7 +140,7 @@ class QueueRunner:
 
     def retry(self, job_id: str) -> bool:
         """Put a job that failed or did not fit back in the queue and wake the
-        worker. False for any other, and False with no evidence loaded: the
+        worker. False for any other, and False while the queue is held: the
         worker would never run it, so requeueing would strand the job and drop
         its verdict for nothing. Callers say ``hold_reason`` then. UI thread
         only, like ``kick``.
@@ -145,7 +148,7 @@ class QueueRunner:
         The old verdict goes with it, so the row does not show one that may no
         longer hold; the title and link stay, so the row is still recognisable.
         """
-        if not self._session.evidence:
+        if hold_reason(self._session) is not None:
             return False
         with self._lock:
             job = self._session.jobs.get(job_id)

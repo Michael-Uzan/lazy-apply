@@ -15,6 +15,7 @@ from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.profile.evidence_pane import EvidencePane
 from lazyapply_core.tui.profile.open_story import OpenStory
 from lazyapply_core.tui.profile.tab_screen import DELETED, SAVED, ProfileTab
+from lazyapply_core.tui.reload import FilesChecked
 from lazyapply_core.tui.tabs.names import Tab
 
 if TYPE_CHECKING:
@@ -84,6 +85,12 @@ class EvidenceScreen(ProfileTab):
             opener.open(target)
         else:
             opener.reveal(self._session.settings.evidence_dir)
+
+    async def action_reload(self) -> None:
+        """``ctrl+r``: the form from its file, and stories that wait are tried again now."""
+        await super().action_reload()
+        if self._session.waiting:
+            self.post_message(FilesChecked())
 
     async def action_add(self) -> None:
         await self.pane.add()
