@@ -260,7 +260,9 @@ class DashboardScreen(Screen[None]):
         if job is None:
             return
         if job.state in (JobState.READY, JobState.EXPORTED):
-            self.app.push_screen(ReviewScreen(self._session, job, self._reviser))
+            review = ReviewScreen(self._session, self._reviser)
+            review.open_job(job)
+            self.app.push_screen(review)
         elif job.state is JobState.DOESNT_FIT:
             self.app.push_screen(FitResultScreen(self._session, job, self._queue))
         elif job.state is JobState.FAILED:

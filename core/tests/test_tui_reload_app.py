@@ -210,7 +210,8 @@ def test_a_cv_stored_before_a_story_was_deleted_still_opens(
         async with harness.app.run_test(size=(160, 50)) as pilot:
             harness.app.post_message(Reloaded(replace(harness.session, evidence=gone)))
             await pilot.pause()
-            screen = ReviewScreen(harness.app.session, harness.job, harness.app.reviser)
+            screen = ReviewScreen(harness.app.session, harness.app.reviser)
+            screen.open_job(harness.job)
             await harness.app.push_screen(screen)
             await pilot.pause()
             assert isinstance(harness.app.screen, ReviewScreen)

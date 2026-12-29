@@ -6,6 +6,7 @@ bare module name, like every cross-file fixture here.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,13 @@ NOW = datetime(2026, 12, 16, 20, 53)
 LINK = "https://www.linkedin.com/jobs/view/4012345678/"
 
 
-def ready_job(session: Session, url: str | None = None) -> Job:
+def ready_job(session: Session, url: str | None = None, positions: int | None = None) -> Job:
+    """A posting run to READY. ``positions`` caps the jobs on its CV, which makes it another CV
+    than the one the same posting gives without it."""
+    deps = session.deps
+    if positions is not None:
+        limits = deps.limits.model_copy(update={"max_positions": positions})
+        deps = replace(deps, limits=limits)
     posting = (EXAMPLE / "roles" / "strong-match.txt").read_text()
     job = session.jobs.add(
         posting, profile_id=session.profile.profile_id, mode=Mode.DEEP, now=NOW, url=url
@@ -34,7 +41,7 @@ def ready_job(session: Session, url: str | None = None) -> Job:
         posting,
         profile=session.profile,
         evidence=session.evidence,
-        deps=session.deps,
+        deps=deps,
         top_k=session.top_k,
         out_dir=session.out_dir,
         now=NOW,
@@ -56,7 +63,10 @@ class Harness:
         self.screen = self.review(self.job)
 
     def review(self, job: Job) -> ReviewScreen:
-        return ReviewScreen(self.session, job, self.app.reviser)
+        screen = ReviewScreen(self.session, self.app.reviser)
+        screen.open_job(job)
+
+        return screen
 
     def bar(self) -> str:
         return self.screen.bar_text()

@@ -144,7 +144,7 @@ def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
 
 
 def test_l_opens_the_postings_link_and_says_when_there_is_none(seeded_cache: Path) -> None:
-    """Catches ``l`` opening a row's link (that is ``1``-``9``) instead of the
+    """Catches ``l`` opening a row's link (that is ``enter``) instead of the
     posting's, or opening something when no link was given."""
     with_link, without = Harness(seeded_cache, url=LINK), Harness(seeded_cache)
 
