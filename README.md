@@ -65,9 +65,9 @@ lazyapply init                                       # creates ~/LazyApply, says
 lazyapply tui --profile dana-levi --fake --top-k 5   # try the fictional sample, offline and free
 ```
 
-Fake models only wire the pipeline. For real ones, put a [Voyage](https://dashboard.voyageai.com)
-key in `~/LazyApply/.env`, write evidence as `~/LazyApply/EVIDENCE.md` describes, and run
-`lazyapply tui`. Upgrade: `uv tool upgrade lazyapply-core`.
+Fake models only wire the pipeline. For real ones, put a Voyage key in `~/LazyApply/.env`
+([how to get one, with pictures](docs/voyage-key.md)), write evidence as
+`~/LazyApply/EVIDENCE.md` describes, and run `lazyapply tui`. Upgrade: `uv tool upgrade lazyapply-core`.
 
 Every step is a command too. On the sample and its two job postings:
 
