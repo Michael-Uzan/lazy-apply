@@ -76,21 +76,39 @@ def _missing(text: str) -> str:
     return f"[{PALETTE['move-drop']}]✗[/] {escape(text)}"
 
 
+def key_steps() -> tuple[str, ...]:
+    """How to get the Voyage key, one step each. Info shows the same ones."""
+    return (
+        "Sign up or log in at dashboard.voyageai.com",
+        'Open API keys and press "Create new secret key"',
+        f"Paste the key into {shown(env_file())} after VOYAGE_API_KEY=",
+        "Quit with q and start lazyapply again",
+    )
+
+
+def guide_link(action: str) -> str:
+    """The way to the picture guide, as a bright line that also answers a click. ``action`` is
+    the screen's own, the one its ``g`` runs. A grey "g" in the text was not seen.
+    The colours are the theme's, which draws every link over the ones a text asks for."""
+    text = " Press g or click here: the key guide, with pictures ↗ "
+
+    return f"[@click=screen.{action}]{text}[/]"
+
+
 def _steps() -> str:
     head = "Voyage key missing. It lets Lazy Apply search your stories by meaning."
-    path = escape(shown(env_file()))
     accent = PALETTE["accent"]
+    first, *others = (
+        f"  {number}  {escape(step)}" for number, step in enumerate(key_steps(), start=1)
+    )
 
     return "\n".join(
         (
             _missing(head),
             "",
-            "  1  Sign up or log in at dashboard.voyageai.com            "
-            f"[b {accent}]w[/] opens it",
-            '  2  Open API keys and press "Create new secret key"',
-            f"  3  Copy the key into {path} after VOYAGE_API_KEY=",
-            "  4  Quit with q and start lazyapply again",
+            f"{first}            [b {accent}]w[/] opens it",
+            *others,
             "",
-            f"  [b {accent}]g[/]  the same steps with pictures",
+            f"  {guide_link('page(False)')}",
         )
     )

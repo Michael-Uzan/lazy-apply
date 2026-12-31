@@ -80,7 +80,7 @@ class LazyApplyApp(App[None]):
         self._dashboard = DashboardScreen(session, self.queue)
         self._review = ReviewScreen(session, self.reviser)
         self.tabs: dict[Tab, Screen[Any]] = {
-            Tab.INFO: InfoScreen(),
+            Tab.INFO: InfoScreen(session),
             Tab.SETTINGS: SettingsScreen(session),
             Tab.FACTS: self._facts,
             Tab.EVIDENCE: self._evidence,
@@ -233,7 +233,8 @@ class LazyApplyApp(App[None]):
         for screen in self.screens():
             if isinstance(
                 screen,
-                DashboardScreen
+                InfoScreen
+                | DashboardScreen
                 | ProfileTab
                 | ReviewScreen
                 | SettingsScreen

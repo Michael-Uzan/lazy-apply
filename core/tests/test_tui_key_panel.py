@@ -75,10 +75,10 @@ def test_the_steps_are_the_specs_and_name_the_real_file(machine: Machine, tmp_pa
             "\n"
             "  1  Sign up or log in at dashboard.voyageai.com            w opens it\n"
             '  2  Open API keys and press "Create new secret key"\n'
-            f"  3  Copy the key into {env_file()} after VOYAGE_API_KEY=\n"
+            f"  3  Paste the key into {env_file()} after VOYAGE_API_KEY=\n"
             "  4  Quit with q and start lazyapply again\n"
             "\n"
-            "  g  the same steps with pictures"
+            "   Press g or click here: the key guide, with pictures ↗ "
         )
 
     on_settings(tmp_path, scenario)
@@ -123,6 +123,17 @@ def test_w_and_g_open_the_two_pages(machine: Machine, tmp_path: Path) -> None:
 
     calls = on_settings(tmp_path, scenario).calls
     assert calls == [("url", VOYAGE_URL), ("url", GUIDE_URL)]
+
+
+def test_the_guide_opens_with_a_click_too(machine: Machine, tmp_path: Path) -> None:
+    """Catches a line that says "click here" and does nothing, or opens the wrong page."""
+
+    async def scenario(pilot: Any, screen: SettingsScreen) -> None:
+        bottom = screen.query_one(KeyPanel).content_region
+        await pilot.click(offset=(bottom.x + 10, bottom.bottom - 1))
+        await pilot.pause()
+
+    assert on_settings(tmp_path, scenario).calls == [("url", GUIDE_URL)]
 
 
 def test_in_an_open_field_they_are_letters(machine: Machine, tmp_path: Path) -> None:
