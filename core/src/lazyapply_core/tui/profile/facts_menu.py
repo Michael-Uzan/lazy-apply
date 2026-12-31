@@ -95,7 +95,11 @@ CONTACT_FIELDS = ("name", "headline", "email", "phone", "location")
 
 FIELDS: Mapping[str, FieldWords] = {
     "name": FieldWords("Name", "Dana Levi"),
-    "headline": FieldWords("Headline", "Full-Stack & AI Engineer", "one line under your name"),
+    "headline": FieldWords(
+        "Headline",
+        "Full-Stack & AI Engineer",
+        "not printed on the CV. Tells Claude what you do when it checks a posting",
+    ),
     "email": FieldWords("Email", "dana.levi@example.com"),
     "phone": FieldWords("Phone", "054-555-0137", "optional"),
     "location": FieldWords(

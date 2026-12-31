@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from lazyapply_core.compose.render.assemble import TEMPLATE_DIR
 from lazyapply_core.domain import Profile
 from lazyapply_core.ingest.profile import load_profile
 from lazyapply_core.tui.profile.facts_menu import (
@@ -159,3 +160,12 @@ def test_the_url_boxes_show_bare_examples_and_plain_hints() -> None:
 def test_the_help_says_fields_are_checked_on_leaving() -> None:
     """Catches help that still says only saving checks."""
     assert "leave a field" in HELP["facts"]
+
+
+def test_the_headline_hint_does_not_promise_a_line_on_the_cv() -> None:
+    """Catches the hint that said "one line under your name": the page prints no such line, so an
+    owner would polish it for a reader who never sees it."""
+    template = (TEMPLATE_DIR / "cv.html.j2").read_text()
+
+    assert "headline" not in template
+    assert FIELDS["headline"].hint.startswith("not printed on the CV")
