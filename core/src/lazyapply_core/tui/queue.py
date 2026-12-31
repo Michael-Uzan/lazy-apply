@@ -7,7 +7,10 @@ only what is live -- whether the worker runs, why it is paused, which stage
 the running job is in -- and none of it needs to survive a restart.
 
 The loop is ``next_queued`` -> RUNNING -> ``run_job`` -> save, until nothing
-is queued. Two ways to pause besides an empty queue:
+is queued or ``hold_reason`` has a reason. That is asked before every posting,
+not only when the worker starts: the last story deleted mid-run used to leave
+the worker to take the next posting with no evidence and mark it failed. Two
+ways to pause besides:
 
 - **The usage limit.** Every waiting job would hit it too, so the running job
   goes back to ``queued`` and the queue pauses with the reason on a banner.
@@ -190,12 +193,17 @@ class QueueRunner:
         finally:
             self._background.post(QueueFinished())
 
-    def _start_next(self) -> tuple[Job, str] | None:
+    def _start_next(self) -> tuple[Job, str, Session] | None:
         """Take the oldest queued job, mark it running and read its posting,
-        all under the lock, so an edit lands either wholly before or not at all."""
-        jobs = self._session.jobs
+        all under the lock, so an edit lands either wholly before or not at all.
+        None while the queue is held. The session comes back too: the job must run
+        on the one that was checked, and the UI thread may replace it any time."""
+        session = self._session
+        if hold_reason(session) is not None:
+            return None
+        jobs = session.jobs
         with self._lock:
-            job = jobs.next_queued(self._session.profile.profile_id)
+            job = jobs.next_queued(session.profile.profile_id)
             if job is None:
                 return None
             running = advance(job, JobState.RUNNING, started_at=_stamp())
@@ -208,13 +216,12 @@ class QueueRunner:
                 jobs.save(running)
         self._background.post(QueueChanged())
 
-        return running, posting
+        return running, posting, session
 
-    def _run_one(self, running: Job, posting: str) -> None:
+    def _run_one(self, running: Job, posting: str, session: Session) -> None:
         if running.state is not JobState.RUNNING:
             return
         job_id = running.job_id
-        session = self._session  # once: the UI thread may replace it between two arguments
 
         def progress(stage: Stage) -> None:
             self._stages[job_id] = stage

@@ -39,7 +39,7 @@ from lazyapply_core.profile_file import (
     profile_text,
 )
 from lazyapply_core.stories.sync import SyncPlan, SyncRefusedError, apply_together, plan_sync
-from lazyapply_core.tui.profile.open_story import REFUSED, OpenStory, named, touches
+from lazyapply_core.tui.profile.open_story import OpenStory, touches
 
 DELETE_QUESTION = "delete its stories too?"
 """Asked once when a deleted position still has evidence files."""
@@ -115,10 +115,12 @@ async def save_facts(
     *,
     open_story: Callable[[], OpenStory | None],
     say: Callable[[str], None],
+    blocked: Callable[[OpenStory], None],
     done: Callable[[str], Awaitable[None]],
 ) -> None:
     """Plan, ask if a deleted position has files, write the group; ``done`` gets the new
     fingerprint on success, ``say`` the reason on a refusal, and neither on a cancel.
+    ``blocked`` gets the story instead when that is the reason, because it can end by itself.
 
     ``open_story`` is asked before the question: whatever the answer would be, the files of a
     story being worked on are not this save's to touch."""
@@ -129,7 +131,7 @@ async def save_facts(
         return
     story = open_story()
     if story is not None and touches(story, plan, saving.old, saving.new, saving.origins):
-        say(REFUSED.format(what=named(story.title)))
+        blocked(story)
         return
 
     async def write(drop: bool) -> None:

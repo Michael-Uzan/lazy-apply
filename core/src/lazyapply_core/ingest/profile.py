@@ -16,7 +16,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from lazyapply_core.config import Settings
-from lazyapply_core.domain import Evidence, Position, Profile
+from lazyapply_core.domain import Evidence, EvidenceKind, Position, Profile
 from lazyapply_core.hashing import content_hash
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.slug import slugify
@@ -86,6 +86,16 @@ def unmatched_positions(profile: Profile, evidence: Iterable[Evidence]) -> tuple
     return tuple(
         position for position in profile.positions if slugify(position.company) not in filed
     )
+
+
+def every_job_known(profile: Profile, evidence: Iterable[Evidence]) -> bool:
+    """Whether each piece of employment evidence has its position in ``profile``.
+
+    ``compose.plan`` refuses to build a CV from one that has none, matched the same way.
+    """
+    known = {slugify(position.company) for position in profile.positions}
+
+    return all(item.kind is EvidenceKind.PROJECT or item.position_id in known for item in evidence)
 
 
 def _describe(exc: ValidationError) -> str:

@@ -10,6 +10,7 @@ import pytest
 
 from dashboard_fixtures import Harness
 from evidence_fixtures import add_templated
+from lazyapply_core.domain import EvidenceKind
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.ingest.errors import ParseError
 from lazyapply_core.store import StoreError
@@ -23,7 +24,7 @@ from lazyapply_core.tui.reload import (
 )
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.tabs.needs import Needs
-from profile_fixtures import edit_file
+from profile_fixtures import edit_file, on_disk
 from reload_fixtures import FakeBackground, copy_of_example, embedded
 
 NEW_ID = "ev_northwind__design-system-rebuild"
@@ -243,17 +244,54 @@ def test_with_nothing_in_use_the_profile_is_taken_all_the_same(
     assert (fresh.evidence, fresh.saved_stories, fresh.waiting) == ({}, 9, str(error))
 
 
-def test_with_stories_in_use_a_failure_keeps_both(
+def test_with_stories_in_use_a_failure_still_brings_the_facts(
     tmp_path: Path, seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Catches the new rule applied to everyone: a brief outage would take the stories in use
-    away, or pair a new profile with old ones."""
+    """Catches facts thrown away with the stories: a job is saved, one story cannot be loaded,
+    and Facts still says there is no job. Also catches the stories in use dropped with it."""
     session = Harness(seeded_cache, copy_of_example(tmp_path)).session
     refuse(monkeypatch, EmbeddingError("offline"))
     edit_file(session.settings.profile_path, headline="Staff Engineer")
 
+    fresh = reloaded(session)
+
+    assert fresh.profile.headline == "Staff Engineer"
+    assert (fresh.evidence, fresh.deps, fresh.waiting) == (
+        session.evidence,
+        session.deps,
+        "offline",
+    )
+
+
+@pytest.mark.parametrize("company", ["Harbor Pay", None], ids=["renamed", "deleted"])
+def test_facts_that_leave_a_story_in_use_without_its_job_are_not_taken(
+    tmp_path: Path, seeded_cache: Path, monkeypatch: pytest.MonkeyPatch, company: str | None
+) -> None:
+    """Catches new facts paired with any old stories: a story whose job is gone from the
+    profile stops every CV that cites it."""
+    session = Harness(seeded_cache, copy_of_example(tmp_path)).session
+    refuse(monkeypatch, EmbeddingError("offline"))
+    path = session.settings.profile_path
+    first, *rest = on_disk(path)["positions"]
+    edit_file(path, positions=[{**first, "company": company}, *rest] if company else rest)
+
     with pytest.raises(EmbeddingError):
         reloaded(session)
+
+
+def test_project_stories_need_no_job(
+    tmp_path: Path, seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches a check that asks every story for a job: someone with only side projects saves
+    their first job, and it is the one that would stay unused."""
+    session = Harness(seeded_cache, copy_of_example(tmp_path)).session
+    projects = {k: v for k, v in session.evidence.items() if v.kind is EvidenceKind.PROJECT}
+    assert projects
+    before = session.profile.model_copy(update={"positions": (), "education": ()})
+    session = replace(session, evidence=projects, profile=before)
+    refuse(monkeypatch, EmbeddingError("offline"))
+
+    assert reloaded(session).profile.positions
 
 
 def test_with_no_key_the_new_count_is_taken_and_nothing_waits(

@@ -191,3 +191,31 @@ def test_a_rewrite_the_parser_would_reject_is_said_on_screen(tmp_path: Path) -> 
         assert "not saved: northwind.md" in shown(screen)
 
     on_profile(tmp_path, scenario)
+
+
+@pytest.mark.parametrize("typed", [False, True], ids=["clean", "typed"])
+def test_the_flag_follows_the_evidence_folder(tmp_path: Path, typed: bool) -> None:
+    """Catches a flag worked out only when profile.json changes: the story is written, and its
+    job still says it has none. Also catches a form rebuilt to redraw the flag, which would
+    drop typing."""
+
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
+        file = _evidence(path, "orchid.md")
+        text = file.read_text()
+        box = field(screen, "f-headline")
+        if typed:
+            box.value = "Half typed"
+        file.unlink()
+        for _ in range(2):  # a second look must not flag it twice
+            await go(pilot, Tab.EVIDENCE)
+            await go(pilot, Tab.FACTS)
+            assert shown(screen).count(NO_FILE) == 1
+
+        file.write_text(text)
+        await go(pilot, Tab.EVIDENCE)
+        await go(pilot, Tab.FACTS)
+        assert NO_FILE not in shown(screen)
+        assert field(screen, "f-headline") is box
+        assert screen.dirty() is typed
+
+    on_profile(tmp_path, scenario)

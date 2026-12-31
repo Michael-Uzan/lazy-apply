@@ -59,6 +59,14 @@ NO_STORY_FLAG = "no evidence file for this job yet"
 refusal in ``tui.session``."""
 
 
+NO_STORY = "no-story"
+"""The class that finds that flag again."""
+
+
+def _no_story_flag() -> Static:
+    return Static(Text(NO_STORY_FLAG), classes=f"flag {NO_STORY}")
+
+
 def field_id(*parts: object) -> str:
     """The DOM id of a field: ``("positions", 1, "start")`` is ``f-positions-1-start``."""
     return "-".join(("f", *map(str, parts)))
@@ -150,12 +158,12 @@ class FactsTab(VerticalScroll):
             yield Static(Text(f"{len(records)} of {MAX_LINKS}"), id="links-count")
             yield Static(Text(_preview(self._form)), id="preview")
         for index, record in enumerate(records):
-            with Vertical(classes="card"):
+            with Vertical(classes="card", id=f"card-{key}-{index}"):
                 with Horizontal(classes="card-head"):
                     yield Static(Text(f"{NOUNS[key].capitalize()} {index + 1}"), classes="grow")
                     yield Button("delete", id=f"del-{key}-{index}", compact=True)
                 if key == "positions" and record["company"] in self._unmatched:
-                    yield Static(Text(NO_STORY_FLAG), classes="flag")
+                    yield _no_story_flag()
                 for name, value in record.items():
                     yield from self._input(key, name, value, field_id(key, index, name))
         if key != "links" or len(records) < MAX_LINKS:
@@ -214,6 +222,19 @@ class FactsTab(VerticalScroll):
         self._origins = list(range(len(form["positions"])))
         await self.recompose()
         self.post_message(TypingChanged())
+
+    async def flag_unmatched(self, unmatched: Collection[str]) -> None:
+        """Show which companies have no evidence file now. Only the flags change: a rebuild
+        would take the focus and the red boxes with it."""
+        now = frozenset(unmatched)
+        if now == self._unmatched:
+            return
+        self._unmatched = now
+        for index, record in enumerate(self._form["positions"]):
+            for card in self.query(f"#card-positions-{index}"):  # none while a rebuild is under way
+                await card.query(f".{NO_STORY}").remove()
+                if record["company"] in now:
+                    await card.mount(_no_story_flag(), after=0)
 
     async def _rebuild(self, change: Any) -> None:
         self._form = self.values()

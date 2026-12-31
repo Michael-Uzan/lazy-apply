@@ -96,7 +96,7 @@ by every profile, and show how to get the Voyage key while it is missing.
 
 <img src="docs/images/tui-hard-facts.png" alt="The Facts tab for Dana Levi: a section list on the left, the contact and position fields in the middle, and help on the right. A banner reads: no AI on this tab." width="760">
 
-**`2` Facts** has no model: what you type is what every CV prints, checked as you leave a field.
+**`2` Facts** has no model: what a CV prints from here is what you typed, checked as you leave a field.
 
 <img src="docs/images/tui-evidence.png" alt="The Evidence tab for Dana Levi: the sample's positions and stories in a list on the left, one story's fields in the middle, and help on the right." width="760">
 

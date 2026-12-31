@@ -41,7 +41,7 @@ from lazyapply_core.tui.profile.facts_menu import (
 from lazyapply_core.tui.profile.facts_save import Saving, save_facts, unmatched_companies
 from lazyapply_core.tui.profile.facts_tab import FactsTab
 from lazyapply_core.tui.profile.help import help_markup
-from lazyapply_core.tui.profile.open_story import OpenStory
+from lazyapply_core.tui.profile.open_story import REFUSED, OpenStory, named
 from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import styled
 
@@ -90,6 +90,8 @@ class FactsPane(Vertical):
         """The fingerprint of the file as last read or saved: what a save must find on disk."""
         self._saying_field = ""
         """The field the status line's save error is about; fixing it clears the line."""
+        self._blocked_by: OpenStory | None = None
+        """The story the status line says to finish first; finishing it clears the line."""
 
     def compose(self) -> ComposeResult:
         banner = f"[b]{escape(BANNER[0])}[/] {escape(BANNER[1])}"
@@ -142,7 +144,11 @@ class FactsPane(Vertical):
         )
 
     async def check_files(self) -> None:
-        """Reread ``profile.json`` if it moved, unless that would drop typing."""
+        """Follow what changed elsewhere: a story finished or written on Evidence, and
+        ``profile.json`` itself, reread if it moved unless that would drop typing."""
+        if self._blocked_by is not None and self._open_story() != self._blocked_by:
+            self._say("")
+        await self._follow_stories()
         try:
             same = fingerprint(self._session().settings.profile_path) == self._print
         except OSError:
@@ -174,6 +180,7 @@ class FactsPane(Vertical):
             ),
             open_story=self._open_story,
             say=self._say,
+            blocked=self._say_blocked,
             done=lambda print_: self._saved(tab, result, print_),
         )
 
@@ -185,6 +192,13 @@ class FactsPane(Vertical):
         self._profile = result
         await tab.load(form_from(result), self._unmatched(result))
         self.post_message(self.Written())
+
+    async def _follow_stories(self) -> None:
+        """Flag the jobs with no evidence file by the folder as it is now. profile.json does
+        not change when a story is written, so a reread alone never saw it."""
+        tab = self._form()
+        if tab is not None and self._profile is not None:
+            await tab.flag_unmatched(self._unmatched(self._profile))
 
     def _unmatched(self, profile: Profile) -> list[str]:
         session = self._session()
@@ -198,7 +212,12 @@ class FactsPane(Vertical):
 
     def _say(self, text: str) -> None:
         self._saying_field = ""
+        self._blocked_by = None
         self.query_one("#status", Static).update(text)
+
+    def _say_blocked(self, story: OpenStory) -> None:
+        self._say(REFUSED.format(what=named(story.title)))
+        self._blocked_by = story
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         """A section in the list scrolls the form to it."""

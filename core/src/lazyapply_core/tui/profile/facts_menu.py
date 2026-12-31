@@ -167,7 +167,8 @@ heading line."""
 
 BANNER: tuple[str, str] = (
     "🔒 NO AI ON THIS TAB.",
-    "This is your CV's skeleton. Everything here goes onto the CV exactly as you type it.",
+    "This is your CV's skeleton. What the CV prints from here, it prints exactly as you type it. "
+    "Headline and Location are never printed.",
 )
 """The notice at the top of the tab, in two parts so the widget can bold the first."""
 
