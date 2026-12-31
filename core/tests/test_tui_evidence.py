@@ -207,6 +207,8 @@ def test_back_from_the_editor_rereads_a_clean_form_and_keeps_typing(tmp_path: Pa
         )
         await pilot.press("ctrl+r")
         await pilot.pause()
+        await pilot.press("y")
+        await pilot.pause()
         assert "Rebuilt the lot" in screen.query_one(EvidenceTab).query_one(TextArea).text
 
     on_profile(tmp_path, scenario, tab="evidence")

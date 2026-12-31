@@ -52,8 +52,8 @@ def retitle(tabs: Tabs) -> None:
     field(tabs.facts, "f-positions-0-title").value = "Staff Engineer"
 
 
-def delete(tabs: Tabs) -> None:
-    tabs.facts.query_one("#del-positions-0", Button).press()
+def delete(tabs: Tabs, index: int = 0) -> None:
+    tabs.facts.query_one(f"#del-positions-{index}", Button).press()
 
 
 @pytest.mark.parametrize("change", [rename, retitle, delete])
@@ -131,9 +131,14 @@ def test_an_open_polish_holds_its_file_with_nothing_typed(
     assert files(tabs) == before
 
 
-def test_a_new_story_with_no_file_holds_its_job(tmp_path: Path, seeded_cache: Path) -> None:
+@pytest.mark.parametrize("typed", [("x",), ()], ids=["typed", "blank"])
+@pytest.mark.parametrize("gone", [False, True], ids=["renamed", "deleted"])
+def test_a_new_story_with_no_file_holds_its_job(
+    tmp_path: Path, seeded_cache: Path, typed: tuple[str, ...], gone: bool
+) -> None:
     """Catches a check by file alone: the story has none yet, and would be filed under the
-    name its job had before."""
+    name its job had before. Also catches a check that asks for typing: the job is copied when
+    it is chosen, so a blank form is filed under the old name just the same."""
     tabs = Tabs(tmp_path, seeded_cache)
     (tabs.profile_path.parent / "evidence" / "orchid.md").unlink()
     before = files(tabs)
@@ -149,8 +154,10 @@ def test_a_new_story_with_no_file_holds_its_job(tmp_path: Path, seeded_cache: Pa
             await pilot.pause()
             pending = tabs.evidence.query_one(EvidenceTab).pending
             assert pending is not None and pending.heading == "Orchid Labs"
-            await pilot.press("x", "escape")
-            await save_facts(pilot, tabs, lambda: rename(tabs, index=1))
+            await pilot.press(*typed, "escape")
+            await save_facts(
+                pilot, tabs, lambda: delete(tabs, 1) if gone else rename(tabs, index=1)
+            )
             assert REFUSED_NEW in shown(tabs.facts)
             assert files(tabs) == before
 

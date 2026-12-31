@@ -40,6 +40,7 @@ from lazyapply_core.tui.profile.evidence_menu import Entry
 from lazyapply_core.tui.profile.evidence_writes import Refused, write_story
 from lazyapply_core.tui.profile.polish_screen import Accepted, PolishScreen
 from lazyapply_core.tui.profile.template_picker import Pick
+from lazyapply_core.tui.tabs.bar import TypingChanged
 
 if TYPE_CHECKING:
     from lazyapply_core.tui.profile.evidence_pane import EvidencePane
@@ -112,6 +113,7 @@ async def polish(pane: EvidencePane) -> None:
         finally:
             pane.held = False
         await pane.check_files()
+        pane.post_message(TypingChanged())  # what was typed on the polish went with it
 
     deps, background = pane.models()
     kept = polish_menu.KEPT_EDIT if tab.edited else polish_menu.KEPT

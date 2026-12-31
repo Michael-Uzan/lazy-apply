@@ -7,8 +7,8 @@
 - Diagrams are generated: edit the source and run `python docs/diagrams/build.py`.
 - Screenshots are generated too: `cd core && uv run python ../docs/images/build.py` retakes
   the Dashboard, Facts, Evidence, polish and Info pictures and the header image (`hero.png`) on
-  `data/example/`. The Voyage key guide's pictures are `docs/images/voyage.py`, which needs the owner
-  to sign in.
+  `data/example/`. For the Voyage key guide, `docs/images/voyage.py` takes pictures 1 and 5; 2 to 4
+  are behind a sign-in and were taken by hand.
 - **Keep the README current without being asked.** A change to a screen the README shows, its
   keys, or `data/example/` reruns that script in the same branch, and the new images are
   looked at before they are committed. A change to a command, a key, a file in `~/LazyApply`

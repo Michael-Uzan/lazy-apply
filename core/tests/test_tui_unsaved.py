@@ -166,3 +166,55 @@ def test_a_new_story_can_be_dropped(tmp_path: Path, seeded_cache: Path) -> None:
             assert "•" not in tabs.bar()
 
     drive(scenario)
+
+
+def test_a_dropped_draft_takes_its_dot_along(tmp_path: Path, seeded_cache: Path) -> None:
+    """Catches dots counted only when a form changes: the polish closes and nothing is typed
+    any more, but no form said so, and the bar warned of typing that was gone."""
+    tabs = Tabs(tmp_path, seeded_cache)
+
+    async def scenario() -> None:
+        async with tabs.app.run_test(size=SIZE) as pilot:
+            await go(pilot, Tab.EVIDENCE)
+            await pick(pilot, tabs.evidence, DASHBOARD)
+            await open_polish(pilot)
+            await pilot.press("e", "x")
+            await pilot.pause()
+            assert "3 Evidence •" in tabs.bar()
+            await pilot.press("escape", "escape")
+            await pilot.pause()
+            assert isinstance(tabs.app.screen, Confirm)
+            await pilot.press("y")
+            await tabs.settle(pilot)
+            await pilot.pause()
+            assert tabs.app.screen is tabs.evidence
+            assert "•" not in tabs.bar()
+
+    drive(scenario)
+
+
+def test_a_reload_asks_before_it_drops_typing(tmp_path: Path, seeded_cache: Path) -> None:
+    """Catches ``ctrl+r`` dropping what is typed in a saved story without a word: the bar sends
+    the user to that key when their stories are not in use yet, not to undo their work."""
+    tabs = Tabs(tmp_path, seeded_cache)
+
+    async def scenario() -> None:
+        async with tabs.app.run_test(size=SIZE) as pilot:
+            await go(pilot, Tab.EVIDENCE)
+            await pick(pilot, tabs.evidence, DASHBOARD)
+            tags = tabs.evidence.query_one("#e-tags", Input)
+            stored = tags.value
+            tags.value = "typed"
+            await pilot.press("ctrl+r")
+            await pilot.pause()
+            assert f'drop your changes to "{DASHBOARD}"?' in question(tabs)
+            await pilot.press("n")
+            await pilot.pause()
+            assert tabs.evidence.query_one("#e-tags", Input).value == "typed"
+            await pilot.press("ctrl+r")
+            await pilot.pause()
+            await pilot.press("y")
+            await pilot.pause()
+            assert tabs.evidence.query_one("#e-tags", Input).value == stored
+
+    drive(scenario)

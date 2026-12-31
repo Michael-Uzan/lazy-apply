@@ -140,12 +140,13 @@ class EvidencePane(Horizontal):
         return named(entry.title if entry is not None else None)
 
     def open_story(self) -> OpenStory | None:
-        """The story being worked on; ``None`` for one only looked at. A polish holds its file
-        as it was read, so an open one counts with nothing typed."""
+        """The story being worked on; ``None`` for one only looked at. Two count with nothing
+        typed: a polish holds its file as it was read, and a new story copied its job's facts
+        when the job was picked, so it would be filed under the old ones."""
         tab = self.tab
-        if not (self.held or tab.dirty()):
-            return None
         pick, entry = tab.pending, tab.entry
+        if not (self.held or pick is not None or tab.dirty()):
+            return None
         if pick is not None:
             company = pick.heading if pick.template.kind == "employment" else None
             return OpenStory(pick.target, None, company)
@@ -153,12 +154,13 @@ class EvidencePane(Horizontal):
         return OpenStory(entry.path, entry.title, None) if entry is not None else None
 
     async def reload(self) -> None:
-        """Reread the folder and the picked story, dropping anything typed in it. A new story
-        has no file to go back to, so it is dropped whole, after a question: with no other
-        story to pick instead, this is the only way out of one."""
-        if self.tab.pending is not None:
-            await evidence_drops.may_drop(self, self._drop_new)
-            return
+        """Reread the folder and the picked story, asking first when that drops typing. A new
+        story has no file to go back to, so it is dropped whole: with no other story to pick
+        instead, this is the only way out of one."""
+        new = self.tab.pending is not None
+        await evidence_drops.may_drop(self, self._drop_new if new else self._reread)
+
+    async def _reread(self) -> None:
         rows = self.refill()
         await self._reshow(rows)
 

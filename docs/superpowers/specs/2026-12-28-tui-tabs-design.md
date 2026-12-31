@@ -74,8 +74,9 @@ the tab, or when an owner with a finished profile meets a message meant for a ne
 - **A story saved but not in use (call).** A story is used only after it was made searchable, which needs
   Voyage. When that fails (offline, a refused key), Evidence says `✗ saved, not in use yet` and not
   `no story yet`, and the dashboard gives the reason in place of "write one story". It is tried again when
-  the files are next checked, as today, and `ctrl+r` on Evidence tries at once. With stories already in
-  use, the mark stays ✓ and the notice of today is enough.
+  the files are next checked, as today, and `ctrl+r` on Evidence tries at once, asking first
+  if that would drop typing. With stories already in use, the mark stays ✓ and the notice of today is
+  enough.
 - **With no key, a saved story counts (call).** The user has done that step. Settings carries the ✗, so one
   missing thing is never shown as two.
 - What counts is what the running session holds, not what is typed. So a mark changes after a save has
@@ -168,16 +169,13 @@ and from `EVIDENCE.md`'s setup text if it mentions the key. It also says, with a
 and the date it was checked, what using it costs, and that Voyage's FAQ describes an opt-out from training
 on the data sent, which needs a payment method. A person sending career stories should know that.
 
-**The pictures** are taken with Playwright by a script beside `docs/images/build.py`, not by hand:
+**The pictures** come from two places. Rewritten on 2026-12-31 to match what was done:
 
-- Checked on 2026-12-28: the login page can be taken with no account; everything after it is behind sign-in.
-  So the script opens a visible browser with an empty scratch profile, waits while **the owner signs in**,
-  then goes on. It never reads, stores or asks for the password, and the profile is deleted at the end.
-  Google may refuse to sign in inside an automated browser; an email login is then the way.
+- The login page and `.env` need no account, so `docs/images/voyage.py` takes them with Playwright.
+- The three behind the sign-in were taken by hand on 2026-12-29, and cropped to the part that matters.
 - Every key, email address, name and organisation is covered with a solid box, not a blur, before the
   picture is saved. The owner looks at each one before it is committed.
-- The form for a new key is pictured but not submitted. If the page after it is needed, the key made for
-  the picture is deleted at once, by the owner.
+- The key made for the picture must not stay in use: the owner deletes it.
 - `.env` is pictured from a scratch home with a made-up value.
 - Playwright is run through `uv run --with`, with the Chrome already installed, so it is not a dependency.
 - The wording above follows Voyage's docs, which name the button two ways. The real page decides.
