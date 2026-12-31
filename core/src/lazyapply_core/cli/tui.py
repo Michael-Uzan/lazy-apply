@@ -78,4 +78,7 @@ def tui(
         top_k=top_k or settings.top_k,
         opener=SystemOpener(),
     )
-    LazyApplyApp(session).run()
+    app = LazyApplyApp(session)
+    app.run()
+    if app.return_code:
+        raise typer.Exit(app.return_code)

@@ -5,9 +5,16 @@ it does not stop the postings behind it. Jobs left ``running`` by a process
 that died go back to ``queued`` before the queue first looks, here rather
 than in the command, so every way of starting the app gets the same
 guarantee (spec, "Jobs on disk").
+
+A plain ``kill`` closes the app the way ``q`` does. Python's default ends the
+process where it stands, which left the terminal without a working Enter or
+Ctrl+C for the next program, and any ``claude`` call still running.
 """
 
 from __future__ import annotations
+
+import asyncio
+import signal
 
 from textual.app import App
 
@@ -24,6 +31,9 @@ from lazyapply_core.tui.reviser import Revised, Reviser
 from lazyapply_core.tui.session import Session, retuned
 from lazyapply_core.tui.settings_screen import SettingsChanged
 from lazyapply_core.tui.theme import AURORA
+
+KILLED = 128 + signal.SIGTERM
+"""The exit code after a ``kill``, as a shell reports it."""
 
 
 class LazyApplyApp(App[None]):
@@ -43,11 +53,15 @@ class LazyApplyApp(App[None]):
         self.theme = AURORA.name
 
     def on_mount(self) -> None:
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, self._killed)
         self.session.jobs.requeue_running(self.session.profile.profile_id)
         self.push_screen(DashboardScreen(self.session, self.queue, self.reviser))
         if not self.session.evidence:
             self.push_screen(ProfileScreen(self.session, "facts"))
         self.queue.kick()
+
+    def _killed(self) -> None:
+        self.exit(return_code=KILLED)
 
     def on_unmount(self) -> None:
         """Every way out ends here. Work in progress is dropped, not waited
