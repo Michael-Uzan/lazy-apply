@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 import sys
 import threading
@@ -16,7 +18,7 @@ from lazyapply_core.domain import Job, JobState
 from lazyapply_core.jobs import run as jobs_run
 from lazyapply_core.tui import app as app_module
 from lazyapply_core.tui import queue as queue_module
-from lazyapply_core.tui.app import LazyApplyApp
+from lazyapply_core.tui.app import KILLED, LazyApplyApp
 from tui_fixtures import drive
 
 STUCK_FOR_S = 20.0
@@ -117,3 +119,26 @@ drive(scenario)
     subprocess.run([sys.executable, "-c", probe], check=True, timeout=60)
 
     assert time.monotonic() - begun < STUCK_FOR_S / 2
+
+
+def test_a_kill_closes_the_app_like_a_quit(seeded_cache: Path) -> None:
+    """Catches ``kill`` ending the process where it stands: the terminal keeps
+    the app's key settings, so in the next program Ctrl+C and Enter only print
+    ``^C`` and ``^M``. The handler set here is what an unhandled kill reaches,
+    in place of the test run itself."""
+    harness = Harness(seeded_cache)
+    unhandled: list[int] = []
+    before = signal.signal(signal.SIGTERM, lambda number, _: unhandled.append(number))
+
+    async def scenario() -> None:
+        async with harness.app.run_test() as pilot:
+            os.kill(os.getpid(), signal.SIGTERM)
+            await pilot.pause(0.2)
+
+    try:
+        drive(scenario)
+    finally:
+        signal.signal(signal.SIGTERM, before)
+
+    assert not unhandled
+    assert harness.app.return_code == KILLED

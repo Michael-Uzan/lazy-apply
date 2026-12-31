@@ -14,10 +14,17 @@ The price is that news must be carried to screens that do not show. ``screen_sta
 open tab's screens only, so everything here goes through ``screens``. The six are built at the
 start, so there is always one to tell, and a tab that was never opened has no widgets yet: each
 screen takes news before it is mounted and reads afresh when it is.
+
+A plain ``kill`` closes the app the way ``q`` does, but never asks about
+unsaved typing: nobody may be there to answer. Python's default ends the
+process where it stands, which left the terminal without a working Enter or
+Ctrl+C for the next program, and any ``claude`` call still running.
 """
 
 from __future__ import annotations
 
+import asyncio
+import signal
 from collections.abc import Iterator
 from typing import Any, ClassVar
 
@@ -51,6 +58,9 @@ from lazyapply_core.tui.tabs.steps import opening_tab, ready
 from lazyapply_core.tui.tabs.unready import READY
 from lazyapply_core.tui.tabs.unsaved import quit_question, unsaved
 from lazyapply_core.tui.theme import AURORA
+
+KILLED = 128 + signal.SIGTERM
+"""The exit code after a ``kill``, as a shell reports it."""
 
 
 class LazyApplyApp(App[None]):
@@ -96,12 +106,16 @@ class LazyApplyApp(App[None]):
         """True while the quit question is up."""
 
     def on_mount(self) -> None:
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, self._killed)
         self.session.jobs.requeue_running(self.session.profile.profile_id)
         for tab, screen in self.tabs.items():
             self.add_mode(tab, lambda screen=screen: screen)  # type: ignore[misc]  # mypy cannot infer a default's type here
         self.refresh_bars()
         self.switch_mode(opening_tab(self.session))
         self.queue.kick()
+
+    def _killed(self) -> None:
+        self.exit(return_code=KILLED)
 
     def on_unmount(self) -> None:
         """Every way out ends here. Work in progress is dropped, not waited

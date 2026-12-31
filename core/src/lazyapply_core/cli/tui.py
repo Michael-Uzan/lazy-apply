@@ -68,4 +68,7 @@ def tui(
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
-    LazyApplyApp(session).run()
+    app = LazyApplyApp(session)
+    app.run()
+    if app.return_code:
+        raise typer.Exit(app.return_code)
