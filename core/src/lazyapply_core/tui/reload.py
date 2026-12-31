@@ -1,4 +1,4 @@
-"""A save on the profile screen reaches the running app, from the next posting on.
+"""A save on Facts or Evidence reaches the running app, from the next posting on.
 
 Slice 1 said "used from the next launch", and that was the wrong place to leave
 it: the owner adds a story, then pastes a posting it should have answered, and
@@ -24,7 +24,7 @@ Requests coalesce. Three saves in a row would otherwise start three embeddings
 of the same files racing for one store; here a request during a run sets a flag
 and exactly one more run follows, with the app's session as it is by then. A
 request is also dropped when the files read are the files last read, which is
-what lets the profile screen post one on every return from the editor without
+what lets those two screens post one on every return from the editor without
 a reload each time: the screen decides nothing, the files decide.
 
 The exception is a session with nothing in use. The old one is then nothing to protect, so a
@@ -58,7 +58,7 @@ FAILED = "saved; not in use yet: "
 
 
 class FilesChecked(Message):
-    """The profile screen looked at the files (back from an editor, or a screen popped); the
+    """Facts or Evidence looked at the files (back from an editor, or its tab opened); the
     runner reloads only if what it reads differs from what it last read."""
 
 

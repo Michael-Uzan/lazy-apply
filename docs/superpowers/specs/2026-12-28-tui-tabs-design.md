@@ -1,6 +1,6 @@
 # TUI tabs: design
 
-Date: 2026-12-28 · Size: project, one PR · Status: draft, waiting for the owner's approval
+Date: 2026-12-28 · Size: project, one PR · Status: built, approved by the owner
 
 Decisions marked **(call)** were made by the author of this spec. Everything else was decided by the
 owner in the brainstorm. The approved look is mockup v2, "0, on the side":
@@ -150,10 +150,10 @@ Every other command keeps its error line.
 
     1  Sign up or log in at dashboard.voyageai.com            w opens it
     2  Open API keys and press "Create new secret key"
-    3  Copy the key into ~/LazyApply/.env after VOYAGE_API_KEY=
+    3  Paste the key into ~/LazyApply/.env after VOYAGE_API_KEY=
     4  Quit with q and start lazyapply again
 
-    g  the same steps with pictures
+    Press g or click here: the key guide, with pictures ↗
 ```
 
 - `w` and `g` open the browser. They work only while the panel shows; `g` also works
@@ -199,82 +199,32 @@ on the data sent, which needs a payment method. A person sending career stories 
 
 ## Info
 
-Plain text on one page that scrolls. No model, no field. It says that the Voyage key is required, and `g`
-opens the picture guide; the steps themselves stay on Settings, in one place. The step names have the tabs' colours, and the
-limits are read from the settings in force. Keys are named only where the text needs one.
+Rewritten on 2026-12-31 to match the page that was built: the owner changed it at gate 4.
 
-```
-HOW IT WORKS
-  You write down your career once. Then you paste job postings. For each one, Lazy Apply
-  checks if you really fit, shows why, and writes a one-page CV when you do. You can review
-  the CV and change it before you accept it, or let it save the PDF at once.
+Plain text on one page that scrolls and wraps to the window. No model, no field. The wording is in
+`tui/info/words.py`; this is what it must hold.
 
-THE STEPS
-  1 Settings    Where CVs are saved and how strict the check is. The defaults are fine to start.
-                You must have a Voyage key: without it no posting can be checked.
-                Press 1 to see how to get it, or g for the steps with pictures.
-  2 Facts       Name, contact, jobs, degrees. Copied to the CV as written.
-  3 Evidence    Short stories about work you did. One is enough to start; more give better matches.
-  4 Dashboard   Press n and paste a posting. It is checked in the background.
-                Closed until you finish Settings (the key), Facts (one job or degree) and
-                Evidence (one story), because postings are checked against them.
-  5 Review      Read the CV, change a line if you want, and export the PDF.
+| Section | What it says |
+|---|---|
+| How it works | The way from a career to a CV, as a flow with arrows |
+| The steps | Each tab from 1 to 5 and what to do there. Step 1 says the Voyage key is a must |
+| How it decides | Claude compares, fixed rules count. The limits in force, read from the settings |
+| Changing the CV | What Review can do to a line, in the names and colours of its own panel |
+| What the CV looks like | A sample, then where each part of it comes from |
+| Getting started: your Voyage key | What it is, why it is needed, the four steps, the cost, what is sent |
+| Questions | Inventing, "I do fit", a good story, deep or quick, where the data is, the cost |
 
-HOW IT DECIDES
-  Claude lists what the posting asks for and compares it with your stories. Then fixed rules,
-  not Claude, count the matches: you need 80% of the must-haves and a score of 70. You can
-  change both in Settings.
-
-WHAT THE CV LOOKS LIKE
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │                                 Dana Levi                                │
-  │      dana.levi@example.com | 054-555-0137 | LinkedIn | GitHub | Website  │
-  │                                                                          │
-  │ Summary                                                                  │
-  │ Full-Stack & AI Engineer with 8+ years of experience…                    │
-  │                                                                          │
-  │ Experience                                                               │
-  │ Northwind Trading | 2022 - present | Senior Full-Stack Engineer          │
-  │  • Rebuilt the trading dashboard in React and TypeScript…                │
-  │ Orchid Labs | 2018 - 2022 | Software Engineer                            │
-  │  • …                                                                     │
-  │                                                                          │
-  │ Education                                                                │
-  │  • Technion | 2018 | B.Sc. Computer Science                              │
-  │                                                                          │
-  │ Projects                                                                 │
-  │ Lazy Apply | GitHub                                                      │
-  │  • …                                                                     │
-  │                                                                          │
-  │ Hobbies                                                                  │
-  │ Bouldering, long-distance cycling, and restoring film cameras.           │
-  └──────────────────────────────────────────────────────────────────────────┘
-  Name, links, jobs and dates come from Facts. The summary and the lines under each job are
-  written for the posting, from your Evidence. A section with nothing in it is left out.
-
-QUESTIONS
-  Why must I have a Voyage key?     Voyage finds the stories that match a requirement, even when
-                                    the words differ. Claude then judges them. There is no way
-                                    to run without it. You set it up once.
-  Can it invent something?          Jobs, dates and degrees come only from Facts. The lines are
-                                    checked against your stories.
-  It says I don't fit, but I do.    Look at the gaps. If you have done it, add a story, then
-                                    press r on the posting.
-  How do I write a good story?      Say what you did, with what, and what changed. Then press p
-                                    and Claude helps you word it.
-  Deep or quick?                    Deep waits for your review. Quick writes the PDF at once.
-  Where is my data?                 In ~/LazyApply on this computer. Text a step needs goes to
-                                    Claude, and to Voyage for search.
-  What does it cost?                It uses your Claude subscription, unless you set it to use
-                                    the paid API. Voyage charges very little for search.
-```
-
-- The sample is the fictional Dana Levi, labelled as an example, never the user's own facts. Its sections,
-  their order and the way dates are written must match `cv.html`; the builder corrects the sketch where it
-  differs, and a test compares the section names and order with the template. The CV prints no job title
-  under the name: the title opens the summary.
-- **(call)** On a terminal narrower than the sample, its lines are cut and not wrapped, which would break
-  the box.
+- **A page names only keys that work on that page (owner).** So Info names the tabs' numbers and `g`,
+  and not `n`, `p` or `r`, which do nothing here.
+- The four steps for the key show here and on Settings, from one function (`key_panel.key_steps`): with
+  a key set, Settings shows no steps, so sending the reader there would show them nothing.
+- `g` or a click on one bright line opens the picture guide, always. The same line is in the panel on
+  Settings.
+- The sample is the fictional Dana Levi, labelled as an example, never the user's own facts. Tests compare
+  its sections and their order with the template, and its facts with a real page. The CV prints no job
+  title under the name: the title opens the summary.
+- **(call)** The sample is 70 columns wide, so it fits in a terminal of 80. Narrower than that, its lines
+  are cut and not wrapped, which would break the box.
 
 ## Approaches
 
