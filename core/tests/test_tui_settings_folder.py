@@ -110,20 +110,21 @@ def test_keys_wait_while_the_window_is_open(
     assert len(window.opened) == 1
 
 
-def test_a_window_answered_after_esc_saves_nothing(
+def test_esc_does_not_drop_the_answer(
     home: Path, seeded_cache: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Catches a setting changed by a screen the user already left, or a crash."""
+    """Catches ``esc`` leaving Finder's window open with nobody listening: the tab is never
+    closed, so the folder chosen there is still wanted. Cancel is in the window."""
     window = Window(monkeypatch)
 
     async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
         await pilot.press("enter", "escape")
-        assert pilot.app.screen is not screen
+        assert pilot.app.screen is screen
         await window.answer(pilot, str(tmp_path / "CVs"))
         await pilot.pause(0.1)
 
     on_settings(seeded_cache, scenario)
-    assert not (home / "settings.json").exists()
+    assert saved(home) == {"out_dir": str(tmp_path / "CVs")}
 
 
 def test_without_finder_the_row_is_a_field_and_says_dragging_works(

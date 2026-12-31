@@ -322,6 +322,13 @@ class Settings(BaseSettings):
 
     thresholds: Thresholds = Thresholds()
 
+    @field_validator("anthropic_api_key", "voyage_api_key")
+    @classmethod
+    def _key_without_its_edges(cls, key: str) -> str:
+        """A key pasted with a line break is refused as a header by the HTTP library, in a
+        sentence that quotes it."""
+        return key.strip()
+
     @field_validator("out_dir")
     @classmethod
     def _out_dir_is_absolute(cls, folder: Path) -> Path:

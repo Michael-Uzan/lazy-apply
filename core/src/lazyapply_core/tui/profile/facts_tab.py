@@ -40,6 +40,7 @@ from lazyapply_core.tui.profile.facts_menu import (
     words_for,
 )
 from lazyapply_core.tui.profile.field_flags import BAD, clear_flags, flag, unflag
+from lazyapply_core.tui.tabs.bar import TypingChanged
 from lazyapply_core.tui.theme import PALETTE, styled
 
 LISTS = ("positions", "education", "looking_for", "links")
@@ -110,6 +111,9 @@ class FactsTab(VerticalScroll):
         """Companies in the saved profile that no evidence file is filed under."""
         self._origins: list[int | None] = list(range(len(form["positions"])))
         """Per position card, its index in the profile as last read; ``None`` once added since."""
+
+    def on_mount(self) -> None:
+        self.post_message(TypingChanged())
 
     # -- layout --------------------------------------------------------------
 
@@ -209,12 +213,14 @@ class FactsTab(VerticalScroll):
         self._unmatched = frozenset(unmatched)
         self._origins = list(range(len(form["positions"])))
         await self.recompose()
+        self.post_message(TypingChanged())
 
     async def _rebuild(self, change: Any) -> None:
         self._form = self.values()
         change(self._form)
         await self.recompose()
         self.post_message(self.Rebuilt())
+        self.post_message(TypingChanged())
 
     # -- events ---------------------------------------------------------------
 

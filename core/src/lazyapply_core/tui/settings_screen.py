@@ -11,16 +11,20 @@ do nothing, so an open field is never left behind.
 
 On a Mac the output folder is chosen in Finder's window, and cancelling it
 opens the field, for a typed or dragged path. The window is waited for on its
-own thread, and keys that would change a row wait with it; ``esc`` still
-leaves, and an answer that comes after is dropped.
+own thread, and keys that would change a row wait with it. Another tab may be
+opened meanwhile; the answer is taken all the same.
 
 A row whose value comes from the environment is locked. Saving it would work
 and change nothing, because the environment is read first, which is the one
 kind of setting the spec forbids: one that looks changed and is not.
 
-The screen opens on what the file says now, not on the values the app started
-with. Another window, or a hand edit, may have changed it since, and the app
-is told when they differ, so what is shown is what the next posting uses.
+The screen shows what the file says now, not the values the app started
+with, and reads it each time the tab is opened, unless a field is open: the
+typing in it stays. Another window, or a hand edit, may have changed it since, and the app
+is told when they differ, so what is shown is what the next posting uses. ``claude`` is looked
+for again at the same moment, and the app told when it was installed since.
+
+What is missing before anything can run stands above the values (``key_panel.py``).
 """
 
 from __future__ import annotations
@@ -45,6 +49,8 @@ from lazyapply_core.domain import Mode
 from lazyapply_core.home import home_dir, shown
 from lazyapply_core.preferences import change, reset, sources, value_of
 from lazyapply_core.tui import folder_picker
+from lazyapply_core.tui.key_panel import GUIDE_URL, VOYAGE_URL, KeyPanel
+from lazyapply_core.tui.session import Session, needs_now
 from lazyapply_core.tui.settings_menu import (
     ITEMS,
     Item,
@@ -54,9 +60,13 @@ from lazyapply_core.tui.settings_menu import (
     parse,
     shown_value,
 )
+from lazyapply_core.tui.tabs.bar import TabBar
+from lazyapply_core.tui.tabs.names import Tab
+from lazyapply_core.tui.tabs.needs import needs_of
+from lazyapply_core.tui.tabs.unready import HEIGHTS
 from lazyapply_core.tui.theme import PALETTE, styled
 
-KEYS = "enter change   d back to default   esc close"
+KEYS = "0-5 tabs   enter change   d back to default   esc leave a field   q quit"
 REWRITES = "The next CV for a posting may be written again, which uses your Claude subscription."
 OUTSIDE = "This folder is outside {home}, so it may be synced or readable by other accounts."
 FINDER = "enter opens Finder. Cancel there to type a path or drag a folder in."
@@ -146,18 +156,27 @@ class SettingsScreen(Screen[None]):
     #row-thresholds-generate_at { margin-top: 1; }
     #help { height: auto; padding: 1 2; margin-top: 1; background: $c-side-panel; }
     #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
+    SettingsScreen.-short.waits #bar { display: none; }
+    SettingsScreen.-short.waits KeyPanel { padding: 0 2; }
+    SettingsScreen.-short.waits #rows { padding: 0 2; min-height: 4; }
+    SettingsScreen.-short.waits #help { padding: 0 2; margin-top: 0; }
+    SettingsScreen.-short.waits #keys { padding: 0 2; margin-top: 0; }
     """
+    VERTICAL_BREAKPOINTS = HEIGHTS
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("j,down", "cursor(1)", show=False),
         Binding("k,up", "cursor(-1)", show=False),
         Binding("enter", "change", show=False),
         Binding("d", "reset", show=False),
-        Binding("escape", "close", show=False),
+        Binding("escape", "leave_field", show=False),
+        Binding("w", "page(True)", show=False),
+        Binding("g", "page(False)", show=False),
     ]
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, session: Session) -> None:
         super().__init__()
-        self._settings = settings
+        self._session = session
+        self._settings = session.settings
         self._sources: dict[str, Source] = {item.name: Source.DEFAULT for item in ITEMS}
         self._index = 0
         self._editing: str | None = None
@@ -170,6 +189,8 @@ class SettingsScreen(Screen[None]):
 
     def compose(self) -> ComposeResult:
         title = f"[b {PALETTE['accent']}]settings[/] · shared by all profiles"
+        yield TabBar(Tab.SETTINGS)
+        yield KeyPanel()
         yield Static(styled(title), id="bar")
         with VerticalScroll(id="rows", can_focus=False):
             for item in ITEMS:
@@ -178,6 +199,23 @@ class SettingsScreen(Screen[None]):
         yield Static(KEYS, id="keys")
 
     def on_mount(self) -> None:
+        self._reread()
+
+    def use(self, session: Session) -> None:
+        """The app's session changed. The values shown stay the file's."""
+        self._session = session
+        if self.is_mounted:
+            self._show_missing()
+
+    def on_screen_resume(self) -> None:
+        if self.is_mounted:
+            self._reread()
+
+    def _reread(self) -> None:
+        """Show the file's values. Not over a field that is open, or a window that may open one."""
+        if self._editing is not None or self.picking:
+            return
+        self._problem = None
         try:
             fresh = load_settings(self._settings.data_dir, self._settings.cache_dir)
         except ValueError as exc:
@@ -187,10 +225,18 @@ class SettingsScreen(Screen[None]):
                 value_of(fresh, item.name) != value_of(self._settings, item.name) for item in ITEMS
             )
             self._settings = fresh
-            if differs:
+            if differs or needs_now(self._session) != self._session.needs:
                 self.app.post_message(SettingsChanged(fresh))
         self._read_sources()
+        self._show_missing()
         self._draw()
+
+    def _show_missing(self) -> None:
+        fake = self._session.deps.fake
+        now = needs_of(self._settings, fake=fake)
+        panel = self.query_one(KeyPanel)
+        panel.show(self._session.needs, now=now)
+        self.set_class(panel.says_something, "waits")
 
     # -- reading -----------------------------------------------------------
 
@@ -340,12 +386,15 @@ class SettingsScreen(Screen[None]):
             return
         self._apply(lambda: reset(item.name, current=self._settings))
 
-    def action_close(self) -> None:
+    def action_page(self, voyage: bool) -> None:
+        """``w`` and ``g``, the two pages the panel offers while the Voyage key is missing."""
+        if self.query_one(KeyPanel).offers_pages:
+            self._session.opener.url(VOYAGE_URL if voyage else GUIDE_URL)
+
+    def action_leave_field(self) -> None:
         if self._editing is not None:
             self._problem = None
             self._close_field()
-            return
-        self.app.pop_screen()
 
     def _locked(self, item: Item) -> bool:
         if self._sources[item.name] is not Source.ENVIRONMENT:

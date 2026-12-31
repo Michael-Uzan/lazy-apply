@@ -6,14 +6,15 @@ from __future__ import annotations
 from pathlib import Path
 
 from textual.pilot import Pilot
+from textual.widgets import OptionList
 
 from lazyapply_core.ingest.words import Words
 from lazyapply_core.stories.file import Story, read_story_file, save_story, stamped
 from lazyapply_core.stories.polished import accept
 from lazyapply_core.stories.templates import render, template_by_slug
 from lazyapply_core.tui.profile.evidence_list import EvidenceList
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
-from lazyapply_core.tui.profile.screen import ProfileScreen
 
 ANSWERS = {
     "problem": "every team built its own buttons",
@@ -52,13 +53,13 @@ def add_polished(profile_path: Path) -> Path:
     return path
 
 
-def titles(screen: ProfileScreen) -> list[str]:
+def titles(screen: EvidenceScreen) -> list[str]:
     options = screen.query_one(EvidenceList)
 
     return [str(options.get_option_at_index(i).prompt) for i in range(options.option_count)]
 
 
-async def pick(pilot: Pilot[None], screen: ProfileScreen, title: str) -> EvidenceTab:
+async def pick(pilot: Pilot[None], screen: EvidenceScreen, title: str) -> EvidenceTab:
     rows = screen.query_one(EvidenceList)
     index = next(i for i, text in enumerate(titles(screen)) if title in text)
     rows.highlighted = index
@@ -66,3 +67,16 @@ async def pick(pilot: Pilot[None], screen: ProfileScreen, title: str) -> Evidenc
     await pilot.pause()
 
     return screen.query_one(EvidenceTab)
+
+
+async def choose(pilot: Pilot[None], label: str) -> None:
+    """Pick the row of the open picker whose text holds ``label``."""
+    options = pilot.app.screen.query_one("#pick-list", OptionList)
+    index = next(
+        i
+        for i in range(options.option_count)
+        if label in str(options.get_option_at_index(i).prompt)
+    )
+    options.highlighted = index
+    options.action_select()
+    await pilot.pause()

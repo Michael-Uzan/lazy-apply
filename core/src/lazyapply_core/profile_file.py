@@ -1,6 +1,6 @@
 """Writing profile.json back, without losing anything the file holds.
 
-The file is the only copy of the profile. The profile screen reads it once and
+The file is the only copy of the profile. The Facts tab reads it once and
 saves much later, and an editor (or the owner's own hand) may change it in
 between. Saving blind would erase that change without a word, so the screen
 keeps the file's ``fingerprint`` from when it read and ``save_profile`` refuses

@@ -39,6 +39,8 @@ from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile import polish_menu
 from lazyapply_core.tui.profile.polish_call import Polished, call
 from lazyapply_core.tui.profile.polish_questions import QuestionBoxes
+from lazyapply_core.tui.tabs.bar import TabBar, TypingChanged
+from lazyapply_core.tui.tabs.names import Tab
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,8 @@ class PolishScreen(Screen[dict[str, str] | None]):
         super().__init__()
         self._request = request
         """The answers as of the last call that succeeded; the boxes are not in it yet."""
+        self._given = request.answers
+        """The answers the form already holds."""
         self._background = background
         self._deps = deps
         self._accept = accept
@@ -107,7 +111,21 @@ class PolishScreen(Screen[dict[str, str] | None]):
     def busy(self) -> bool:
         return self._token is not None
 
+    @property
+    def title_of_story(self) -> str:
+        return self._request.title
+
+    def dirty(self) -> bool:
+        """True when a quit would lose something the owner wrote: an answer, sent already or
+        not, or a draft changed by hand."""
+        if not self.is_mounted:
+            return False
+        answered = self._current().answers != self._given
+
+        return answered or self.query_one("#p-draft", TextArea).text != self._drafted
+
     def compose(self) -> ComposeResult:
+        yield TabBar(Tab.EVIDENCE)
         yield Static(polish_menu.heading(self._request.title, 0), id="p-head", markup=False)
         with Horizontal():
             with VerticalScroll(id="p-main", can_focus=False):
@@ -167,6 +185,7 @@ class PolishScreen(Screen[dict[str, str] | None]):
         self.query_one("#p-asking", Static).update(polish_menu.asking(len(questions)))
         self.query_one("#p-main", VerticalScroll).scroll_home(animate=False)
         self._recheck()
+        self.post_message(TypingChanged())
 
         return polish_menu.NOTHING_NEW if nothing_new else ""
 
@@ -198,6 +217,7 @@ class PolishScreen(Screen[dict[str, str] | None]):
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
         self._recheck()
+        self.post_message(TypingChanged())
 
     def _lock(self) -> None:
         self.query_one(QuestionBoxes).set_locked(self.busy)

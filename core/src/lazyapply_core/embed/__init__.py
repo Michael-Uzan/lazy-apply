@@ -13,8 +13,9 @@ from lazyapply_core.config import Settings
 from lazyapply_core.embed.base import Embedder, Vector
 from lazyapply_core.embed.cache import CachedEmbedder
 from lazyapply_core.embed.fake import FakeEmbedder
+from lazyapply_core.embed.refusing import RefusingEmbedder
 from lazyapply_core.embed.tokens import estimate_tokens
-from lazyapply_core.embed.voyage import VoyageEmbedder
+from lazyapply_core.embed.voyage import VoyageEmbedder, no_key
 from lazyapply_core.telemetry import Run
 from lazyapply_core.telemetry.pricing import cost_usd
 
@@ -25,12 +26,23 @@ def build_embedder(
     fake: bool = False,
     cache_dir: Path | None = None,
     run: Run | None = None,
+    absent_ok: bool = False,
 ) -> CachedEmbedder:
+    """The embedder a command should use, behind the cache.
+
+    Args:
+        absent_ok: with no key, return one that refuses when used instead of raising here.
+    """
     context = run or Run.off()
-    inner: Embedder = (
-        FakeEmbedder()
-        if fake
-        else VoyageEmbedder(
+    inner: Embedder
+    if fake:
+        inner = FakeEmbedder()
+    elif absent_ok and not settings.voyage_api_key.strip():
+        inner = RefusingEmbedder(
+            model=settings.embedding_model, dimensions=settings.vector_size, reason=no_key()
+        )
+    else:
+        inner = VoyageEmbedder(
             api_key=settings.voyage_api_key,
             model=settings.embedding_model,
             dimensions=settings.vector_size,
@@ -40,7 +52,6 @@ def build_embedder(
             command=context.command,
             run=context.id,
         )
-    )
     return CachedEmbedder(
         inner,
         cache_dir=cache_dir or settings.cache_dir,

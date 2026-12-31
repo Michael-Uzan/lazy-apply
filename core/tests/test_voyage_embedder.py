@@ -139,3 +139,26 @@ class TestProviderFailures:
         """Our own validation must stay distinguishable from provider faults."""
         with pytest.raises(ValueError, match="dimensions"):
             VoyageEmbedder(client=stub, dimensions=512).embed_documents(["a"])
+
+
+def test_a_key_loses_the_line_break_it_was_pasted_with() -> None:
+    """Catches a key checked with its edges stripped and then sent with them: the HTTP library
+    refuses the header and quotes it, key and all."""
+    settings = Settings(voyage_api_key=" pa-made-up\n", anthropic_api_key="sk-made-up\r\n")
+
+    assert (settings.voyage_api_key, settings.anthropic_api_key) == ("pa-made-up", "sk-made-up")
+
+
+@pytest.mark.parametrize("key", ["pa-made-up", "pa-made\nup"], ids=["plain", "broken"])
+def test_a_provider_error_that_quotes_the_key_is_shown_without_it(key: str) -> None:
+    """Catches the provider's own sentence passed on as it is. It ends on the screen, and the
+    key can be in it as typed or, with a line break inside, as Python writes it."""
+
+    class Quoting:
+        def embed(self, *_: Any, **__: Any) -> Any:
+            raise RuntimeError(f"bad header value: {'Bearer ' + key!r}, from {key}")
+
+    refused = VoyageEmbedder(client=Quoting(), api_key=key, dimensions=8)
+    with pytest.raises(EmbeddingError) as caught:
+        refused.embed_query("x")
+    assert str(caught.value) == f"{DEFAULT_MODEL}: bad header value: 'Bearer [key]', from [key]"

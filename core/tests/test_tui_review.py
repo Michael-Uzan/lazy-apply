@@ -24,7 +24,7 @@ def test_a_move_makes_a_new_version_and_undo_redo_move_it(seeded_cache: Path) ->
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select(harness.first_bullet_offering(Move.SHORTER))
             await pilot.press("s")
             await settle(harness, pilot)
@@ -46,7 +46,7 @@ def test_a_fact_row_offers_no_move(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select_row(0)
             await pilot.press("s")
             await settle(harness, pilot)
@@ -63,7 +63,7 @@ def test_export_writes_out_and_the_bar_says_so(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             await pilot.press("p")
             await settle(harness, pilot)
             job = harness.session.jobs.get(harness.job.job_id)
@@ -86,7 +86,7 @@ def test_revising_after_export_marks_the_export_stale(seeded_cache: Path) -> Non
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             await pilot.press("p")
             await settle(harness, pilot)
             harness.screen.select(harness.first_bullet_offering(Move.SHORTER))
@@ -110,7 +110,7 @@ def test_folder_before_export_says_there_is_none(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             await pilot.press("f")
             await settle(harness, pilot)
 
@@ -128,7 +128,7 @@ def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             assert harness.screen.refusal is not None
             await pilot.press("s")
             await pilot.press("R")
@@ -144,13 +144,13 @@ def test_a_missing_cv_offers_retry(seeded_cache: Path) -> None:
 
 
 def test_l_opens_the_postings_link_and_says_when_there_is_none(seeded_cache: Path) -> None:
-    """Catches ``l`` opening a row's link (that is ``1``-``9``) instead of the
+    """Catches ``l`` opening a row's link (that is ``enter``) instead of the
     posting's, or opening something when no link was given."""
     with_link, without = Harness(seeded_cache, url=LINK), Harness(seeded_cache)
 
     async def scenario(harness: Harness) -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             await pilot.press("l")
             await settle(harness, pilot)
 
@@ -167,7 +167,7 @@ def test_redo_to_a_shorter_cv_keeps_a_row_selected(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select(harness.first_bullet_offering(Move.DROP))
             await pilot.press("x")
             await settle(harness, pilot)
@@ -200,11 +200,10 @@ def test_a_move_outlives_its_screen_and_blocks_a_second_one(
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select(harness.first_bullet_offering(Move.SHORTER))
             await pilot.press("s", "escape")
-            harness.screen = harness.review(harness.job)
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select(harness.first_bullet_offering(Move.DROP))
             await pilot.press("x")
             await pilot.pause()
@@ -225,7 +224,7 @@ def test_the_bar_reads_what_out_really_holds(seeded_cache: Path) -> None:
 
     async def scenario() -> None:
         async with harness.app.run_test() as pilot:
-            await harness.app.push_screen(harness.screen)
+            await harness.open(pilot)
             harness.screen.select(harness.first_bullet_offering(Move.SHORTER))
             await pilot.press("s")
             await settle(harness, pilot)

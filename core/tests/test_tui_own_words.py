@@ -10,8 +10,8 @@ from textual.widgets import Static, TextArea
 from evidence_fixtures import DRAFT, TITLE, add_polished, pick
 from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile.evidence_menu import OWN_MARK
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from lazyapply_core.tui.profile.polish_flow import ALREADY_OWN
-from lazyapply_core.tui.profile.screen import ProfileScreen
 from polish_fixtures import BOX, DASHBOARD, back, northwind, open_story, row_of, story_of
 from profile_fixtures import SAVED, back_from_editor, on_profile, shown
 
@@ -20,7 +20,7 @@ def test_a_refused_u_is_still_said_after_the_form_follows_the_file(tmp_path: Pat
     """Catches a refusal put on the status line and then wiped by the redraw that follows
     the outside edit: nothing is written and the owner is told nothing."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = add_polished(path)
         await open_story(pilot, screen, TITLE)
         screen.set_focus(None)
@@ -41,7 +41,7 @@ def test_u_asks_and_then_puts_the_answers_back(tmp_path: Path) -> None:
     """Catches a ``u`` that drops the polish without asking, keeps the mark or the
     draft, or leaves the write to a later ctrl+s."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = add_polished(path)
         tab = await open_story(pilot, screen, TITLE)
         screen.set_focus(None)
@@ -71,7 +71,7 @@ def test_u_asks_and_then_puts_the_answers_back(tmp_path: Path) -> None:
 def test_u_on_a_story_in_own_words_only_says_so(tmp_path: Path) -> None:
     """Catches a ``u`` that rewrites a hand-written story that was never polished."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         before = northwind(path).read_bytes()
         screen.set_focus(None)
         await pilot.press("p")

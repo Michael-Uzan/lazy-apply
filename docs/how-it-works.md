@@ -145,7 +145,7 @@ lives elsewhere, such as `data/example` in a clone.
 
 ## Which value wins
 
-`s` on the TUI's dashboard changes nine settings shared by every profile: the
+The TUI's Settings tab (`1`) changes nine settings shared by every profile: the
 output folder, the mode new postings open in, years back, max jobs, minimum
 projects, revisions per CV and the three fit thresholds. They are saved in
 `settings.json`, and every command reads them, so the TUI and the CLI agree.
@@ -844,7 +844,7 @@ Only 4 of those 8 own a bullet. One line about the dashboard answers React,
 TypeScript and real-time work at once, so "represented" means the page cites
 the evidence the verdict rests on.
 
-The suite behind this is over 800 tests, offline, with no API key.
+The suite behind this is over 2,700 tests, offline, with no API key.
 
 ### Not built, on purpose
 

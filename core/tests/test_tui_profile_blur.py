@@ -7,20 +7,20 @@ from pathlib import Path
 from textual.pilot import Pilot
 from textual.widgets import Button, Static
 
+from lazyapply_core.tui.profile.facts_screen import FactsScreen
 from lazyapply_core.tui.profile.facts_tab import field_id, field_path
 from lazyapply_core.tui.profile.field_flags import flag, unflag
-from lazyapply_core.tui.profile.screen import ProfileScreen
 from profile_fixtures import field, on_disk, on_profile, shown
 
 START = "f-positions-1-start"
 YEARS = "f-looking_for-0-years"
 
 
-def _errors(screen: ProfileScreen) -> list[str]:
+def _errors(screen: FactsScreen) -> list[str]:
     return [str(each.render()) for each in screen.query(".field-error").results(Static)]
 
 
-async def _leave(pilot: Pilot[None], screen: ProfileScreen, dom_id: str, to: str) -> None:
+async def _leave(pilot: Pilot[None], screen: FactsScreen, dom_id: str, to: str) -> None:
     field(screen, dom_id).focus()
     await pilot.pause()
     field(screen, to).focus()
@@ -42,7 +42,7 @@ def test_leaving_a_bad_date_flags_it_under_the_box(tmp_path: Path) -> None:
     """Catches a check that waits for ctrl+s: the owner typed a bad date, moved on,
     and saw nothing."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "2022-03 fdcvdwv wc"
         await _leave(pilot, screen, START, "f-positions-1-end")
         assert field(screen, START).has_class("bad")
@@ -56,7 +56,7 @@ def test_the_message_sits_directly_under_its_box(tmp_path: Path) -> None:
     """Catches a message dumped in the footer or far down the form, away from the
     field it is about."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await _leave(pilot, screen, START, "f-positions-1-end")
         box = field(screen, START)
@@ -71,7 +71,7 @@ def test_typing_in_a_good_field_flags_nothing(tmp_path: Path) -> None:
     """Catches a check on every keystroke: half a date is wrong at every point
     while it is being typed."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).focus()
         await pilot.pause()
         field(screen, START).value = "2022-0"
@@ -86,7 +86,7 @@ def test_fixing_a_flagged_field_clears_it_while_typing(tmp_path: Path) -> None:
     """Catches a red box that stays until the next save: once the value is right
     the error must go as it is typed."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await _leave(pilot, screen, START, "f-positions-1-end")
         field(screen, START).focus()
@@ -102,7 +102,7 @@ def test_fixing_a_flagged_field_clears_it_while_typing(tmp_path: Path) -> None:
 def test_a_flagged_field_stays_flagged_while_still_wrong(tmp_path: Path) -> None:
     """Catches the re-check removing the flag on any change instead of on a valid one."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await _leave(pilot, screen, START, "f-positions-1-end")
         field(screen, START).focus()
@@ -118,7 +118,7 @@ def test_a_flagged_field_stays_flagged_while_still_wrong(tmp_path: Path) -> None
 def test_leaving_bad_years_flags_them(tmp_path: Path) -> None:
     """Catches skipping the Looking-for years box, which no regex guards."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, YEARS).value = "frfrfrfrf"
         await _leave(pilot, screen, YEARS, "f-looking_for-0-title")
         assert field(screen, YEARS).has_class("bad")
@@ -130,7 +130,7 @@ def test_leaving_bad_years_flags_them(tmp_path: Path) -> None:
 def test_leaving_a_required_field_empty_is_flagged(tmp_path: Path) -> None:
     """Catches treating an empty required field as fine until save."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, "f-name").value = ""
         await _leave(pilot, screen, "f-name", "f-headline")
         assert field(screen, "f-name").has_class("bad")
@@ -143,7 +143,7 @@ def test_leaving_flags_only_the_field_left(tmp_path: Path) -> None:
     """Catches flagging every bad field in the form when one is left: the user
     has not reached the others yet."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         field(screen, YEARS).value = "many"
         await _leave(pilot, screen, START, "f-positions-1-end")
@@ -157,7 +157,7 @@ def test_a_message_is_drawn_as_text_not_markup(tmp_path: Path) -> None:
     """Catches a flag message handed to Static as a plain string: markup would eat
     "[b]x[/b]" and print "x", and a stray bracket could crash the screen."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         flag(field(screen, "f-name"), "[b]x[/b]")
         await pilot.pause()
         assert _errors(screen) == ["[b]x[/b]"]
@@ -169,7 +169,7 @@ def test_a_save_error_is_shown_under_its_box_and_replaces_older_flags(tmp_path: 
     """Catches ctrl+s leaving a blur flag behind on another field, or showing the
     message only in the footer."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, YEARS).value = "many"
         await _leave(pilot, screen, YEARS, "f-looking_for-0-title")
         field(screen, YEARS).value = "8"
@@ -187,7 +187,7 @@ def test_rebuilding_the_form_leaves_no_orphan_message(tmp_path: Path) -> None:
     """Catches an error Static outliving its card after add or delete: it would hang
     under the wrong box."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await _leave(pilot, screen, START, "f-positions-1-end")
         screen.query_one("#add-links", Button).press()
@@ -201,7 +201,7 @@ def test_rebuilding_the_form_leaves_no_orphan_message(tmp_path: Path) -> None:
 def test_placeholders_on_screen_hold_no_scheme(tmp_path: Path) -> None:
     """Catches the sample text in the URL boxes still reading as a link on screen."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         screen.query_one("#add-links", Button).press()
         await pilot.pause()
         box = field(screen, "f-links-3-url")
@@ -215,7 +215,7 @@ def test_blurring_then_saving_the_same_field_keeps_border_and_message(tmp_path: 
     """Catches a save that schedules the old message's removal and then updates that
     same widget: the border stayed red and the sentence under it vanished."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await _leave(pilot, screen, START, "f-positions-1-end")
         await pilot.press("ctrl+s")
@@ -231,7 +231,7 @@ def test_the_terminal_losing_focus_flags_nothing(tmp_path: Path) -> None:
     """Catches a check on every blur: switching windows (or `o` to the editor) drops
     focus from the box mid-typing and would call half a date wrong."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).focus()
         await pilot.pause()
         field(screen, START).value = "2022-0"
@@ -248,7 +248,7 @@ def test_fixing_the_field_a_save_named_clears_the_status_line(tmp_path: Path) ->
     """Catches a footer that keeps "Positions 2 · From: ..." after the box is fixed
     and its red border is gone."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -264,7 +264,7 @@ def test_a_status_line_about_something_else_is_left_alone(tmp_path: Path) -> Non
     """Catches clearing the footer on any fixed field: a save error about From must
     survive Years being flagged by leaving it and then fixed."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -283,7 +283,7 @@ def test_unflag_then_flag_again_keeps_border_and_message(tmp_path: Path) -> None
     """Catches an unflag that only schedules its removal: a flag straight after
     updates the doomed message and leaves a red border with no sentence."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         box = field(screen, "f-name")
         flag(box, "first")
         await pilot.pause()
@@ -299,7 +299,7 @@ def test_unflag_then_flag_again_keeps_border_and_message(tmp_path: Path) -> None
 def test_deleting_a_card_clears_a_save_error_in_the_status_line(tmp_path: Path) -> None:
     """Catches a footer still naming the deleted card's field, with nothing flagged."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -314,7 +314,7 @@ def test_deleting_an_earlier_card_clears_it_too(tmp_path: Path) -> None:
     """Catches relying on the fixed field's path to clear the line: deleting card 1
     shifts "positions.1.start" onto another box, so the path never matches again."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -329,7 +329,7 @@ def test_adding_a_card_clears_a_save_error_in_the_status_line(tmp_path: Path) ->
     """Catches clearing only on delete: any rebuild drops the red border, so the
     footer's sentence has nothing left to point at."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, START).value = "march"
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -344,7 +344,7 @@ def test_a_bare_address_is_saved_with_https_and_shown_so(tmp_path: Path) -> None
     """Catches a save that accepts the bare address but leaves it bare in the box (the
     owner would not see what was written), or writes it bare to the file."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, "f-links-0-url").value = "example.com/me"
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -358,7 +358,7 @@ def test_leaving_a_bare_address_flags_nothing(tmp_path: Path) -> None:
     """Catches the blur check judging the text as typed instead of as the save would
     read it: the address the box invites would turn red."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: FactsScreen, path: Path) -> None:
         field(screen, "f-links-0-url").value = "example.com/me"
         await _leave(pilot, screen, "f-links-0-url", "f-links-0-label")
         assert not field(screen, "f-links-0-url").has_class("bad")

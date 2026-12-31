@@ -1,7 +1,7 @@
-"""Which term to emphasize or phrase to omit, when the service allows more than one.
+"""Which term to emphasize, phrase to omit or link to open, when there is more than one.
 
 A modal list over exactly the allowed terms, so a term the service would
-refuse cannot be picked.
+refuse cannot be picked. ``links.py`` lists a line's links in it. The answer is the text chosen.
 """
 
 from __future__ import annotations
@@ -18,7 +18,8 @@ class TermPicker(ModalScreen[str | None]):
     DEFAULT_CSS = """
     TermPicker { align: center middle; }
     TermPicker > OptionList {
-        width: 40; max-height: 20; border: round $c-accent; background: $c-side-panel;
+        width: auto; min-width: 40; max-width: 90%; max-height: 20;
+        border: round $c-accent; background: $c-side-panel;
     }
     """
     BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "cancel", "cancel")]

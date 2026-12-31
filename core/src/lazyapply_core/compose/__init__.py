@@ -7,6 +7,8 @@ prose, code owns the facts and the layout.
 
 from __future__ import annotations
 
+from typing import Any
+
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.config import Settings
 from lazyapply_core.telemetry import Run
@@ -14,7 +16,13 @@ from lazyapply_core.telemetry import Run
 __all__ = ["build_composer"]
 
 
-def build_composer(settings: Settings, *, fake: bool = False, run: Run | None = None) -> Composer:
+def build_composer(
+    settings: Settings,
+    *,
+    fake: bool = False,
+    run: Run | None = None,
+    client: Any | None = None,
+) -> Composer:
     """The only place the fake/real choice is made.
 
     ``settings.composition_model``, not ``judgment_model``: the key that will
@@ -25,6 +33,8 @@ def build_composer(settings: Settings, *, fake: bool = False, run: Run | None = 
     the SDK, and ``ClaudeComposer`` for the same reason in reverse -- importing
     it at module scope would put ``anthropic`` on the import path of every
     command that merely mentions composition.
+
+    ``client`` is called in place of the one the settings choose.
     """
     if fake:
         from lazyapply_core.compose.fake import FakeComposer
@@ -36,7 +46,7 @@ def build_composer(settings: Settings, *, fake: bool = False, run: Run | None = 
 
     context = run or Run.off("cv")
     return ClaudeComposer(
-        client=build_client(settings),
+        client=client if client is not None else build_client(settings),
         model=settings.composition_model,
         telemetry=context.telemetry,
         command=context.command,

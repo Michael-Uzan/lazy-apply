@@ -101,6 +101,20 @@ def plan_sync(
     return SyncPlan(tuple(rewrites), tuple(orphaned), tuple(seen.items()))
 
 
+def position_moves(company: str, old: Profile, new: Profile, origins: Sequence[int | None]) -> bool:
+    """Whether ``new`` drops a position at ``company`` or changes anything a job file takes from
+    it. Its place in the list is not one of those."""
+    slug = _slug(company)
+    for index, position in enumerate(old.positions):
+        if slug is None or _slug(position.company) != slug:
+            continue
+        survivor = _survivor(index, origins, new)
+        if survivor is None or _owned(survivor) != _owned(position):
+            return True
+
+    return False
+
+
 def apply_together(writes: Sequence[tuple[Path, str | None]]) -> None:
     """Write every new text and delete every ``None`` as one group.
 
@@ -177,6 +191,16 @@ def _slug(company: str) -> str | None:
         return None
 
 
+def _owned(position: Position) -> dict[str, str]:
+    """What a job file's front matter takes from its position, by ``SYNCED_KEYS``."""
+    return {
+        "company": position.company,
+        "role": position.title,
+        "start": position.start,
+        "end": position.end,
+    }
+
+
 def _survivor(index: int, origins: Sequence[int | None], new: Profile) -> Position | None:
     for position, origin in zip(new.positions, origins, strict=False):
         if origin == index:
@@ -203,12 +227,7 @@ def _job_files(evidence_dir: Path) -> dict[str, list[tuple[Path, dict[str, Any],
 
 def _rewritten(path: Path, position: Position, front: dict[str, Any]) -> str | None:
     """The file's new text, or ``None`` when its front matter already agrees."""
-    wanted = {
-        "company": position.company,
-        "role": position.title,
-        "start": position.start,
-        "end": position.end,
-    }
+    wanted = _owned(position)
     text = path.read_bytes().decode("utf-8")
     match = _FRONT.match(text)
     if match is None:

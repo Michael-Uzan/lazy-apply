@@ -10,7 +10,7 @@ from textual.widgets import Input, TextArea
 from evidence_fixtures import ANSWERS, TITLE, add_templated
 from lazyapply_core.tui.profile import polish_menu
 from lazyapply_core.tui.profile.evidence_menu import NOTE_HAND_EDITED
-from lazyapply_core.tui.profile.screen import ProfileScreen
+from lazyapply_core.tui.profile.evidence_screen import EvidenceScreen
 from polish_fixtures import back, open_polish, open_story, story_of
 from profile_fixtures import on_profile, shown
 
@@ -29,7 +29,7 @@ def test_esc_and_a_save_keep_the_edit_the_new_answer_and_the_old_answers(tmp_pat
     """Catches an esc that turns the form into questions holding only the edit: the next
     ctrl+s then wrote over every old answer, though no polish was accepted."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = _edit(path)
         old = story_of(file, TITLE)
         assert old.words is not None and old.words.fields == ANSWERS
@@ -54,7 +54,7 @@ def test_accepting_puts_the_edit_in_place_of_the_old_answers(tmp_path: Path) -> 
     """Catches the request built as for any other story, from the answers the edit
     replaced: only this path knows from the file that it was edited."""
 
-    async def scenario(pilot: Pilot[None], screen: ProfileScreen, path: Path) -> None:
+    async def scenario(pilot: Pilot[None], screen: EvidenceScreen, path: Path) -> None:
         file = _edit(path)
         await open_story(pilot, screen, TITLE)
         await open_polish(pilot)

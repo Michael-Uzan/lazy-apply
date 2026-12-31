@@ -19,9 +19,6 @@ from lazyapply_core.tui.profile.evidence_writes import remove_story
 if TYPE_CHECKING:
     from lazyapply_core.tui.profile.evidence_pane import EvidencePane
 
-NEW_STORY = "the new story"
-"""What a drop question calls a story that is not in a file yet."""
-
 
 async def may_drop(pane: EvidencePane, then: Callable[[], Awaitable[None]]) -> None:
     """Run ``then`` now, or after the owner agrees to drop what is typed in the form."""
@@ -29,9 +26,7 @@ async def may_drop(pane: EvidencePane, then: Callable[[], Awaitable[None]]) -> N
     if not tab.dirty():
         await then()
         return
-    shown = tab.entry.title if tab.entry is not None else None
-    what = f'"{shown}"' if shown else NEW_STORY
-    question = f"drop your changes to {what}?"
+    question = f"drop your changes to {pane.story_name()}?"
 
     async def answered(yes: bool | None) -> None:
         if yes:

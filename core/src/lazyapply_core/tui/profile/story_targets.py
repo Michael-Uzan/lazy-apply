@@ -8,7 +8,7 @@ meant to prevent. A job's file is found by the company in its front matter, neve
 because the owner may have named it anything; a name is only the default for a file made here.
 
 A project is made here with only what a project file needs: a name, and a year, tagline and
-link if given. A bare address gets ``https://`` as on the hard-facts tab, by the same function.
+link if given. A bare address gets ``https://`` as on the Facts tab, by the same function.
 """
 
 from __future__ import annotations

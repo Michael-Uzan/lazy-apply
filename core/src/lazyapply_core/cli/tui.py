@@ -4,6 +4,9 @@ A command like the others -- options, loading, one call -- so the TUI is a
 caller of the same service. Jobs left ``running`` by a process that died are
 put back in the queue by the app itself, before its queue first looks.
 
+Unlike the others it starts without a key (``tui/start.py``): the app is where
+a new user learns how to get one.
+
 The PDF renderer loads here, before the app takes the terminal. On Apple
 Silicon its first import relaunches the process (``_dyld_bootstrap``); left to
 the first render, that happened inside the queue's worker, so the app replaced
@@ -16,7 +19,6 @@ from typing import Annotated
 
 import typer
 
-from lazyapply_core.applications import profile_folder
 from lazyapply_core.cli._shared import (
     CacheDir,
     DataDir,
@@ -28,10 +30,7 @@ from lazyapply_core.cli._shared import (
     settings_for,
 )
 from lazyapply_core.home import prepare_private
-from lazyapply_core.ingest.loader import load_evidence_if_any
-from lazyapply_core.ingest.profile import load_profile
-from lazyapply_core.jobs.store import JobStore
-from lazyapply_core.service import USER_ERRORS, build_deps
+from lazyapply_core.service import USER_ERRORS
 
 TopK = Annotated[
     int | None,
@@ -51,7 +50,7 @@ def tui(
     from lazyapply_core.compose.render.weasy import FontUnavailableError, assert_fonts_available
     from lazyapply_core.tui.app import LazyApplyApp
     from lazyapply_core.tui.opener import SystemOpener
-    from lazyapply_core.tui.session import Session
+    from lazyapply_core.tui.start import start_session
 
     settings = settings_for(data_dir, profile_name, cache_dir)
     run = run_for("tui", settings, no_telemetry=no_telemetry)
@@ -59,25 +58,16 @@ def tui(
     try:
         prepare_private(settings.jobs_dir)
         assert_fonts_available()
-        profile = load_profile(settings.profile_path)
-        out_dir = profile_folder(settings, profile.profile_id)
-        # A new user has none yet: the app opens on the profile screen, and
-        # nothing is embedded or opened over zero evidence.
-        evidence = load_evidence_if_any(settings.evidence_dir)
-        deps = build_deps(settings, fake=fake, run=run, search=bool(evidence))
+        session = start_session(
+            settings,
+            fake=fake,
+            run=run,
+            top_k=top_k or settings.top_k,
+            opener=SystemOpener(),
+        )
     except user_errors as exc:
         raise abort(str(exc)) from exc
 
-    session = Session(
-        settings=settings,
-        profile=profile,
-        evidence=evidence,
-        deps=deps,
-        jobs=JobStore(settings.jobs_dir),
-        out_dir=out_dir,
-        top_k=top_k or settings.top_k,
-        opener=SystemOpener(),
-    )
     app = LazyApplyApp(session)
     app.run()
     if app.return_code:

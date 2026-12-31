@@ -1,6 +1,6 @@
 # Lazy Apply
 
-<img src="docs/images/hero.png" alt="Three pictures of the sample candidate Dana Levi: the terminal UI's hard-facts screen, the dashboard of pasted postings with their verdicts, and the one-page CV it writes, with her contact line and links, a summary and cited experience bullets." width="100%">
+<img src="docs/images/hero.png" alt="Three pictures of the sample candidate Dana Levi: the terminal UI's Facts tab, the dashboard of pasted postings with their verdicts, and the one-page CV it writes, with her contact line and links, a summary and cited experience bullets." width="100%">
 
 **Register your career evidence once. Check yourself against any job posting.** Lazy Apply
 tells you whether you genuinely fit, shows why with citations to your own evidence, and writes
@@ -53,7 +53,7 @@ page, and trims it to exactly one.
 | ⚖️ | Claude `claude-haiku-4-5` | judges each requirement, writes CV prose |
 | 🔁 | LangGraph | the CV pipeline, with its one repair loop |
 | 📄 | WeasyPrint | PDF rendering, with real measured layout |
-| ✅ | pytest · ruff · mypy strict | 2,500+ offline tests, no API key |
+| ✅ | pytest · ruff · mypy strict | 2,700+ offline tests, no API key |
 
 ## Run it
 
@@ -65,9 +65,9 @@ lazyapply init                                       # creates ~/LazyApply, says
 lazyapply tui --profile dana-levi --fake --top-k 5   # try the fictional sample, offline and free
 ```
 
-Fake models only wire the pipeline. For real ones, put a [Voyage](https://dashboard.voyageai.com)
-key in `~/LazyApply/.env`, write evidence as `~/LazyApply/EVIDENCE.md` describes, and run
-`lazyapply tui`. Upgrade: `uv tool upgrade lazyapply-core`.
+Fake models only wire the pipeline. For real ones, put a Voyage key in `~/LazyApply/.env`
+([how to get one, with pictures](docs/voyage-key.md)), write evidence as
+`~/LazyApply/EVIDENCE.md` describes, and run `lazyapply tui`. Upgrade: `uv tool upgrade lazyapply-core`.
 
 Every step is a command too. On the sample and its two job postings:
 
@@ -83,33 +83,38 @@ pytest` runs the suite: offline, about a minute.
 
 ## The terminal UI
 
-<img src="docs/images/tui-dashboard.png" alt="The dashboard: a list of pasted postings with title, company and status: exported, ready to review, borderline with 1 gap, doesn't fit with 5 gaps, and failed." width="760">
+<img src="docs/images/tui-dashboard.png" alt="The Dashboard tab, under the bar with all six: a list of pasted postings with title, company and status: exported, ready to review, borderline with 1 gap, doesn't fit with 5 gaps, and failed." width="760">
 
-Paste postings with `n` and keep working: they run one at a time, and the queue survives a quit.
-`enter` opens the result. Revise a CV line by line, undo, redo, export; a posting that does not
-fit shows its gaps. **Deep** mode waits for your review before writing to `out/`, **quick**
-exports at once. `s` opens the settings, shared by every profile.
+Six tabs, one key each, in the order of the work. The bar marks the steps you finished, and a new
+user is led to the one that is missing. Switching a tab never loses what you typed.
 
-<img src="docs/images/tui-hard-facts.png" alt="The hard-facts tab for Dana Levi: a section list on the left, the contact and position fields in the middle, and help on the right. A banner reads: no AI on this tab." width="760">
+**`4` Dashboard.** Paste postings with `n` and keep working: they run one at a time, and the queue
+survives a quit. `enter` opens the result; a posting that does not fit shows its gaps. **Deep** mode
+waits for your review before writing to `out/`, **quick** exports at once.
+**`5` Review** changes the CV line by line, with undo, redo and export. **`1` Settings** are shared
+by every profile, and show how to get the Voyage key while it is missing.
 
-`f` edits your hard facts with no model: what you type is what every CV prints, and a field is
-checked as you leave it.
+<img src="docs/images/tui-hard-facts.png" alt="The Facts tab for Dana Levi: a section list on the left, the contact and position fields in the middle, and help on the right. A banner reads: no AI on this tab." width="760">
 
-<img src="docs/images/tui-evidence.png" alt="The evidence tab for Dana Levi: the sample's positions and stories in a list on the left, one story's fields in the middle, and help on the right." width="760">
+**`2` Facts** has no model: what you type is what every CV prints, checked as you leave a field.
 
-`v` is your evidence: `a` writes a story from a template, `D` deletes one, `ctrl+s` saves, `o`
-opens the file. A save is used from the next posting; a hand edit is kept, `ctrl+r` reloads it.
+<img src="docs/images/tui-evidence.png" alt="The Evidence tab for Dana Levi: the sample's positions and stories in a list on the left, one story's fields in the middle, and help on the right." width="760">
+
+**`3` Evidence** holds your stories: `a` writes one from a template, `D` deletes one, `ctrl+s` saves,
+`o` opens the file. A save is used from the next posting; a hand edit is kept, `ctrl+r` reloads it.
 
 <img src="docs/images/tui-polish.png" alt="The polish screen: a story's draft at the top, one question with an answer box under it, and on the right a code check saying the draft holds nothing the owner's words don't say." width="760">
 
 `p` polishes a story: Claude turns your notes into clear sentences and asks at most three questions.
 Code refuses a draft with a number, tool or level you never gave. `u` goes back to your words.
 
+<img src="docs/images/tui-info.png" alt="The Info tab: how the tool works, what each of the five steps is for, and how the verdict is decided, with a link to the guide to the Voyage key." width="760">
+
+**`0` Info** explains the steps, the verdict and the [Voyage key](docs/voyage-key.md).
+
 ## Example
 
 Everything here is the committed, fictional sample in `data/example/`, run with real models.
-
-### The candidate
 
 `profile.json` holds the hard facts, which are copied as written and never generated:
 
@@ -117,7 +122,6 @@ Everything here is the committed, fictional sample in `data/example/`, run with 
 {
   "profile_id": "dana-levi",
   "name": "Dana Levi",
-  "headline": "Full-Stack & AI Engineer",
   "positions": [
     { "company": "Northwind Trading", "title": "Senior Full-Stack Engineer", "start": "2022-03", "end": "present" },
     { "company": "Orchid Labs", "title": "Software Engineer", "start": "2018-09", "end": "2022-02" }
@@ -127,9 +131,8 @@ Everything here is the committed, fictional sample in `data/example/`, run with 
 }
 ```
 
-`looking_for` is optional: the jobs you want, with your years. When one fits the posting (3+
-years), the summary opens "Full-Stack & AI Engineer with 8+ years of experience". The model
-only picks the entry; the title and number are yours.
+`looking_for` is optional: the jobs you want, with your years. When one fits the posting, the summary
+opens "Full-Stack & AI Engineer with 8+ years of experience". The model only picks the entry.
 
 `evidence/*.md` holds the stories. Each `##` block is one searchable, citable unit:
 
@@ -138,8 +141,7 @@ only picks the entry; the title and number are yours.
 tags: [react, typescript, websockets, performance]
 
 Rebuilt the firm's trading dashboard as a React + TypeScript application fed by
-a WebSocket gateway. Introduced virtualized rendering and a normalized client
-store, which brought time-to-interactive down from 4.2s to 900ms …
+a WebSocket gateway … brought time-to-interactive down from 4.2s to 900ms …
 ```
 
 ### ✅ A fit: Senior Full-Stack Engineer, fintech
@@ -148,11 +150,8 @@ store, which brought time-to-interactive down from 4.2s to 900ms …
 Requirements
 - 5+ years building production web applications with React and TypeScript
 - Strong experience designing and evolving APIs (GraphQL or REST)
-- Hands-on with Node.js services in production
-- Experience with real-time data in the browser (WebSockets or similar)
-```
+…
 
-```
 $ lazyapply fit strong-match.txt
 verdict   GENERATE          coverage 100%    score 100/100
 strong    api_design  [must-have]
@@ -181,16 +180,10 @@ none      ee_ce_degree  [must-have]
 
 ## The verdict
 
-Each requirement gets a status, and each status is worth points:
-
-| Status | Points | Meaning |
-|---|---|---|
-| STRONG | 1.0 | The evidence directly shows it |
-| PARTIAL | 0.5 | Adjacent, smaller, or older than asked |
-| NONE | 0.0 | Nothing supports it |
-
+Each requirement gets a status: **STRONG** (1 point) when the evidence directly shows it, **PARTIAL**
+(0.5) when it is adjacent, smaller or older than asked, **NONE** (0) when nothing supports it.
 **Coverage** counts must-haves only. **Score** is 80% must-haves, 20% nice-to-haves.
-The thresholds live in `config.py`, never inside a prompt.
+The limits below are the defaults; Settings changes them.
 
 | Coverage | Score | Verdict | What happens |
 |---|---|---|---|

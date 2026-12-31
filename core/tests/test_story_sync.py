@@ -18,6 +18,7 @@ from lazyapply_core.stories.sync import (
     SyncRefusedError,
     apply_together,
     plan_sync,
+    position_moves,
 )
 
 DATA = REPO_ROOT / "data/example"
@@ -255,3 +256,35 @@ def test_a_file_that_cannot_be_put_back_is_named_in_the_error(
         apply_together([(first, "one\n"), (second, "two\n")])
 
     assert "northwind.md" in " ".join(caught.value.__notes__)
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"company": "Northwind Group"},
+        {"title": "Staff Engineer"},
+        {"start": "2021-01"},
+        {"end": "2025-01"},
+    ],
+)
+def test_a_changed_position_moves(home: Path, update: dict[str, str]) -> None:
+    """Catches a check of the company alone: a new story is filed with the title and dates
+    its position had when it was started, whichever of them changes."""
+    old = load_profile(home / "profile.json")
+    new = _changed(old, 0, **update)
+
+    assert position_moves("Northwind Trading", old, new, _same_origins(old))
+    assert not position_moves("Orchid Labs", old, new, _same_origins(old))
+
+
+def test_a_deleted_position_moves_and_a_reordered_one_does_not(home: Path) -> None:
+    """Catches positions compared by place: dragging one above the other would refuse a save
+    that changes nothing about either job."""
+    old = load_profile(home / "profile.json")
+    first, second = old.positions
+    swapped = old.model_copy(update={"positions": (second, first)})
+    without = old.model_copy(update={"positions": (second,)})
+
+    assert not position_moves("Northwind Trading", old, swapped, [1, 0])
+    assert position_moves("Northwind Trading", old, without, [1])
+    assert not position_moves("Orchid Labs", old, without, [1])

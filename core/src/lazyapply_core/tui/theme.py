@@ -52,7 +52,15 @@ AURORA = Theme(
     surface=PALETTE["background"],
     panel=PALETTE["side-panel"],
     dark=True,
-    variables={f"c-{role}": colour for role, colour in PALETTE.items()},
+    variables={
+        **{f"c-{role}": colour for role, colour in PALETTE.items()},
+        "link-color": PALETTE["background"],
+        "link-background": PALETTE["accent"],
+        "link-style": "bold",
+        "link-color-hover": PALETTE["background"],
+        "link-background-hover": PALETTE["text"],
+        "link-style-hover": "bold",
+    },
 )
 
 

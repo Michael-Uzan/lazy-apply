@@ -49,8 +49,10 @@ core/src/lazyapply_core/
                   level the owner did not say, tags.py builds the tags. Questions come once, with
                   the first draft
   llm/            who answers a model call: build_client picks claude -p (ClaudeCodeClient,
-                  isolated from the user's Claude Code settings, thinking off) or the SDK
-  embed/          Embedder protocol, Voyage client, content-hash cache
+                  isolated from the user's Claude Code settings, thinking off) or the SDK. refusing.py stands
+                  in when the TUI starts with no Anthropic key: it refuses when called
+  embed/          Embedder protocol, Voyage client, content-hash cache, refusing.py for a TUI start with
+                  no Voyage key (every other command stops with an error line)
   store/          VectorStore protocol: in memory by default, Qdrant when QDRANT_URL is set, never
                   with --fake. Every call is scoped to one profile_id
   retrieve/       role -> Requirement[] (cached), per-requirement search -> EvidencePack
@@ -73,22 +75,34 @@ core/src/lazyapply_core/
   jobs/           pasted postings on disk (jobs/<id>/posting.txt + job.json), the state table, and
                   run_job: one posting through fit, CV and export. No screen, prints nothing.
                   A failed posting and one that did not fit may go back to queued (`r`)
-  tui/            Textual screens: dashboard, paste, fit result, failed, review/, settings (`s`;
-                  settings_menu.py holds its words and parsing, no widgets; folder_picker.py
-                  is Finder's window for the output folder, macOS only), profile/ (`f` hard facts,
-                  `v` evidence: screen.py is tabs and keys, facts_pane.py and evidence_pane.py each
-                  own one tab; facts_tab.py, facts_save.py, evidence_*.py (list, form, boxes,
-                  menu, writes, drops), polish_*.py (`p` and `u`: polish_flow.py joins the form, the
-                  polish screen and the file), story_targets.py, template_picker.py,
-                  field_flags.py marks a bad field: a red box and the message under it;
-                  facts_menu.py holds the words and parsing, no widgets; a new user with no evidence lands on hard facts). A
-                  saved setting is SettingsChanged to the app, which hands a retuned session
-                  (nothing reloaded) to the queue, the reviser and the dashboard, from the next
-                  posting on. queue.py runs the jobs, reviser.py the moves, both on
-                  background.py's threads, which a quit drops. reload.py swaps in the reloaded
-                  profile and evidence after a save. Screens decide nothing the service or the
-                  state table decides. Text from a posting or a model reaches a widget through
-                  theme.styled or markup=False, never as markup
+  tui/            Textual, six tabs on 0-5, each a Textual mode with its own screens, so a switch
+                  closes nothing. app.py carries news to every tab, the ones not showing too
+                  (`screens`, never `screen_stack`). start.py builds the session, and lets a missing
+                  key or a silent provider through
+    tabs/         names.py (order = key), steps.py (which steps are finished: the one answer the
+                  bar, the dashboard, the first tab and the queue all read), needs.py (what the
+                  running clients lack), bar_look.py and bar.py, unready.py (the dashboard's message
+                  until all is finished), unsaved.py (what a quit asks about)
+    info/         `0`: words.py is the text and the sample CV, no widgets; screen.py lays it out.
+                  A page names only keys that work on that page
+    key_panel.py  over the settings while a key or `claude` is missing. key_steps and guide_link
+                  are shared with Info. It never shows, asks for or writes a key
+    settings      `1`: settings_screen.py; settings_menu.py holds its words and parsing, no widgets;
+                  folder_picker.py is Finder's window for the output folder, macOS only
+    profile/      `2` Facts (facts_*.py) and `3` Evidence (evidence_*.py): *_screen.py is keys,
+                  *_pane.py owns the form, the file and the save, *_menu.py the words and parsing
+                  with no widgets, tab_screen.py what both share. open_story.py makes a facts save
+                  wait for a story being written. polish_*.py (`p` and `u`: polish_flow.py joins the
+                  form, the polish screen and the file), story_targets.py, template_picker.py,
+                  field_flags.py marks a bad field: a red box and the message under it
+    the rest      `4` dashboard.py, with paste, fit result and failed; `5` review/, whose links.py
+                  opens a line's link. A saved setting is SettingsChanged to the app, which hands a
+                  retuned session (nothing reloaded) to the queue, the reviser and the tabs, from the
+                  next posting on. queue.py runs the jobs and holds while a key, `claude` or evidence
+                  is missing; reviser.py runs the moves; both on background.py's threads, which a quit
+                  drops. reload.py swaps in the reloaded profile and evidence after a save. Screens
+                  decide nothing the service or the state table decides. Text from a posting or a
+                  model reaches a widget through theme.styled or markup=False, never as markup
   telemetry/      JSONL usage log, published prices, cost report
   cli/            typer commands
 core/tests/       offline unit tests, fakes for every external service
@@ -163,5 +177,8 @@ own spec and gates:
    `tui/profile/evidence_*`, `tui/reload.py`): the evidence tab writes, changes and deletes stories
    from templates, keeps positions in step, reloads live. Slice 3 — built (`polish/`,
    `stories/polished.py`, `tui/profile/polish_*`): `p` turns a story's answers into checked prose,
-   `u` goes back. Next: more templates
+   `u` goes back. Later: more templates
+5½. Tabs — built (`tui/tabs/`, `tui/info/`, `tui/key_panel.py`): six tabs, the steps in order, an Info
+   page, and a start without a Voyage key, which stays required (`docs/voyage-key.md`).
+   Next: the Claude models on the Settings tab
 6. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

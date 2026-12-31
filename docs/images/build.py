@@ -13,9 +13,10 @@ It runs in a throwaway home folder, stages the sample postings in every state
 the dashboard draws, and saves:
 
 - ``tui-dashboard.png``: the queue, a posting in each state it can end in
-- ``tui-hard-facts.png``: the profile screen's hard-facts tab
-- ``tui-evidence.png``: its evidence tab
-- ``tui-polish.png``: the polish screen, on the story open in that tab
+- ``tui-hard-facts.png``: the hard facts screen
+- ``tui-evidence.png``: the evidence screen
+- ``tui-polish.png``: the polish screen, on the story open there
+- ``tui-info.png``: the Info screen, from its top
 - ``hero.png``: the header image, the hard-facts screen and the dashboard beside the CV
 
 Textual saves SVG; Google Chrome, run headless, turns it into PNG, because
@@ -43,7 +44,7 @@ ROLES = REPO / "data" / "example" / "roles"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 """Where macOS keeps Chrome; ``CHROME`` in the environment overrides it."""
 
-HERO_DASHBOARD = (104, 21)
+HERO_DASHBOARD = (104, 23)
 """The dashboard as the header image shows it: a small terminal, so its rows stay readable
 when the picture is shrunk to a corner of the header."""
 
@@ -79,7 +80,7 @@ class _NoOpen:
         return None
 
 
-async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
+async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path, Path]:
     from lazyapply_core.applications import profile_folder
     from lazyapply_core.cli._shared import run_for, settings_for
     from lazyapply_core.domain import JobState, Mode
@@ -122,6 +123,7 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
     dashboard, facts = folder / "tui-dashboard.svg", folder / "tui-hard-facts.svg"
     small = folder / "hero-dashboard.svg"
     evidence_shot, polish_shot = folder / "tui-evidence.svg", folder / "tui-polish.svg"
+    info_shot = folder / "tui-info.svg"
     async with app.run_test(size=SIZE) as pilot:
         await pilot.pause(1)
         app.save_screenshot(str(dashboard))
@@ -130,10 +132,10 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
         app.save_screenshot(str(small))
         await pilot.resize_terminal(*SIZE)
         await pilot.pause(1)
-        await pilot.press("f")
+        await pilot.press("2")
         await pilot.pause(1)
         app.save_screenshot(str(facts))
-        await pilot.press("2")
+        await pilot.press("3")
         await pilot.pause(1)
         await pilot.press("down", "enter")  # a story open, as the tab is used
         await pilot.pause(1)
@@ -141,8 +143,12 @@ async def _shoot(folder: Path) -> tuple[Path, Path, Path, Path, Path]:
         await pilot.press("p")
         await pilot.pause(1)
         app.save_screenshot(str(polish_shot))
+        app.set_focus(None)  # in an answer's box a digit is text
+        await pilot.press("0")
+        await pilot.pause(1)
+        app.save_screenshot(str(info_shot))
 
-    return dashboard, facts, small, evidence_shot, polish_shot
+    return dashboard, facts, small, evidence_shot, polish_shot, info_shot
 
 
 def _to_png(svg: Path, png: Path) -> None:
@@ -223,8 +229,8 @@ def main() -> None:
             check=True,
             capture_output=True,
         )
-        dashboard, facts, small, evidence_shot, polish_shot = asyncio.run(_shoot(folder))
-        for svg in (dashboard, facts, evidence_shot, polish_shot):
+        dashboard, facts, small, evidence_shot, polish_shot, info_shot = asyncio.run(_shoot(folder))
+        for svg in (dashboard, facts, evidence_shot, polish_shot, info_shot):
             _to_png(svg, HERE / svg.with_suffix(".png").name)
         _to_png(small, small.with_suffix(".png"))  # only a part of the header, never committed
         _hero(
@@ -233,7 +239,7 @@ def main() -> None:
             HERE / "cv-example-top.png",
             HERE / "hero.png",
         )
-    print("wrote the dashboard, hard-facts, evidence, polish and hero images in docs/images")
+    print("wrote the dashboard, hard-facts, evidence, polish, info and hero images in docs/images")
 
 
 if __name__ == "__main__":

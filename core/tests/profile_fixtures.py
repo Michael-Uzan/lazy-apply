@@ -1,4 +1,4 @@
-"""Builders for the profile screen tests: the screen over a copy of the example,
+"""Builders for the Facts and Evidence tests: the screen over a copy of the example,
 and helpers to read and edit the file it shows.
 
 Shared by the ``test_tui_profile*`` files; imported by bare module name, like every
@@ -19,11 +19,13 @@ from textual.screen import Screen
 from textual.widgets import Button, Input, Static
 
 from lazyapply_core.tui.app import LazyApplyApp
-from lazyapply_core.tui.profile.screen import ProfileScreen
+from lazyapply_core.tui.tabs.names import Tab
 from service_fixtures import EXAMPLE
 from tui_fixtures import RecordingOpener, drive, make_session
 
-Scenario = Callable[[Pilot[None], ProfileScreen, Path], Awaitable[None]]
+Scenario = Callable[[Pilot[None], Any, Path], Awaitable[None]]
+"""The screen is a ``FactsScreen`` or an ``EvidenceScreen``, by ``on_profile``'s ``tab``."""
+
 SAVED = "saved, used from the next posting"
 
 
@@ -37,10 +39,9 @@ def on_profile(tmp_path: Path, scenario: Scenario, tab: str = "facts") -> Record
 
     async def run() -> None:
         async with app.run_test(size=(160, 50), notifications=True) as pilot:
-            screen = ProfileScreen(session, tab)  # type: ignore[arg-type]  # a test's literal
-            await app.push_screen(screen)
+            app.action_tab(tab)
             await pilot.pause()
-            await scenario(pilot, screen, session.settings.profile_path)
+            await scenario(pilot, app.tabs[Tab(tab)], session.settings.profile_path)
 
     drive(run)
 

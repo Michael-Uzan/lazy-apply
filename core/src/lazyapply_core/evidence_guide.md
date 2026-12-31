@@ -61,7 +61,7 @@ optional.
 
 ## Stories written in the TUI
 
-On the evidence tab (`v`), `a` writes a story from a template: you answer a few
+On the Evidence tab (`3`), `a` writes a story from a template: you answer a few
 questions and the story is the paragraph they make. The file keeps your answers
 in a comment under the story:
 
@@ -119,4 +119,4 @@ lazyapply search "react"
 
 The first two need no key. Edits count from the next command you run. A save in
 the TUI counts from the next posting. After editing a file by hand, press
-`ctrl+r` on the profile screen to reload it.
+`ctrl+r` on the Evidence tab to reload it.

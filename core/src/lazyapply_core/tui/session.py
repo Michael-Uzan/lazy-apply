@@ -23,11 +23,10 @@ from textual.screen import Screen
 from lazyapply_core.applications import profile_folder
 from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, Job, Profile
+from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.jobs.store import JobStore
 from lazyapply_core.service import Deps
-
-NO_EVIDENCE = "add your evidence first: press v"
-"""Said by every key that would queue work the queue will not run."""
+from lazyapply_core.tui.tabs.needs import ALL_THERE, Needs, rechecked
 
 
 class Opener(Protocol):
@@ -57,16 +56,41 @@ class Session:
     top_k: int
     opener: Opener
 
+    needs: Needs = ALL_THERE
+    """What the clients in ``deps`` were built without. Not reread from the settings: a key
+    added to ``.env`` while the app runs is not in the clients."""
+
+    saved_stories: int = 0
+    """How many stories the files hold, for when none is in use yet."""
+
+    waiting: str = ""
+    """Why saved stories are not in use: the provider's own sentence. Empty when they are in
+    use, and when the only reason is a missing key, which ``needs`` already says."""
+
+
+def needs_now(session: Session) -> Needs:
+    """What the clients lack now. ``claude`` may have been installed since; a key takes a
+    restart, and the fakes never lack anything."""
+    return session.needs if session.deps.fake else rechecked(session.needs)
+
+
+def reason_to_wait(error: Exception, needs: Needs) -> str:
+    """``Session.waiting`` for stories that could not be made searchable."""
+    only_the_key = isinstance(error, EmbeddingError) and not needs.voyage_key
+
+    return "" if only_the_key else str(error)
+
 
 def retuned(session: Session, settings: Settings) -> Session:
     """``session`` with ``settings`` in force: the thresholds, the limits and
-    the output folder. Nothing is reloaded, and the folder is not looked at, so
-    a missing drive cannot hold the other settings back.
+    the output folder, and ``claude`` looked for again. Nothing is reloaded, and
+    the folder is not looked at, so a missing drive cannot hold the other
+    settings back.
     """
     out_dir = profile_folder(settings, session.profile.profile_id)
     deps = replace(session.deps, thresholds=settings.thresholds, limits=settings.limits)
 
-    return replace(session, settings=settings, deps=deps, out_dir=out_dir)
+    return replace(session, settings=settings, deps=deps, out_dir=out_dir, needs=needs_now(session))
 
 
 def open_posting(screen: Screen[None], job: Job, opener: Opener) -> None:

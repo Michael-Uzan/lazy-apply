@@ -1,7 +1,7 @@
 """The evidence tab's three panes, and what keeps them true to the files.
 
-The list, the form of the picked story and the help sit in one widget so the screen decides
-only which tab is showing. Everything about *when to reread* lives here, because that is where
+The list, the form of the picked story and the help sit in one widget, so the screen holds only
+keys. Everything about *when to reread* lives here, because that is where
 the first version lost the owner's typing: it reread the picked story whenever the terminal
 regained focus or a screen was popped, and a reread redraws the form. Now the form is redrawn
 only when its own file changed and nothing is typed in it; a changed file under typing says so
@@ -13,6 +13,10 @@ anything typed that this would drop? After a save the story is read back from it
 form's fingerprint is the new one; keeping the old one made the owner's own save look like an
 outside change at the next focus check. ``p`` and ``u`` are ``polish_flow``'s, which holds the
 pane while its screen is up, so that the files are not followed from under it.
+
+The profile is read from its file each time, not taken from the session: a job saved on Facts a
+moment ago must have its row before the reload is done, and a story must not be filed under a name
+the file no longer has.
 
 A row without a title (a broken file, a position with no file) is followed by its path: when
 the file is fixed or created, its first story is what the row now means.
@@ -49,7 +53,9 @@ from lazyapply_core.tui.profile.evidence_tab import EvidenceTab
 from lazyapply_core.tui.profile.evidence_writes import moved, write_story
 from lazyapply_core.tui.profile.facts_menu import FieldError
 from lazyapply_core.tui.profile.help import help_markup
+from lazyapply_core.tui.profile.open_story import OpenStory, named
 from lazyapply_core.tui.profile.template_picker import Pick, TemplatePicker
+from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.theme import styled
 
 
@@ -75,15 +81,16 @@ class EvidencePane(Horizontal):
     def __init__(
         self,
         evidence_dir: Path,
-        profile: Callable[[], Profile],
         profile_path: Path,
+        session: Callable[[], Session],
         models: Callable[[], tuple[Deps, Background]],
         id: str | None = None,
     ) -> None:
         super().__init__(id=id)
         self.directory = evidence_dir
-        self.profile = profile
         self._profile_path = profile_path
+        self._session = session
+        """Asked each time, because the app hands the screen a new session after a reload."""
         self.models = models
         """What a polish call needs, asked for at ``p``: settings can change while this is up."""
         self.held = False
@@ -102,6 +109,13 @@ class EvidencePane(Horizontal):
     def tab(self) -> EvidenceTab:
         return self.query_one(EvidenceTab)
 
+    def profile(self) -> Profile:
+        """The profile as its file holds it now; the one in use when the file cannot be read."""
+        try:
+            return load_profile(self._profile_path)
+        except (ParseError, OSError):
+            return self._session().profile
+
     # -- what the screen asks --------------------------------------------------
 
     def focus_list(self) -> None:
@@ -119,10 +133,41 @@ class EvidencePane(Horizontal):
         """True when the form holds typing the file does not."""
         return self.query_one(EvidenceTab).dirty()
 
+    def story_name(self) -> str:
+        """What a question calls the story in the form."""
+        entry = self.tab.entry
+
+        return named(entry.title if entry is not None else None)
+
+    def open_story(self) -> OpenStory | None:
+        """The story being worked on; ``None`` for one only looked at. Two count with nothing
+        typed: a polish holds its file as it was read, and a new story copied its job's facts
+        when the job was picked, so it would be filed under the old ones."""
+        tab = self.tab
+        pick, entry = tab.pending, tab.entry
+        if not (self.held or pick is not None or tab.dirty()):
+            return None
+        if pick is not None:
+            company = pick.heading if pick.template.kind == "employment" else None
+            return OpenStory(pick.target, None, company)
+
+        return OpenStory(entry.path, entry.title, None) if entry is not None else None
+
     async def reload(self) -> None:
-        """Reread the folder and the picked story, dropping anything typed in it."""
+        """Reread the folder and the picked story, asking first when that drops typing. A new
+        story has no file to go back to, so it is dropped whole: with no other story to pick
+        instead, this is the only way out of one."""
+        new = self.tab.pending is not None
+        await evidence_drops.may_drop(self, self._drop_new if new else self._reread)
+
+    async def _reread(self) -> None:
         rows = self.refill()
         await self._reshow(rows)
+
+    async def _drop_new(self) -> None:
+        await self.tab.show(None, None)
+        self.say("")
+        self.refill()
 
     async def check_files(self) -> None:
         """Back from the editor, or a screen was popped: follow the files, keep the typing."""

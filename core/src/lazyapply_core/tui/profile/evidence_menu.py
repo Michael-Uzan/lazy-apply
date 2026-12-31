@@ -6,7 +6,7 @@ file that does not parse is one entry carrying the parser's message, never an ex
 owner's hand edit must not stop the screen from opening, and the message says what to fix.
 
 Jobs come first, in the order of ``profile.json``'s positions, because that is the order the
-hard-facts tab and the CV use; a job file no position claims follows them with a warning on
+Facts tab and the CV use; a job file no position claims follows them with a warning on
 each story. Projects come last, by name. A position with no file is listed too, so the gap is
 visible where the stories would be.
 """

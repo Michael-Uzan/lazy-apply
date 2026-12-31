@@ -18,18 +18,20 @@ from lazyapply_core.store import StoreError
 from lazyapply_core.tui import queue as queue_module
 from lazyapply_core.tui import reload as reload_module
 from lazyapply_core.tui.dashboard import DashboardScreen
-from lazyapply_core.tui.profile.screen import ProfileSaved, ProfileScreen
+from lazyapply_core.tui.profile.tab_screen import ProfileSaved
 from lazyapply_core.tui.reload import Reloaded, ReloadFailed
 from lazyapply_core.tui.review.screen import ReviewScreen
+from lazyapply_core.tui.tabs.names import Tab
 from profile_fixtures import back_from_editor, field, shown
 from reload_fixtures import copy_of_example, wait_for
 from review_fixtures import Harness as ReviewHarness
+from tabs_fixtures import go
 from tui_fixtures import drive
 
 NEW_ID = "ev_northwind__design-system-rebuild"
 
 
-def test_a_facts_save_reaches_the_queue_the_reviser_and_every_dashboard(
+def test_a_facts_save_reaches_the_queue_the_reviser_and_the_dashboard(
     tmp_path: Path, seeded_cache: Path
 ) -> None:
     """Catches a hand-over that updates the app and leaves the queue or a screen
@@ -38,8 +40,7 @@ def test_a_facts_save_reaches_the_queue_the_reviser_and_every_dashboard(
 
     async def scenario() -> None:
         async with harness.app.run_test(size=(160, 50)) as pilot:
-            await harness.app.push_screen(ProfileScreen(harness.session, "facts"))
-            await pilot.pause()
+            await go(pilot, Tab.FACTS)
             screen = harness.app.screen
             field(screen, "f-headline").value = "Staff Engineer"
             await pilot.press("ctrl+s")
@@ -51,8 +52,8 @@ def test_a_facts_save_reaches_the_queue_the_reviser_and_every_dashboard(
             assert session.profile.headline == "Staff Engineer"
             assert harness.app.queue._session is session
             assert harness.app.reviser._session is session
-            dashboards = [s for s in harness.app.screen_stack if isinstance(s, DashboardScreen)]
-            assert dashboards and all(s._session is session for s in dashboards)
+            dashboard = harness.app.tabs[Tab.DASHBOARD]
+            assert isinstance(dashboard, DashboardScreen) and dashboard._session is session
             assert screen._session is session  # type: ignore[attr-defined]  # the screen under save
 
     drive(scenario)
@@ -67,8 +68,7 @@ def test_a_story_changed_in_an_editor_is_reloaded_on_return(
 
     async def scenario() -> None:
         async with harness.app.run_test(size=(160, 50)) as pilot:
-            await harness.app.push_screen(ProfileScreen(harness.session, "evidence"))
-            await pilot.pause()
+            await go(pilot, Tab.EVIDENCE)
             add_templated(harness.session.settings.profile_path)
             await back_from_editor(pilot)
             await wait_for(pilot, lambda: NEW_ID in harness.app.session.evidence, "reload")
@@ -208,9 +208,8 @@ def test_a_cv_stored_before_a_story_was_deleted_still_opens(
         async with harness.app.run_test(size=(160, 50)) as pilot:
             harness.app.post_message(Reloaded(replace(harness.session, evidence=gone)))
             await pilot.pause()
-            screen = ReviewScreen(harness.app.session, harness.job, harness.app.reviser)
-            await harness.app.push_screen(screen)
-            await pilot.pause()
+            await harness.open(pilot)
+            screen = harness.screen
             assert isinstance(harness.app.screen, ReviewScreen)
             assert "has changed" in (screen.refusal or "")
 

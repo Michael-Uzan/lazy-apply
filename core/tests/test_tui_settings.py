@@ -15,7 +15,6 @@ from dashboard_fixtures import Harness
 from lazyapply_core import preferences
 from lazyapply_core.settings_file import OFFERED
 from lazyapply_core.tui.app import LazyApplyApp
-from lazyapply_core.tui.dashboard import DashboardScreen
 from lazyapply_core.tui.settings_screen import SettingsChanged, SettingsScreen
 from tui_fixtures import drive
 
@@ -43,12 +42,12 @@ def saved(home: Path) -> dict[str, Any]:
 
 
 def on_settings(cache: Path, scenario: Scenario, size: tuple[int, int] = (100, 40)) -> Harness:
-    """Run ``scenario`` on the screen that ``s`` opens."""
+    """Run ``scenario`` on the Settings tab."""
     harness = Harness(cache)
 
     async def run() -> None:
         async with harness.app.run_test(size=size) as pilot:
-            await pilot.press("s")
+            await pilot.press("1")
             await pilot.pause()
             screen = harness.app.screen
             assert isinstance(screen, SettingsScreen)
@@ -77,17 +76,14 @@ def notices(screen: SettingsScreen) -> str:
     return "\n".join(notice.message for notice in screen.app._notifications)
 
 
-def test_s_opens_settings_and_esc_returns(home: Path, seeded_cache: Path) -> None:
-    """Catches a key that the dashboard does not list, or a screen with no way
-    back."""
+def test_settings_shows_its_rows_and_esc_stays(home: Path, seeded_cache: Path) -> None:
+    """Catches ``esc`` with no field open closing the tab: a tab has nothing under it."""
 
     async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
         assert "Output folder" in screen.row_text("out_dir")
         await pilot.press("escape")
         await pilot.pause()
-        dashboard = pilot.app.screen
-        assert isinstance(dashboard, DashboardScreen)
-        assert "s settings" in str(dashboard.query_one("#keys").render())
+        assert pilot.app.screen is screen
 
     on_settings(seeded_cache, scenario)
 
@@ -392,7 +388,7 @@ def test_the_screen_opens_on_what_the_file_says_now(
     async def run() -> None:
         async with harness.app.run_test() as pilot:
             (home / "settings.json").write_text('{"max_years_back": 10}')
-            await pilot.press("s")
+            await pilot.press("1")
             await pilot.pause()
             screen = harness.app.screen
             assert isinstance(screen, SettingsScreen)
@@ -403,14 +399,14 @@ def test_the_screen_opens_on_what_the_file_says_now(
 
 
 def test_a_file_broken_while_the_app_is_open_is_reported(home: Path, seeded_cache: Path) -> None:
-    """Catches ``s`` closing the app with a traceback, or an edit that replaces
+    """Catches ``1`` closing the app with a traceback, or an edit that replaces
     the broken file."""
     harness = Harness(seeded_cache)
 
     async def run() -> None:
         async with harness.app.run_test() as pilot:
             (home / "settings.json").write_text("{")
-            await pilot.press("s")
+            await pilot.press("1")
             await pilot.pause()
             screen = harness.app.screen
             assert isinstance(screen, SettingsScreen)

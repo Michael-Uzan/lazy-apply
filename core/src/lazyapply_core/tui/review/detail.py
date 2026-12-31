@@ -62,11 +62,9 @@ def detail_markup(row: Row, moves: Moves, requirements: Mapping[str, str] | None
     if row.rank is not None:
         lines.append(f"[{muted}]rank[/]    {row.rank}")
     if row.links:
-        lines += ["", _heading("LINKS (1-9 open)")]
-        lines += [
-            f"{n}  [{PALETTE['link']}]{escape(link.label)}[/]"
-            for n, link in enumerate(row.links[:9], start=1)
-        ]
+        title = "LINK (enter opens)" if len(row.links) == 1 else "LINKS (enter asks which)"
+        lines += ["", _heading(title)]
+        lines += [f"[{PALETTE['link']}]{escape(link.label)}[/]" for link in row.links]
     target = _target(row, moves)
     if target is not None:
         lines += ["", _heading("MOVES"), _moves_line(target)]
