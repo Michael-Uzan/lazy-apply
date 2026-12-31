@@ -22,7 +22,7 @@ from lazyapply_core.tui.profile.tab_screen import ProfileSaved
 from lazyapply_core.tui.reload import Reloaded, ReloadFailed
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.tabs.names import Tab
-from profile_fixtures import back_from_editor, field, shown
+from profile_fixtures import back_from_editor, edit_file, field, shown
 from reload_fixtures import copy_of_example, wait_for
 from review_fixtures import Harness as ReviewHarness
 from tabs_fixtures import go
@@ -239,5 +239,28 @@ def test_a_provider_or_store_failure_keeps_the_old_session_and_says_so(
             texts = [note.message for note in harness.app._notifications]
             assert any(str(error) in text for text in texts)
             assert harness.app.session is old
+
+    drive(scenario)
+
+
+def test_new_facts_beside_a_broken_story_are_used_and_said_so(
+    tmp_path: Path, seeded_cache: Path
+) -> None:
+    """Catches "saved; not in use yet" said of facts that are in use, and a broken story that
+    is not mentioned at all because the facts went through."""
+    data = copy_of_example(tmp_path)
+    harness = Harness(seeded_cache, data)
+
+    async def scenario() -> None:
+        async with harness.app.run_test(size=(160, 50)) as pilot:
+            (data / "evidence" / "orchid.md").write_text("## no front matter\n")
+            edit_file(data / "profile.json", headline="Staff Engineer")
+            harness.app.post_message(ProfileSaved())
+            await wait_for(pilot, lambda: bool(harness.app._notifications), "a notification")
+            (text,) = [note.message for note in harness.app._notifications]
+            assert text.startswith("facts in use; stories not updated yet: ")
+            assert "orchid.md" in text
+            assert harness.app.session.profile.headline == "Staff Engineer"
+            assert harness.app.session.evidence == harness.session.evidence
 
     drive(scenario)

@@ -27,11 +27,13 @@ request is also dropped when the files read are the files last read, which is
 what lets those two screens post one on every return from the editor without
 a reload each time: the screen decides nothing, the files decide.
 
-The exception is a session with nothing in use. The old one is then nothing to protect, so a
-failure still brings the profile and the count of stories, and gives the reason in ``waiting``;
-keeping "both or neither" there told a new user who was offline that the job they had just saved
-was not one. And the files are tried again at every look while it waits: what has to change is
-the network, not they.
+Stories that cannot be loaded do not hold the facts back. "Both or neither" was the rule once,
+and it told a user who had just saved a job, offline or beside one broken story, that there was
+none. So a failure still brings the new profile, over the stories already in use if there are any,
+and gives the reason in ``waiting``. The one exception is a profile in which a story in use has
+lost its job, renamed or deleted: every CV citing that story would fail, so then both stay old.
+The files are tried again at every look while a session waits: what has to change may be the
+network, not they.
 """
 
 from __future__ import annotations
@@ -43,18 +45,22 @@ from pathlib import Path
 from textual.message import Message
 
 from lazyapply_core.config import Settings
+from lazyapply_core.domain import Profile
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.ingest.errors import ParseError
 from lazyapply_core.ingest.loader import load_evidence_if_any
 from lazyapply_core.ingest.parser import parse_evidence
 from lazyapply_core.ingest.pipeline import ingest, open_store
-from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.ingest.profile import every_job_known, load_profile
 from lazyapply_core.store import StoreError, uses_server
 from lazyapply_core.tui.background import Background
 from lazyapply_core.tui.session import Session, reason_to_wait
 
 FAILED = "saved; not in use yet: "
 """The start of what the owner sees when the files saved cannot be loaded as a whole."""
+
+STORIES_LATE = "facts in use; stories not updated yet: "
+"""The same when the facts went through and the stories in use are still the old ones."""
 
 
 class FilesChecked(Message):
@@ -82,23 +88,30 @@ def reloaded(session: Session) -> Session:
     """``session`` over what the profile and evidence files hold now.
 
     Not for the UI thread: it may embed. The profile id cannot change, so the
-    output folder stays. With nothing in use yet, stories that cannot be loaded are
-    counted and say why; the rest of the session is new all the same.
+    output folder stays. Stories that cannot be loaded say why in ``waiting``, and those
+    in use stay in use; the profile is new all the same.
 
     Raises:
         ParseError and the other ``USER_ERRORS``: the profile cannot be loaded, or the
-            stories cannot and some are in use.
+            stories cannot and the profile brings nothing new or does not fit those in use.
     """
     profile = load_profile(session.settings.profile_path)
     try:
         return _with_stories(replace(session, profile=profile))
     except (ParseError, EmbeddingError, StoreError) as exc:
-        if session.evidence:
+        if session.evidence and not _worth_taking(session, profile):
             raise
         saved = count_saved(session.settings.evidence_dir)
         waiting = reason_to_wait(exc, session.needs)
 
         return replace(session, profile=profile, saved_stories=saved, waiting=waiting)
+
+
+def _worth_taking(session: Session, profile: Profile) -> bool:
+    """Whether ``profile`` is news, and every story in use still has its job in it."""
+    changed = profile != session.profile
+
+    return changed and every_job_known(profile, session.evidence.values())
 
 
 def _with_stories(session: Session) -> Session:

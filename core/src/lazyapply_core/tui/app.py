@@ -46,7 +46,14 @@ from lazyapply_core.tui.profile.polish_call import Polished
 from lazyapply_core.tui.profile.polish_screen import PolishScreen
 from lazyapply_core.tui.profile.tab_screen import ProfileSaved, ProfileTab
 from lazyapply_core.tui.queue import QueueChanged, QueueFinished, QueueRunner
-from lazyapply_core.tui.reload import FAILED, FilesChecked, Reloaded, ReloadFailed, ReloadRunner
+from lazyapply_core.tui.reload import (
+    FAILED,
+    STORIES_LATE,
+    FilesChecked,
+    Reloaded,
+    ReloadFailed,
+    ReloadRunner,
+)
 from lazyapply_core.tui.review.screen import ReviewScreen
 from lazyapply_core.tui.reviser import Revised, Reviser
 from lazyapply_core.tui.session import Session, retuned
@@ -228,7 +235,8 @@ class LazyApplyApp(App[None]):
         """Settings changed during the reload are kept; a waiting posting may start now. Files
         that could be read and not put to use are a failure to the owner all the same."""
         if message.session.waiting:
-            self._not_in_use(f"{FAILED}{message.session.waiting}")
+            said = STORIES_LATE if message.session.evidence else FAILED
+            self._not_in_use(f"{said}{message.session.waiting}")
         self._hand_over(retuned(message.session, self.session.settings))
         self.reloads.finished(self.session)
         self.queue.kick()

@@ -87,6 +87,7 @@ def test_every_section_has_help_and_the_copy_is_the_specs() -> None:
     assert all(each.title and each.help for each in SECTIONS)
     assert BANNER[0] == "🔒 NO AI ON THIS TAB."
     assert BANNER[1].startswith("This is your CV's skeleton.")
+    assert "Headline and Location are never printed" in BANNER[1]
     assert STACK_WARNING[0].startswith("⚠ Only tools you really know.")
     assert STACK_WARNING[1].startswith("Not a keyword list.")
     assert HELP["facts"]

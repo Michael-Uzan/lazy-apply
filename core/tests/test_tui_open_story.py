@@ -180,3 +180,55 @@ def test_a_story_only_looked_at_follows_the_rename(tmp_path: Path, seeded_cache:
             assert story_file is not None and story_file.front["company"] == "Harbor Pay"
 
     drive(scenario)
+
+
+def status(tabs: Tabs) -> str:
+    return str(tabs.facts.query_one("#status").render())  # type: ignore[attr-defined]  # a Static
+
+
+def test_the_refusal_goes_when_the_story_is_finished(tmp_path: Path, seeded_cache: Path) -> None:
+    """Catches a refusal that outlives its cause: the story is saved, and Facts still says to
+    finish it until the next ctrl+s. Also catches one cleared by any visit to the tab, while
+    the story is still open, and a clear that rebuilds the form and drops the typing."""
+    tabs = Tabs(tmp_path, seeded_cache)
+
+    async def scenario() -> None:
+        async with tabs.app.run_test(size=SIZE) as pilot:
+            await type_in_the_story(pilot, tabs)
+            await save_facts(pilot, tabs, lambda: rename(tabs))
+            await go(pilot, Tab.EVIDENCE)
+            await go(pilot, Tab.FACTS)
+            assert status(tabs) == REFUSED
+            await go(pilot, Tab.EVIDENCE)
+            await pilot.press("ctrl+s")
+            await tabs.settle(pilot)
+            await go(pilot, Tab.FACTS)
+            assert status(tabs) == ""
+            assert field(tabs.facts, "f-positions-0-company").value == "Harbor Pay"
+
+    drive(scenario)
+
+
+def test_opening_the_tab_keeps_a_message_about_a_field(tmp_path: Path, seeded_cache: Path) -> None:
+    """Catches a tab that clears whatever its status line says when it opens: the reason a
+    save was refused would go while the field is still wrong."""
+    tabs = Tabs(tmp_path, seeded_cache)
+
+    def spoil() -> None:
+        field(tabs.facts, "f-email").value = "nonsense"
+
+    async def scenario() -> None:
+        async with tabs.app.run_test(size=SIZE) as pilot:
+            await type_in_the_story(pilot, tabs)
+            await save_facts(pilot, tabs, lambda: rename(tabs))
+            assert status(tabs) == REFUSED
+            await save_facts(pilot, tabs, spoil)
+            said = status(tabs)
+            assert "Email" in said
+            await go(pilot, Tab.EVIDENCE)
+            await pilot.press("ctrl+s")
+            await tabs.settle(pilot)
+            await go(pilot, Tab.FACTS)
+            assert status(tabs) == said
+
+    drive(scenario)

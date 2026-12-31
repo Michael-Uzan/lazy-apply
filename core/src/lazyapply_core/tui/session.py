@@ -64,8 +64,9 @@ class Session:
     """How many stories the files hold, for when none is in use yet."""
 
     waiting: str = ""
-    """Why saved stories are not in use: the provider's own sentence. Empty when they are in
-    use, and when the only reason is a missing key, which ``needs`` already says."""
+    """Why the stories as saved are not in use: the error's own sentence. Older ones may be, in
+    ``evidence``. Empty when the saved ones are in use, and when the only reason is a missing
+    key, which ``needs`` already says."""
 
 
 def needs_now(session: Session) -> Needs:
