@@ -59,6 +59,7 @@ class VoyageEmbedder:
                 logic — batching, input types, ordering — is exercised without
                 a network or a key.
         """
+        self._key = api_key or ""
         self._model = model
         self._dimensions = dimensions
         self._batch_size = batch_size
@@ -104,7 +105,7 @@ class VoyageEmbedder:
         try:
             response = self._client.embed(list(texts), model=self._model, input_type=input_type)
         except Exception as exc:
-            raise EmbeddingError(f"{self._model}: {exc}") from exc
+            raise EmbeddingError(f"{self._model}: {_without(self._key, str(exc))}") from exc
 
         record_voyage(
             self._telemetry,
@@ -128,6 +129,15 @@ class VoyageEmbedder:
 def no_key() -> str:
     """What every call without a key ends in, now or when the client is used."""
     return f"VOYAGE_API_KEY is not set; add it to {shown(env_file())}"
+
+
+def _without(key: str, text: str) -> str:
+    """``text`` with ``key`` taken out, as typed and as Python quotes it. The provider's sentence
+    is shown to the user, and the HTTP library's can hold the header it refused."""
+    if not key:
+        return text
+
+    return text.replace(key, "[key]").replace(repr(key)[1:-1], "[key]")
 
 
 def _batched(texts: Sequence[str], size: int) -> Iterator[Sequence[str]]:
