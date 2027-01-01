@@ -53,10 +53,11 @@ class Harness:
         return screen
 
     async def settle(self, pilot: Any) -> None:
-        """Until the queue is idle: a finished worker may start another."""
+        """Until the queue is idle: a finished worker may start another, and so may the end of
+        the wait after a model change."""
         for _ in range(1000):
             await pilot.pause(0.02)
-            if not self.app.queue.busy:
+            if not self.app.queue.busy and not self.app.queue.settling:
                 return
         raise AssertionError("the queue never went idle")
 

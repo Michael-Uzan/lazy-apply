@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from lazyapply_core.compose.cache import TitleCache
+from lazyapply_core.compose.revise import apply
 from lazyapply_core.domain import Move, TargetKind
 from lazyapply_core.service import TargetMoves
+from service_fixtures import CountingComposer
 from test_revise_promote import LAZY, Crowded
 
 
@@ -72,19 +73,26 @@ def test_omit_is_offered_only_when_the_summary_names_a_phrase(
     assert named.phrases == ("Redis",)
 
 
-def test_the_menu_asks_no_model_for_the_opening(
-    crowded: Crowded, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Catches a menu that falls back to a model call when the title cache is
-    empty: it is drawn after every revision, and must stay free."""
-    crowded.deps = dataclasses.replace(crowded.deps, titles=TitleCache(tmp_path / "empty"))
-
-    def refuse(*args: object, **kwargs: object) -> None:
-        raise AssertionError("the menu asked a model")
-
-    monkeypatch.setattr(crowded.deps.composer, "pick_title", refuse, raising=False)
+def test_another_writing_model_leaves_the_menu_as_it_was(crowded: Crowded) -> None:
+    """Catches the opening looked up under the model that writes now: a CV stored before the
+    model changed would lose ``omit``, and a lookup that misses must not ask a model either."""
+    stored = crowded.deps.cvs.get(crowded.key)
+    assert stored is not None
+    named = apply.replace_summary(stored.content, f"{stored.content.summary} Works in Python.")
+    crowded.deps.cvs.put(
+        crowded.key,
+        pdf=stored.pdf,
+        html="",
+        content=named,
+        manifest=stored.manifest.model_copy(update={"parent": stored.version}),
+    )
+    before = crowded.moves()
+    other = CountingComposer(crowded.deps.composer, "claude-opus-9")
+    crowded.deps = dataclasses.replace(crowded.deps, composer=other)
 
     menu = crowded.moves()
 
     summary = next(t for t in menu.targets if t.target.kind is TargetKind.SUMMARY)
-    assert Move.OMIT not in summary.moves
+    assert Move.OMIT in summary.moves
+    assert menu == before
+    assert other.calls == 0

@@ -24,6 +24,10 @@ ways to pause besides:
   because stopping a thread mid-call would leave it ``running``. Only the
   owner ends it, so a missing model does not take its place.
 
+A model changed on Settings is not a pause, but nothing starts until the choice has stood for
+a moment (``settling``). Each ``enter`` there is a saved choice, so starting at once ran a
+posting on a model the owner was only stepping over.
+
 Quitting is none of these: the running job is dropped where it stands and nothing
 more is saved (``background.py``), so the next start finds it ``running`` and
 runs it again.
@@ -81,6 +85,8 @@ class QueueRunner:
         self._waits_for_model = False
         """Whether ``paused_reason`` is a missing model, which another choice ends."""
         self.busy = False
+        self.settling = False
+        """Whether a model was changed a moment ago. ``settled`` ends it."""
         self._stages: dict[str, Stage] = {}
         self._lock = threading.Lock()
         """Held for every read-then-write of a job.json, by the worker and the screens, and to
@@ -88,13 +94,19 @@ class QueueRunner:
 
     def use(self, session: Session) -> None:
         """Settings changed: the next job uses ``session``, the running one
-        keeps the one it started with. A pause for a missing model ends if a
-        model changed. UI thread only."""
+        keeps the one it started with. If a model changed, a pause for a missing
+        one ends, and no job starts before ``settled``. UI thread only."""
         with self._lock:
             changed = chosen(session.settings) != chosen(self._session.settings)
             self._session = session
+            self.settling = self.settling or changed
             if changed and self._waits_for_model:
                 self._set_pause(None)
+
+    def settled(self) -> None:
+        """The choice of models stands, so jobs may start. UI thread only."""
+        self.settling = False
+        self.kick()
 
     def stage_of(self, job_id: str) -> Stage | None:
         return self._stages.get(job_id)
@@ -106,7 +118,9 @@ class QueueRunner:
         with no key or no ``claude`` every waiting job would be marked failed.
         Retry and resume pass through here too, and ``use`` keeps the session
         current, so one guard covers them."""
-        if self.busy or self.paused_reason is not None or hold_reason(self._session) is not None:
+        if self.busy or self.settling or self.paused_reason is not None:
+            return
+        if hold_reason(self._session) is not None:
             return
         if self._session.jobs.next_queued(self._session.profile.profile_id) is None:
             return
@@ -225,13 +239,14 @@ class QueueRunner:
     def _start_next(self) -> tuple[Job, str, Session] | None:
         """Take the oldest queued job, mark it running and read its posting,
         all under the lock, so an edit lands either wholly before or not at all.
-        None while the queue is held. The session comes back too: the job must run
-        on the one that was checked, and the UI thread may replace it any time."""
-        session = self._session
-        if hold_reason(session) is not None:
-            return None
-        jobs = session.jobs
+        None while the queue is held or a choice of model settles. The session comes
+        back too: the job must run on the one that was checked, and the UI thread may
+        replace it any time."""
         with self._lock:
+            session = self._session
+            if self.settling or hold_reason(session) is not None:
+                return None
+            jobs = session.jobs
             job = jobs.next_queued(session.profile.profile_id)
             if job is None:
                 return None

@@ -170,8 +170,11 @@ change; the app never picks another model by itself.
 
 A change counts from the next posting: the one running finishes with the values
 it started with. A posting that did not fit can be tried again with `r`, against
-the thresholds in force now; its judgments come from the cache, so only a CV, if
-it now fits, costs a model call.
+the thresholds in force now. Its judgments come from the cache unless the evidence or
+the judging model changed, so usually only a CV, if it now fits, costs a model call.
+
+Each `enter` on a model row saves the next model, so the queue waits two seconds
+after the last change before it starts a posting.
 
 ## Where evidence is searched
 

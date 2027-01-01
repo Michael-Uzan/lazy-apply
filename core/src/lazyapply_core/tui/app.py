@@ -31,6 +31,7 @@ from typing import Any, ClassVar
 from textual.app import App
 from textual.binding import Binding, BindingType
 from textual.screen import ModalScreen, Screen
+from textual.timer import Timer
 
 from lazyapply_core.domain import Job, JobState
 from lazyapply_core.llm.claude_code import stop_running
@@ -65,6 +66,10 @@ from lazyapply_core.tui.tabs.steps import opening_tab, ready
 from lazyapply_core.tui.tabs.unready import READY
 from lazyapply_core.tui.tabs.unsaved import quit_question, unsaved
 from lazyapply_core.tui.theme import AURORA
+
+MODEL_SETTLES_S = 2.0
+"""How long the choice of a model must stand before a posting starts on it. ``enter`` steps
+through the models, so the next one may be a key press away."""
 
 KILLED = 128 + signal.SIGTERM
 """The exit code after a ``kill``, as a shell reports it."""
@@ -109,6 +114,8 @@ class LazyApplyApp(App[None]):
         self._dots: frozenset[Tab] = frozenset()
         self._was_ready = ready(session)
         """Whether every step was finished at the last look, so the end of the last is said once."""
+        self._settle_timer: Timer | None = None
+        """Runs while a model was just changed; ends the queue's wait."""
         self._asking = False
         """True while the quit question is up."""
 
@@ -221,8 +228,13 @@ class LazyApplyApp(App[None]):
     def on_settings_changed(self, message: SettingsChanged) -> None:
         """One new session for everything that starts from now on. A posting
         or a move already running keeps the one it started with. ``claude`` may
-        have been found, so a waiting posting may start."""
+        have been found, so a waiting posting may start, unless a model changed: then the
+        queue waits until the choice has stood for a moment."""
         self._hand_over(retuned(self.session, message.settings))
+        if self.queue.settling:
+            if self._settle_timer is not None:
+                self._settle_timer.stop()
+            self._settle_timer = self.set_timer(MODEL_SETTLES_S, self.queue.settled)
         self.queue.kick()
 
     def on_profile_saved(self, message: ProfileSaved) -> None:

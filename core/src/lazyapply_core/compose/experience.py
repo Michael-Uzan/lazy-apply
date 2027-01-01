@@ -26,6 +26,9 @@ MIN_YEARS = 3
 _LEADING = " \n\t,.;:-–—…"
 """What a continuation may open with that must not follow the opening."""
 
+_STORED_OPENING = re.compile(r".+? with \d+\+ years of experience")
+"""``summary_opening``, read back. Nothing else can match it: a model may not write a duration."""
+
 _REWORDED_TAIL = re.compile(r"^with\s+(?:\d+\+?\s+years\s+of\s+)?experience\b", re.IGNORECASE)
 """A duration phrase after a repeated title, with or without the number."""
 
@@ -51,23 +54,6 @@ def opening_for(
     picked = _picked(role, titles, composer=composer, cache=cache)
 
     return _opening_of(picked, profile)
-
-
-def cached_opening_for(
-    role: Role, profile: Profile, *, composer: Composer, cache: TitleCache
-) -> str | None:
-    """``opening_for`` from the cache alone: ``None`` when it would need a model.
-
-    For a menu, which must not spend a call to be drawn.
-    """
-    targets = profile.looking_for
-    if not any(target.years >= MIN_YEARS for target in targets):
-        return ""
-
-    titles = tuple(target.title for target in targets)
-    picked = cache.get(pick_key(role.role_id, titles, model_id=composer.model_id))
-
-    return None if picked is None else _opening_of(picked, profile)
 
 
 def _opening_of(picked: PickedTitle, profile: Profile) -> str:
@@ -126,6 +112,19 @@ def _picked(
 def summary_opening(title: str, years: int) -> str:
     """The words the summary starts with."""
     return f"{title} with {years}+ years of experience"
+
+
+def stored_opening(summary: str) -> str:
+    """The opening a stored ``summary`` starts with, or ``""``.
+
+    Read from the words themselves, so a later change of model or of the profile does not
+    touch a CV already written. Review used to look the title up again in the cache, whose key
+    holds the writing model: after a change of model the lookup missed, and another answer
+    replaced the opening while the user was changing something else.
+    """
+    found = _STORED_OPENING.match(summary)
+
+    return found.group() if found else ""
 
 
 def join_summary(opening: str, rest: str) -> str:
