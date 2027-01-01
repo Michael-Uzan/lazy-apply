@@ -5,7 +5,7 @@ Three numbers, against the hand-labelled set in ``core/evals/golden.yaml``:
 - recall@k and MRR: did retrieval find the right evidence, and how far down?
 - agreement: did the model's status match a person's, and in which direction?
 
-Cost: one batched query-embedding request per posting, plus one Haiku call per
+Cost: one batched query-embedding request per posting, plus one judging call per
 posting unless ``--retrieval-only``. Both are fractions of a cent, but the
 flag exists because repeated sweeps add up.
 """

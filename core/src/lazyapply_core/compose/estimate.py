@@ -13,7 +13,7 @@ blind to the cache refuses runs costing a fraction of what it quoted, and
 prints a cold price over a warm run.
 
 Worst case, not a range. Every call is priced as though it filled
-``MAX_OUTPUT_TOKENS``, because a gate wants a bound: the decision it informs
+its cap, room for thinking included, because a gate wants a bound: the decision it informs
 is whether to start. A "typical" figure would need an output-length
 multiplier nobody here has measured, and ``lazyapply cost`` already reports
 what was really spent, from the provider's own token counts.
@@ -43,6 +43,7 @@ from lazyapply_core.compose.keys import position_key
 from lazyapply_core.compose.prompts import POSITION_SYSTEM, SUMMARY_SYSTEM
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role, SelectionPlan
 from lazyapply_core.embed.tokens import estimate_tokens
+from lazyapply_core.models import output_cap
 from lazyapply_core.telemetry.pricing import cost_usd, has_price
 
 
@@ -91,8 +92,7 @@ def estimate_cv_cost(
             without a request. ``None`` prices every position.
 
     The system prompt is counted with each brief because it is sent with each
-    brief -- there is no prompt caching here, every system prompt being well
-    under the 2048-token minimum cacheable prefix on Haiku models.
+    brief -- nothing here asks for prompt caching.
 
     The summary's brief is rendered from no bullets, because the bullets do
     not exist when this runs. That understates one call's input by the length
@@ -117,7 +117,7 @@ def estimate_cv_cost(
 
     calls = len(briefs)
     input_tokens = estimate_tokens(briefs)
-    output_tokens = calls * MAX_OUTPUT_TOKENS
+    output_tokens = calls * output_cap(model, MAX_OUTPUT_TOKENS)
 
     worst_case = (
         cost_usd(model, input_tokens=input_tokens, output_tokens=output_tokens)

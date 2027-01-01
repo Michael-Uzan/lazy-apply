@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from lazyapply_core.config import BadSettings, Settings, load_settings
-from lazyapply_core.models import VERSIONS, ModelJob, accepted, resolve
+from lazyapply_core.models import LOW_EFFORT, VERSIONS, ModelJob, accepted, output_cap, resolve
 from lazyapply_core.telemetry.pricing import price_for
 from stage_fixtures import RaisingClient, ask_stage
 
@@ -37,6 +37,19 @@ def test_anything_else_is_refused_without_being_repeated(text: str) -> None:
     assert str(refused.value) == REFUSAL
 
 
+def test_thinking_gets_its_own_room() -> None:
+    """Catches the cap of an answer left as it was for a version that always thinks: the
+    thinking counts toward it, and the answer would be cut short or never begin."""
+    assert output_cap("claude-opus-5-6", 2000) == 8000
+    assert output_cap("claude-haiku-4-5", 2000) == 2000
+
+
+def test_low_effort_names_have_prices() -> None:
+    """Catches a version made ready to use and not priced, so ``--max-spend`` refuses it."""
+    for version in LOW_EFFORT:
+        assert price_for(version).output_per_million > 0
+
+
 def test_an_exact_name_is_kept() -> None:
     """Catches a table lookup that fails on a version the app does not know yet, which is the
     one reason to write an exact name."""
@@ -44,16 +57,17 @@ def test_an_exact_name_is_kept() -> None:
     assert resolve("claude-opus-9") == "claude-opus-9"
 
 
-def test_the_defaults_are_the_models_shipped_before() -> None:
-    """Catches the move to words changing what a user who chose nothing is answered by, and
-    with it every stored judgment and bullet."""
+def test_the_defaults_are_the_ones_measured() -> None:
+    """Catches a default or a version changed without running the comparison again. What a user
+    who chose nothing is answered by was picked from it: both Haikus failed too often to judge
+    or write. The numbers are in the model settings design, under "Measured"."""
     settings = Settings()
 
     assert [resolve(getattr(settings, job.value)) for job in ModelJob] == [
-        "claude-opus-5",
-        "claude-haiku-4-5",
-        "claude-haiku-4-5",
-        "claude-opus-5",
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+        "claude-sonnet-5-6",
+        "claude-opus-5-6",
     ]
 
 
@@ -74,7 +88,7 @@ def test_each_builder_sends_the_exact_name(job: ModelJob) -> None:
     with pytest.raises(Exception, match="stop here"):
         ask_stage(job, client, settings)
 
-    assert client.calls[0]["model"] == "claude-sonnet-5"
+    assert client.calls[0]["model"] == "claude-sonnet-5-6"
 
 
 def test_a_bad_model_in_settings_json_names_the_setting_and_not_the_value() -> None:

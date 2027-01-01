@@ -17,11 +17,14 @@ from typing import Any
 from pydantic import BaseModel
 
 from lazyapply_core.llm.base import ModelNotFound, ModelUnavailable
-from lazyapply_core.models import LABELS, ModelJob
+from lazyapply_core.models import LABELS, LOW_EFFORT, ModelJob, output_cap
 
 NOT_FOUND = 404
 """The SDK's ``NotFoundError``. The Messages endpoint is always there, so what it does not find
 is the model."""
+
+EFFORT = {"effort": "low"}
+"""What the versions in ``models.LOW_EFFORT`` are asked for, in the SDK's shape."""
 
 
 def ask(
@@ -36,17 +39,21 @@ def ask(
 ) -> Any:
     """The client's answer to one user message, in the shape of ``output_format``.
 
+    ``max_tokens`` is for the answer alone. A version that thinks first gets room for that on top.
+
     Raises:
         ModelUnavailable: if Claude does not offer ``model``. Any other failure is raised as
             the client raised it.
     """
+    extra = {"output_config": EFFORT} if model in LOW_EFFORT else {}
     try:
         return client.messages.parse(
             model=model,
-            max_tokens=max_tokens,
+            max_tokens=output_cap(model, max_tokens),
             system=system,
             messages=[{"role": "user", "content": prompt}],
             output_format=output_format,
+            **extra,
         )
     except Exception as exc:
         if isinstance(exc, ModelNotFound) or getattr(exc, "status_code", None) == NOT_FOUND:

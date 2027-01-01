@@ -59,11 +59,11 @@ from lazyapply_core.compose.schema import (
 from lazyapply_core.domain import Evidence, Move, PositionPlan, Profile, Role
 from lazyapply_core.llm import ask
 from lazyapply_core.llm.base import ModelUnavailable
-from lazyapply_core.models import ModelJob
+from lazyapply_core.models import VERSIONS, ModelJob
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
-DEFAULT_MODEL = "claude-haiku-4-5"
+DEFAULT_MODEL = VERSIONS["sonnet"]
 
 MAX_OUTPUT_TOKENS = 2000
 """One position's bullets, or one summary. Bounded by the position's entry

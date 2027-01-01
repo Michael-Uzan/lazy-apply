@@ -20,6 +20,7 @@ from lazyapply_core.embed.tokens import estimate_tokens
 from lazyapply_core.evaluate.cache import CachingEvaluator
 from lazyapply_core.evaluate.fake import FakeEvaluator
 from lazyapply_core.evaluate.schema import Judgment
+from lazyapply_core.models import VERSIONS
 from lazyapply_core.retrieve.claude import ClaudeExtractor
 from lazyapply_core.retrieve.fake import canned_extractor
 from lazyapply_core.retrieve.prompts import EXTRACTION_SYSTEM, EXTRACTION_USER
@@ -49,7 +50,7 @@ def test_a_reused_extraction_is_logged(tmp_path: Path) -> None:
     extract_role(POSTING, extractor=extractor, cache_dir=tmp_path)
 
     (event,) = log.events
-    assert event.cached and event.model == "claude-opus-5"
+    assert event.cached and event.model == VERSIONS["opus"]
     assert event.output_tokens > 0
     # The schema goes out with every request, so an estimate without it prices
     # well under the input the provider counts.

@@ -210,7 +210,7 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
 
     ``COMPOSITION_MODEL`` is overridden to something ``judgment_model`` is
     not, which is the only way this test can fail on the wrong setting: both
-    default to ``claude-haiku-4-5``, so the command read correctly by
+    default to ``sonnet``, so the command read correctly by
     coincidence and a test against the defaults would prove nothing.
 
     The key is recomputed rather than compared across two runs -- two runs of
@@ -289,7 +289,7 @@ def test_plan_and_cv_agree_on_the_key_when_a_word_is_set(
     monkeypatch.setenv("COMPOSITION_MODEL", composer.model_id)
     by_name = runner.invoke(app, args)
 
-    assert composer.model_id == "claude-sonnet-5"
+    assert composer.model_id == "claude-sonnet-5-6"
     assert _plan_key(by_word.stdout) == _plan_key(by_name.stdout)
 
 

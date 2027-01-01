@@ -46,12 +46,22 @@ LABELS: Mapping[ModelJob, str] = MappingProxyType(
 
 VERSIONS: Mapping[str, str] = MappingProxyType(
     {
-        "haiku": "claude-haiku-4-5",
-        "sonnet": "claude-sonnet-5",
-        "opus": "claude-opus-5",
+        "haiku": "claude-haiku-5-5",
+        "sonnet": "claude-sonnet-5-6",
+        "opus": "claude-opus-5-6",
     }
 )
 """The version each word means, lightest first: the order the Settings row steps through."""
+
+LOW_EFFORT = frozenset({"claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"})
+"""The versions asked for low effort. They think before they answer, whether or not ``claude -p``
+is told not to, and each job here is one short structured answer. An exact name that is not here
+is sent no effort, because some versions, Haiku 4.5 among them, refuse a request that names one."""
+
+THINKING_ROOM = 6000
+"""Tokens added to the cap of an answer for those versions, since thinking counts toward it. The
+longest answer measured was 3,855 tokens, by Haiku 5.5 on a CV, where the cap is the smallest:
+with this room it fills under half of it."""
 
 _EXACT_NAME = re.compile(r"claude-[a-z0-9][a-z0-9.\-]*")
 """A full model name. No spaces, because the name becomes an argument of ``claude``."""
@@ -75,6 +85,11 @@ def accepted(text: str) -> str:
 def resolve(value: str) -> str:
     """The exact name to send for a setting's value."""
     return VERSIONS.get(value, value)
+
+
+def output_cap(model: str, answer: int) -> int:
+    """The most ``model`` may write, thinking included, when its answer needs ``answer`` tokens."""
+    return answer + THINKING_ROOM if model in LOW_EFFORT else answer
 
 
 def reading_tag(value: str) -> str:

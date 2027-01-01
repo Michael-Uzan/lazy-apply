@@ -223,14 +223,16 @@ class Settings(BaseSettings):
 
     # --- Models -------------------------------------------------------------
     # Split by leverage: extraction runs once per role and is cached forever,
-    # so it gets the expensive model. Judgment runs on every check.
+    # so it gets the strongest model. Judgment and writing run far more often and
+    # had the lightest one, until a comparison found both Haikus failing at least a
+    # third of the time there, and Sonnet never.
     # Each Claude setting is a word or an exact name; ``models.resolve`` gives
     # the name to send.
     extraction_model: str = "opus"
-    judgment_model: str = "haiku"
+    judgment_model: str = "sonnet"
     embedding_model: str = "voyage-4-lite"
 
-    composition_model: str = "haiku"
+    composition_model: str = "sonnet"
     """Writes the CV's bullets and summary, and makes the changes asked for on
     Review, so a CV keeps one voice.
 
@@ -243,7 +245,7 @@ class Settings(BaseSettings):
     polish_model: str = "opus"
     """Turns the owner's notes about one story into its paragraph.
 
-    Not the cheap one: it runs a few times per story, and every later verdict and bullet stands
+    The strongest one: it runs a few times per story, and every later verdict and bullet stands
     on the result.
     """
 

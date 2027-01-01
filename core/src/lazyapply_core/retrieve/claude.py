@@ -13,7 +13,7 @@ from typing import Any
 from lazyapply_core.embed.tokens import estimate_tokens, schema_text
 from lazyapply_core.llm import ask
 from lazyapply_core.llm.base import ModelUnavailable
-from lazyapply_core.models import ModelJob, reading_tag
+from lazyapply_core.models import VERSIONS, ModelJob, reading_tag
 from lazyapply_core.retrieve.base import ExtractionError
 from lazyapply_core.retrieve.prompts import EXTRACTION_SYSTEM, EXTRACTION_USER
 from lazyapply_core.retrieve.schema import ExtractedRole
@@ -21,7 +21,7 @@ from lazyapply_core.telemetry import Run
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
-DEFAULT_MODEL = "claude-opus-5"
+DEFAULT_MODEL = VERSIONS["opus"]
 
 MAX_OUTPUT_TOKENS = 8000
 """Headroom for a long posting: 12 requirements with restated text and ids.

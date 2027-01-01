@@ -10,7 +10,7 @@
 #              the agreement metric exists to check.
 #
 #   status:    what a person would answer: strong / partial / none. Compared
-#              against claude-haiku-4-5's answer by `lazyapply eval`.
+#              against the judging model's answer by `lazyapply eval`.
 #
 # This file is the only thing in the project that cannot be regenerated.
 # Everything else -- embeddings, extractions, reports -- is derived.

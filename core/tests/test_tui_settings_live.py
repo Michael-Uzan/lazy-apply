@@ -17,6 +17,7 @@ from textual.widgets import TextArea
 
 from dashboard_fixtures import BAD, STRONG, Harness, Held, paste
 from lazyapply_core.domain import JobState, Mode, Move
+from lazyapply_core.models import VERSIONS
 from lazyapply_core.preferences import change
 from lazyapply_core.service import with_models
 from lazyapply_core.settings_file import OFFERED
@@ -264,12 +265,12 @@ def test_a_changed_model_reaches_the_next_session(seeded_cache: Path) -> None:
     """Catches ``retuned`` swapping the thresholds alone, as it did: the screen would show the
     new model and every call would go to the old one until a restart."""
     session = over(object(), Harness(seeded_cache).session)
-    settings = session.settings.model_copy(update={"composition_model": "sonnet"})
+    settings = session.settings.model_copy(update={"composition_model": "opus"})
 
     fresh = retuned(session, settings)
 
-    assert session.deps.composer.model_id == "claude-haiku-4-5"
-    assert fresh.deps.composer.model_id == "claude-sonnet-5"
+    assert session.deps.composer.model_id == VERSIONS["sonnet"]
+    assert fresh.deps.composer.model_id == VERSIONS["opus"]
 
 
 def test_changing_a_model_reloads_nothing(seeded_cache: Path) -> None:
@@ -303,7 +304,7 @@ def test_a_backend_edited_meanwhile_is_not_picked_up(seeded_cache: Path) -> None
     client = object()
     session = over(client, Harness(seeded_cache).session)
     settings = session.settings.model_copy(
-        update={"composition_model": "sonnet", "model_backend": "api", "anthropic_api_key": "made"}
+        update={"composition_model": "opus", "model_backend": "api", "anthropic_api_key": "made"}
     )
 
     fresh = retuned(session, settings)
@@ -315,7 +316,7 @@ def test_a_backend_edited_meanwhile_is_not_picked_up(seeded_cache: Path) -> None
 def test_the_fakes_stay_the_fakes(seeded_cache: Path) -> None:
     """Catches a ``--fake`` run that calls Claude after a model is changed in it."""
     session = Harness(seeded_cache).session
-    settings = session.settings.model_copy(update={"composition_model": "sonnet"})
+    settings = session.settings.model_copy(update={"composition_model": "opus"})
 
     fresh = retuned(session, settings)
 
@@ -350,4 +351,4 @@ def test_an_open_polish_screen_asks_the_new_model(seeded_cache: Path) -> None:
 
     drive(scenario)
     asked = [call["model"] for call in client.messages.calls]
-    assert asked == ["claude-opus-5", "claude-sonnet-5"]
+    assert asked == [VERSIONS["opus"], VERSIONS["sonnet"]]

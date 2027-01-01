@@ -20,8 +20,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-CHECKED = "2026-11-19"
-"""When these were last read from the providers' pricing pages."""
+CHECKED = "2027-01-01"
+"""When the Claude prices were last read from the pricing page."""
 
 FREE_MODELS = frozenset({"fake"})
 """The offline fakes. They make no request, so they must not show up as spend."""
@@ -46,13 +46,18 @@ PRICES: dict[str, Price] = {
     "claude-opus-5": Price(5.0, 25.0, CHECKED),
     "claude-sonnet-5": Price(2.0, 10.0, CHECKED),
     "claude-haiku-4-5": Price(1.0, 5.0, CHECKED),
+    "claude-opus-5-6": Price(4.0, 20.0, CHECKED),
+    "claude-sonnet-5-6": Price(2.0, 10.0, CHECKED),
+    # For a prompt up to 100,000 tokens. Past that it is five times as much, and no prompt here
+    # comes near: a posting and the evidence found for it are a few thousand.
+    "claude-haiku-5-5": Price(0.10, 0.50, CHECKED),
     # docs.voyageai.com/docs/pricing -- embeddings produce no output tokens,
     # so the output price is zero rather than absent, keeping the arithmetic
     # uniform across providers.
     "voyage-4-lite": Price(0.02, 0.0, "2026-12-28"),
     # No longer called. Kept because the usage log still holds its lines, and the
     # report prices every line it reads.
-    "voyage-3-lite": Price(0.02, 0.0, CHECKED),
+    "voyage-3-lite": Price(0.02, 0.0, "2026-11-19"),
 }
 
 

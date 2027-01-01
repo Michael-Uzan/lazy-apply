@@ -379,10 +379,10 @@ def test_the_help_names_the_version_in_use(home: Path, seeded_cache: Path) -> No
 
     async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
         await go_to(pilot, "judgment_model")
-        assert f"default haiku. Now: {VERSIONS['haiku']}." in screen.help_text()
+        assert f"default sonnet. Now: {VERSIONS['sonnet']}." in screen.help_text()
         await pilot.press("enter")
         await pilot.pause()
-        assert f"default haiku. Now: {VERSIONS['sonnet']}." in screen.help_text()
+        assert f"default sonnet. Now: {VERSIONS['opus']}." in screen.help_text()
         screen.select("max_revisions")
         assert "Now:" not in screen.help_text()
 

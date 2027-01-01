@@ -15,6 +15,7 @@ from typing import Any
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import estimate_cv_cost
 from lazyapply_core.compose.keys import position_key
+from lazyapply_core.models import output_cap
 
 MODEL = "claude-haiku-4-5"
 
@@ -62,6 +63,21 @@ class TestTheArithmetic:
         estimate = run(content_fixtures)
 
         assert estimate.output_tokens == estimate.calls * MAX_OUTPUT_TOKENS
+
+    def test_the_estimate_counts_the_room_for_thinking(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a bound under what a call may really write: a version that
+        always thinks has a higher cap, and ``--max-spend`` would let through
+        a run that can cost more than the limit."""
+        from lazyapply_core.compose.claude import MAX_OUTPUT_TOKENS
+
+        estimate = run(content_fixtures, model="claude-haiku-5-5")
+
+        assert estimate.output_tokens == estimate.calls * output_cap(
+            "claude-haiku-5-5", MAX_OUTPUT_TOKENS
+        )
+        assert estimate.output_tokens > run(content_fixtures).output_tokens
 
     def test_a_longer_plan_costs_more(self, content_fixtures: dict[str, Any]) -> None:
         """Catches an estimate that ignores the brief and charges a constant

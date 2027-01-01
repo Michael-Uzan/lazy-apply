@@ -18,7 +18,7 @@ in `~/LazyApply`. There is no API and no web app.
 
 Python 3.12 · uv workspace · pydantic v2 + pydantic-settings · LangGraph · typer ·
 In-memory vector search, Qdrant server optional · Voyage `voyage-4-lite` (embeddings) · Claude (by default `opus` reads postings
-and polishes, `haiku` judges and writes), called through `claude -p` by default or the
+and polishes, `sonnet` judges and writes), called through `claude -p` by default or the
 Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · Textual (TUI) · pytest · ruff · mypy (strict)
 
 ## Structure

@@ -19,11 +19,11 @@ from lazyapply_core.evaluate.render import render_facts, render_pack
 from lazyapply_core.evaluate.schema import Judgment
 from lazyapply_core.llm import ask
 from lazyapply_core.llm.base import ModelUnavailable
-from lazyapply_core.models import ModelJob
+from lazyapply_core.models import VERSIONS, ModelJob
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
-DEFAULT_MODEL = "claude-haiku-4-5"
+DEFAULT_MODEL = VERSIONS["sonnet"]
 
 MAX_OUTPUT_TOKENS = 4000
 """One status, a few ids and one sentence per requirement. Smaller than

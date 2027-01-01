@@ -32,7 +32,8 @@ discovered on the way.
 Thinking is switched off through the environment, because the CLI has no flag
 for it. Left on -- the CLI's default -- the first real CV run wrote 34,290
 output tokens over 12 calls and took 265 s, and the two backends no longer
-answered one cached question the same way: the SDK path never thinks.
+answered one cached question the same way. Opus 5.6 and Haiku 5.5 think all the
+same, so the newer versions are asked for low effort instead (``models.LOW_EFFORT``).
 """
 
 from __future__ import annotations
@@ -64,8 +65,8 @@ about half a second, but each ``claude`` start already costs a second or two,
 so a shorter wait buys nothing."""
 
 CLI_ENV: Mapping[str, str] = {"MAX_THINKING_TOKENS": "0"}
-"""Added to the environment of every ``claude`` run: no extended thinking,
-matching the SDK path, which never asks for it."""
+"""Added to the environment of every ``claude`` run: no extended thinking, on the versions that
+obey it."""
 
 STRIPPED_ENV = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 """Removed from the environment ``claude`` inherits. Claude Code prefers an
@@ -197,16 +198,20 @@ class _Messages:
         system: str,
         messages: list[dict[str, str]],
         output_format: type[BaseModel],
+        output_config: Mapping[str, str] | None = None,
     ) -> ClaudeCodeResponse:
         """One structured answer, retried on transient failure.
 
         ``max_tokens`` is accepted for the SDK's signature and ignored: the CLI
-        has no flag for it.
+        has no flag for it. Of ``output_config`` only the effort is read.
         """
         if len(messages) != 1 or messages[0].get("role") != "user":
             raise ClaudeCodeError("claude -p takes exactly one user message")
 
         argv = self._argv(model=model, system=system, output_format=output_format)
+        effort = (output_config or {}).get("effort")
+        if effort is not None:
+            argv += ["--effort", effort]
         stdin = messages[0]["content"]
 
         for attempt in range(self.max_retries + 1):

@@ -149,6 +149,42 @@ needed. The CLI prints the sentence and stops. Polish and Review show it where t
 Slice 3 uses the subscription, and Voyage for the searches. A check on the API path costs real money and needs the
 owner's key, so it is asked for at that gate. Until it has run, the README does not claim the API path is tested.
 
+## Measured
+
+On 2027-01-01, on `data/example`, through `claude -p` on a subscription. Dollars are list price for the tokens used;
+a subscription pays nothing per call. The newer versions (5.6, and Haiku 5.5) were asked for low effort.
+
+| Job | Model | Finished | Output tokens in one call | Seconds a call | List price |
+|---|---|---|---|---|---|
+| Read a posting | Opus 5 | 2 of 2 | 679-734 | 8.5-9.1 | $0.03 |
+| | Opus 5.6 | 2 of 2 | 630-678 | 6.2-9.5 | $0.02-0.04 |
+| | Sonnet 5.6 | 2 of 2 | 542-639 | 4.8-5.1 | $0.01-0.02 |
+| Judge the evidence | Haiku 4.5 | 8 of 12 | up to 3,107 | up to 33.8 | $0.03 |
+| | Haiku 5.5 | 7 of 12 | up to 2,128 | up to 8.3 | $0.001 |
+| | Sonnet 5 | 6 of 8 | 779-1,638 | 7.0-13.8 | not taken |
+| | Sonnet 5.6 | 12 of 12 | up to 1,349 | up to 8.4 | $0.02 |
+| Write the CV | Haiku 4.5 | 3 of 5 | up to 1,137 | up to 15.0 | $0.02 a CV |
+| | Haiku 5.5 | 3 of 5 | up to 3,855 | up to 16.1 | $0.003-0.005 a CV |
+| | Sonnet 5 | 2 of 2 | up to 537 | up to 5.9 | $0.06 a CV |
+| | Sonnet 5.6 | 5 of 5 | up to 631 | up to 6.9 | $0.05 a CV |
+| Polish a story | Opus 5 | 2 of 2 | 556-583 | 7.9-9.4 | $0.03 |
+| | Opus 5.6 | 2 of 2 | 506-518 | 5.7-6.5 | $0.02 |
+| | Sonnet 5.6 | 2 of 2 | 463-476 | 4.3 | $0.01 |
+
+- **Judging** is counted in single asks, half on the posting that fits and half on the one that does not. Haiku 4.5,
+  the default today, gave no usable answer in 4 of 6 asks on the posting that does not fit. Haiku 5.5 called a
+  requirement strong and cited nothing in 5 of 6 asks on the one that fits; at medium effort, in 4 of 6. The app asks
+  once more after that mistake, and not after a missing answer.
+- **`lazyapply eval`**, twice each: Sonnet 5.6 finished both, agreeing with 11 of 11 and 9 of 10 labels, both verdicts
+  right. Haiku 5.5 finished one, with the same scores. Haiku 4.5 finished neither, so it has no score.
+- **Writing** was judged by Sonnet 5.6 throughout, so only the writer changed. The Haiku runs that failed had no
+  answer, or a claim the evidence does not make ("at scale", "production"), which the checks refused.
+- **Room for thinking** is 6,000 tokens: the longest answer, 3,855, is under half of the smallest cap with it.
+- **Time**: no newer version took over 17 seconds. Haiku 4.5 took 33.8 once, against a timeout of 60.
+
+Not measured: the API path, real postings and real evidence, effort above low for anything but Haiku 5.5 judging, and
+Opus for judging or writing. The runs are few, so they show what fails often and not small differences.
+
 ## Tests
 
 Offline, with the existing fakes. The ones that matter most:
