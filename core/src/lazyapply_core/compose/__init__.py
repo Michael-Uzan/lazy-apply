@@ -11,6 +11,7 @@ from typing import Any
 
 from lazyapply_core.compose.base import Composer
 from lazyapply_core.config import Settings
+from lazyapply_core.models import resolve
 from lazyapply_core.telemetry import Run
 
 __all__ = ["build_composer"]
@@ -47,7 +48,7 @@ def build_composer(
     context = run or Run.off("cv")
     return ClaudeComposer(
         client=client if client is not None else build_client(settings),
-        model=settings.composition_model,
+        model=resolve(settings.composition_model),
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,

@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from lazyapply_core.cli import app
 from lazyapply_core.cli._shared import current_month
+from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.keys import plan_key
 from lazyapply_core.compose.pipeline import plan_for
 from lazyapply_core.config import REPO_ROOT, load_settings
@@ -266,6 +267,30 @@ def test_the_printed_plan_key_identifies_the_composer_not_the_fit_evaluator(
     )
 
     assert _plan_key(result.stdout) == expected
+
+
+def test_plan_and_cv_agree_on_the_key_when_a_word_is_set(
+    seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches ``plan`` folding in the word where ``cv`` folds in the exact name: it would
+    print a key no CV was ever stored under."""
+    args = [
+        "plan",
+        str(EXAMPLE / "roles/strong-match.txt"),
+        "--data-dir",
+        str(EXAMPLE),
+        "--cache-dir",
+        str(seeded_cache),
+        "--fake",
+    ]
+    monkeypatch.setenv("COMPOSITION_MODEL", "sonnet")
+    composer = build_composer(load_settings(EXAMPLE, seeded_cache), client=object())
+    by_word = runner.invoke(app, args)
+    monkeypatch.setenv("COMPOSITION_MODEL", composer.model_id)
+    by_name = runner.invoke(app, args)
+
+    assert composer.model_id == "claude-sonnet-5"
+    assert _plan_key(by_word.stdout) == _plan_key(by_name.stdout)
 
 
 def test_importing_the_cli_does_not_import_weasyprint(tmp_path: Path) -> None:

@@ -150,3 +150,23 @@ class TestRun:
         run.telemetry.record(usage())
 
         assert settings.usage_log.is_file()
+
+
+class TestAModelWithNoPrice:
+    """An exact name from ``.env`` may be newer than the price table."""
+
+    def test_recording_it_does_not_raise(self, tmp_path: Path) -> None:
+        """Catches the price looked up while a call is being recorded: the answer had arrived
+        and been paid for, and the command died on the bookkeeping."""
+        log = tmp_path / "usage.jsonl"
+
+        JsonlTelemetry(log).record(usage(model="claude-opus-9"))
+
+        assert json.loads(log.read_text())["cost_usd"] is None
+        (event,) = read_usage(log)
+        assert (event.priced, event.cost_usd) == (False, 0.0)
+
+    def test_the_fakes_and_the_known_ones_are_priced(self) -> None:
+        """Catches the fakes, which are free, reported as having no known price."""
+        assert usage().priced
+        assert usage(model="fake").priced

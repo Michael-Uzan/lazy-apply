@@ -6,10 +6,17 @@ requirement's restated text becomes a retrieval query. It therefore runs on
 the expensive model, and runs once per posting -- results are cached forever
 by a hash of the role text.
 
-The key names the posting and not who read it, so a fake's canned answer must
-not be stored: ``--fake`` on a new posting used to leave one behind, and the
-next real run judged the candidate against it. Reading stays on either way,
-because offline runs rely on the committed real extractions.
+Beside the hash the file's name says which kind of model read the posting, so
+another choice on Settings reads it again and going back costs nothing. It did
+not once, and the choice was ignored for every posting already read. A name
+with no such word was read by ``opus``, the only reader there was then; giving
+it one too would have thrown those readings away, the committed ones in
+``data/example`` among them.
+
+A fake has no kind of its own, so its canned answer must not be stored:
+``--fake`` on a new posting used to leave one behind, and the next real run
+judged the candidate against it. Reading stays on either way, because offline
+runs rely on the committed real extractions.
 """
 
 from __future__ import annotations
@@ -40,7 +47,8 @@ def extract_role(
     # Hashed after whitespace normalization, so reflowing a pasted posting
     # does not pay for a second extraction.
     role_id = content_hash(role_text)
-    path = cache_dir / f"{role_id}.json"
+    tag = f"-{extractor.cache_tag}" if extractor.cache_tag else ""
+    path = cache_dir / f"{role_id}{tag}.json"
 
     extracted = _read_cache(path)
     if extracted is None:

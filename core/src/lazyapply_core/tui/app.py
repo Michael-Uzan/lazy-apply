@@ -261,7 +261,8 @@ class LazyApplyApp(App[None]):
                 | ReviewScreen
                 | SettingsScreen
                 | FitResultScreen
-                | FailedScreen,
+                | FailedScreen
+                | PolishScreen,
             ):
                 screen.use(session)
         self.refresh_bars()

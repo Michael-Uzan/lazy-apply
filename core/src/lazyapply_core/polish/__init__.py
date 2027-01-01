@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from lazyapply_core.config import Settings
+from lazyapply_core.models import resolve
 from lazyapply_core.polish.base import Polisher, PolishError
 from lazyapply_core.telemetry import Run
 
@@ -33,7 +34,7 @@ def build_polisher(
 
     return ClaudePolisher(
         client=client if client is not None else build_client(settings),
-        model=settings.polish_model,
+        model=resolve(settings.polish_model),
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,

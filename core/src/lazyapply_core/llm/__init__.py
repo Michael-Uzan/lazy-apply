@@ -1,9 +1,9 @@
 """Who answers a model call: the Anthropic SDK with an API key, or ``claude -p``.
 
-The extractor, the judge and the composer each make one kind of call,
-``client.messages.parse(...)``, and read ``.parsed_output`` and ``.usage``
-off the answer. Everything here produces an object that answers that call,
-so those three modules never learn which backend they are talking to.
+The extractor, the judge, the composer and the polisher each make one kind
+of call, through ``ask``, and read ``.parsed_output`` and ``.usage`` off the
+answer. Every client here answers that call, so those four modules never
+learn which backend they are talking to.
 """
 
 from __future__ import annotations
@@ -12,6 +12,9 @@ from typing import Any
 
 from lazyapply_core.config import Settings
 from lazyapply_core.home import env_file, shown
+from lazyapply_core.llm.asking import ask
+
+__all__ = ["ask", "build_client", "no_key"]
 
 
 def no_key(settings: Settings) -> str | None:

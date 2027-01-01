@@ -2,9 +2,14 @@
 
 The risk in this module is not the multiplication -- it is a stale or invented
 number. So every entry records the date it was checked against Anthropic's and
-Voyage's own pricing pages, and an unrecognised model raises instead of
-costing nothing. A cost report that quietly under-reports is worse than one
-that refuses to guess.
+Voyage's own pricing pages, and an unrecognised model raises here instead of
+costing nothing: a report that quietly under-reports is worse than one that
+refuses to guess.
+
+The raise used to reach the user, on purpose. That was wrong once a model could
+be named in ``.env``: the answer had arrived, and the command died on recording
+it. So a caller asks ``has_price`` first and says "no price", which is no guess
+either.
 
 Output tokens cost five times input on every Claude model here. That ratio is
 why the extraction prompt asks for 5-12 requirements rather than an
@@ -51,13 +56,17 @@ PRICES: dict[str, Price] = {
 }
 
 
+def has_price(model: str) -> bool:
+    """Whether a call to ``model`` can be priced. The fakes can: they are free."""
+    return model in FREE_MODELS or model in PRICES
+
+
 def price_for(model: str) -> Price:
     """Look up a model's published price.
 
     Raises:
-        UnknownModelError: if the model is not in the table. Changing a model
-            in config without adding its price should break the cost report
-            loudly, not shift it silently.
+        UnknownModelError: if the model is not in the table. Ask ``has_price``
+            first where that may happen.
     """
     try:
         return PRICES[model]

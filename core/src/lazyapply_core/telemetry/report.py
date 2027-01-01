@@ -34,6 +34,9 @@ class Group:
     output_tokens: int
     total_usd: float
 
+    unpriced_calls: int
+    """Requests to a model with no known price, which ``total_usd`` leaves out."""
+
     median_latency_ms: int
     """Median of one call. The right number for a model."""
 
@@ -76,6 +79,9 @@ class Summary:
     first: datetime | None
     last: datetime | None
 
+    unpriced_calls: int = 0
+    """Requests to a model with no known price, which ``total_usd`` leaves out."""
+
     subscription_usd: float = 0.0
     """The part of ``total_usd`` answered by ``claude -p``: list-price
     equivalent, not billed. Kept inside the total because ``--max-spend``
@@ -101,12 +107,20 @@ def summarise(events: Sequence[Usage]) -> Summary:
         by_model=_group(billed or events, lambda e: e.model),
         first=min(e.at for e in events),
         last=max(e.at for e in events),
+        unpriced_calls=_unpriced(billed),
         subscription_usd=sum(e.cost_usd for e in billed if e.provider == CLAUDE_CODE),
     )
 
 
+def _unpriced(events: Sequence[Usage]) -> int:
+    return sum(not event.priced and not event.cached for event in events)
+
+
 def _list_price(event: Usage) -> float:
-    """What a cache hit would have cost had it been a real request."""
+    """What a cache hit would have cost had it been a real request. Zero if nobody knows."""
+    if not event.priced:
+        return 0.0
+
     return cost_usd(event.model, input_tokens=event.input_tokens, output_tokens=event.output_tokens)
 
 
@@ -131,6 +145,7 @@ def _group(events: Sequence[Usage], key: Callable[[Usage], str]) -> tuple[Group,
             input_tokens=sum(e.input_tokens for e in bucket),
             output_tokens=sum(e.output_tokens for e in bucket),
             total_usd=sum(e.cost_usd for e in bucket),
+            unpriced_calls=_unpriced(bucket),
             median_latency_ms=int(median(e.latency_ms for e in bucket)),
             median_run_ms=_median_run_ms(bucket),
         )

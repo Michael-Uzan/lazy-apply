@@ -8,6 +8,7 @@ tested in ``test_tui_settings.py``.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -17,13 +18,18 @@ from textual.widgets import TextArea
 from dashboard_fixtures import BAD, STRONG, Harness, Held, paste
 from lazyapply_core.domain import JobState, Mode, Move
 from lazyapply_core.preferences import change
+from lazyapply_core.service import with_models
 from lazyapply_core.settings_file import OFFERED
 from lazyapply_core.tui import queue as queue_module
+from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.paste import PasteScreen
+from lazyapply_core.tui.profile.polish_screen import PolishScreen
 from lazyapply_core.tui.review.rows import RowKind
 from lazyapply_core.tui.review.screen import ReviewScreen
-from lazyapply_core.tui.session import retuned
+from lazyapply_core.tui.session import Session, retuned
 from lazyapply_core.tui.settings_screen import SettingsChanged
+from polish_fixtures import until
+from test_claude_polisher import StubClient, _request
 from tui_fixtures import drive
 
 
@@ -239,3 +245,109 @@ def test_an_unusable_output_folder_does_not_hold_back_the_other_settings(
             assert harness.app.session.out_dir == folder / "dana-levi"
 
     drive(scenario)
+
+
+# --- The models ----------------------------------------------------------------
+
+
+def over(client: object, session: Session) -> Session:
+    """``session`` with the real stages in place of the fakes, and ``client`` answering them."""
+    deps = dataclasses.replace(session.deps, fake=False, client=client)
+
+    return dataclasses.replace(session, deps=with_models(deps, session.settings))
+
+
+STAGES = ("extractor", "evaluator", "composer", "polisher")
+
+
+def test_a_changed_model_reaches_the_next_session(seeded_cache: Path) -> None:
+    """Catches ``retuned`` swapping the thresholds alone, as it did: the screen would show the
+    new model and every call would go to the old one until a restart."""
+    session = over(object(), Harness(seeded_cache).session)
+    settings = session.settings.model_copy(update={"composition_model": "sonnet"})
+
+    fresh = retuned(session, settings)
+
+    assert session.deps.composer.model_id == "claude-haiku-4-5"
+    assert fresh.deps.composer.model_id == "claude-sonnet-5"
+
+
+def test_changing_a_model_reloads_nothing(seeded_cache: Path) -> None:
+    """Catches the whole of ``build_deps`` run again: the evidence would be embedded once more
+    for a change that has nothing to do with it."""
+    session = over(object(), Harness(seeded_cache).session)
+    settings = session.settings.model_copy(update={"polish_model": "haiku"})
+
+    fresh = retuned(session, settings)
+
+    for name in ("store", "embedder", "client", "cvs", "bullets", "run"):
+        assert getattr(fresh.deps, name) is getattr(session.deps, name), name
+    assert fresh.evidence is session.evidence
+
+
+def test_another_setting_keeps_the_stages(seeded_cache: Path) -> None:
+    """Catches the stages built again on every keypress on Settings."""
+    session = over(object(), Harness(seeded_cache).session)
+    settings = change("thresholds.min_score", 50, current=session.settings)
+
+    fresh = retuned(session, settings)
+
+    for name in STAGES:
+        assert getattr(fresh.deps, name) is getattr(session.deps, name), name
+
+
+def test_a_backend_edited_meanwhile_is_not_picked_up(seeded_cache: Path) -> None:
+    """Catches a client built from the settings as they are now. A key or ``MODEL_BACKEND``
+    edited in ``.env`` takes a restart, as the key panel says, and a change of model must not
+    start billing a key halfway through."""
+    client = object()
+    session = over(client, Harness(seeded_cache).session)
+    settings = session.settings.model_copy(
+        update={"composition_model": "sonnet", "model_backend": "api", "anthropic_api_key": "made"}
+    )
+
+    fresh = retuned(session, settings)
+
+    assert fresh.deps.client is client
+    assert fresh.deps.composer._client is client  # type: ignore[attr-defined]  # the real one
+
+
+def test_the_fakes_stay_the_fakes(seeded_cache: Path) -> None:
+    """Catches a ``--fake`` run that calls Claude after a model is changed in it."""
+    session = Harness(seeded_cache).session
+    settings = session.settings.model_copy(update={"composition_model": "sonnet"})
+
+    fresh = retuned(session, settings)
+
+    for name in STAGES:
+        assert getattr(fresh.deps, name) is getattr(session.deps, name), name
+
+
+def test_an_open_polish_screen_asks_the_new_model(seeded_cache: Path) -> None:
+    """Catches a polish screen left with what it was opened with: its model is gone, the owner
+    picks another on Settings, comes back, and ``r`` asks the one that is gone again."""
+    harness = Harness(seeded_cache)
+    client = StubClient()
+    harness.session = over(client, harness.session)
+    harness.app = LazyApplyApp(harness.session)
+    app = harness.app
+
+    async def scenario() -> None:
+        async with app.run_test() as pilot:
+            screen = PolishScreen(
+                _request(),
+                background=app.background,
+                deps=harness.session.deps,
+                accept=lambda accepted: None,
+            )
+            await app.push_screen(screen)
+            await until(pilot, lambda: not screen.busy)
+            settings = app.session.settings.model_copy(update={"polish_model": "sonnet"})
+            app.post_message(SettingsChanged(settings))
+            await pilot.pause()
+            await pilot.press("r")
+            await until(pilot, lambda: len(client.messages.calls) == 2 and not screen.busy)
+
+    drive(scenario)
+    asked = [call["model"] for call in client.messages.calls]
+    assert asked == ["claude-opus-5", "claude-sonnet-5"]

@@ -11,8 +11,9 @@ from lazyapply_core.embed.base import EmbeddingError, Vector
 from lazyapply_core.embed.fake import FakeEmbedder
 from lazyapply_core.evaluate import CitationError, EvaluationError
 from lazyapply_core.ingest.parser import ParseError
+from lazyapply_core.models import ModelJob
 from lazyapply_core.retrieve import ExtractionError
-from lazyapply_core.service import USER_ERRORS, build_deps
+from lazyapply_core.service import USER_ERRORS, build_deps, with_models
 from lazyapply_core.telemetry import Run
 
 EXAMPLE = REPO_ROOT / "data/example"
@@ -91,6 +92,25 @@ def test_absent_keys_are_refused_when_used(tmp_path: Path, monkeypatch: pytest.M
     for stage in (deps.extractor, judge, deps.composer, deps.polisher):
         with pytest.raises(ValueError, match=r"^ANTHROPIC_API_KEY is not set; add it to "):
             stage._client.messages.parse()
+
+
+def test_every_stage_is_answered_by_the_one_client(tmp_path: Path) -> None:
+    """Catches a builder left to make a client of its own, which a later change of model could
+    not hand on, and ``with_models`` forgetting one of the four."""
+    settings = _settings(tmp_path)
+    settings = settings.model_copy(
+        update={"voyage_api_key": "pa-made-up", "model_backend": "claude-code"}
+    )
+
+    deps = build_deps(settings, fake=False, run=Run.off(), search=False)
+    new = settings.model_copy(update=dict.fromkeys(ModelJob, "claude-opus-9"))
+    changed = with_models(deps, new)
+
+    for each, model in ((deps, None), (changed, "claude-opus-9")):
+        judge = each.evaluator._inner  # type: ignore[attr-defined]  # under the cache
+        for stage in (each.extractor, judge, each.composer, each.polisher):
+            assert stage._client is deps.client
+            assert model is None or stage._model == model
 
 
 @pytest.mark.parametrize(

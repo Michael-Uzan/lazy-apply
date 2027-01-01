@@ -8,7 +8,7 @@ Two rules hold this together:
 
 - **Cost is written, not derived.** The price at the time of the call is baked
   into the line. A report of what last month cost must not change when a
-  provider changes a price.
+  provider changes a price. A model with no known price has ``null`` there.
 - **A write failure is swallowed.** Telemetry watches; it does not
   participate. Losing a cost line is a nuisance, failing the fit check the
   user actually asked for is not acceptable.
@@ -31,7 +31,10 @@ class JsonlTelemetry:
         self._path = path
 
     def record(self, event: Usage) -> None:
-        line = asdict(event) | {"at": event.at.isoformat(), "cost_usd": event.cost_usd}
+        line = asdict(event) | {
+            "at": event.at.isoformat(),
+            "cost_usd": event.cost_usd if event.priced else None,
+        }
 
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)

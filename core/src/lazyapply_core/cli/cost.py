@@ -41,6 +41,9 @@ def _print_totals(summary: Summary, log: str | object) -> None:
         f"{summary.calls} call(s), {summary.input_tokens:,} in / {summary.output_tokens:,} out"
     )
 
+    if summary.unpriced_calls:
+        typer.echo(f"{summary.unpriced_calls} call(s) with no known price, not in this total")
+
     if summary.subscription_usd:
         typer.echo(
             f"${summary.subscription_usd:.4f} of that on your Claude Code subscription "
@@ -73,7 +76,12 @@ def _print_group(
         latency = group.median_run_ms if per_run_latency else group.median_latency_ms
         typer.echo(
             f"{group.key:<16}{group.runs:>6}"
-            f"{'$' + format(group.total_usd, '.4f'):>10}"
-            f"{'$' + format(group.usd_per_run, '.4f'):>10}"
+            f"{_usd(group, group.total_usd):>10}"
+            f"{_usd(group, group.usd_per_run):>10}"
             f"{format(latency, ',') + 'ms':>13}"
         )
+
+
+def _usd(group: Group, amount: float) -> str:
+    """``amount``, unless no call in the group has a known price: a zero would read as free."""
+    return "no price" if group.unpriced_calls == group.calls else f"${amount:.4f}"

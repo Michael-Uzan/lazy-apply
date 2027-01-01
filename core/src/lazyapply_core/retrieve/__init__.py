@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from lazyapply_core.config import Settings
+from lazyapply_core.models import resolve
 from lazyapply_core.retrieve.base import ExtractionError, Extractor
 from lazyapply_core.retrieve.requirements import extract_role
 from lazyapply_core.telemetry import Run
@@ -33,7 +34,7 @@ def build_extractor(
     context = run or Run.off()
     return ClaudeExtractor(
         client=client if client is not None else build_client(settings),
-        model=settings.extraction_model,
+        model=resolve(settings.extraction_model),
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,

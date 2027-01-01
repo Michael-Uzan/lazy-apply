@@ -14,8 +14,9 @@ service.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 from lazyapply_core.compose import build_composer
 from lazyapply_core.compose.base import Composer, CompositionError
@@ -34,7 +35,7 @@ from lazyapply_core.evaluate import CitationError, EvaluationError, build_evalua
 from lazyapply_core.evaluate.base import Evaluator
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import open_store
-from lazyapply_core.llm import no_key
+from lazyapply_core.llm import build_client, no_key
 from lazyapply_core.llm.refusing import RefusingClient
 from lazyapply_core.polish import PolishError, build_polisher
 from lazyapply_core.polish.base import Polisher
@@ -62,6 +63,9 @@ of text. Anything not in this tuple is a crash worth a traceback."""
 @dataclass(frozen=True)
 class Deps:
     """Everything the service functions call out to."""
+
+    client: Any | None
+    """What answers the four stages' calls to Claude. ``None`` with the fakes."""
 
     embedder: CachedEmbedder
     store: VectorStore
@@ -100,13 +104,16 @@ def build_deps(
     """
     embedder = build_embedder(settings, fake=fake, run=run, absent_ok=absent_ok)
     reason = no_key(settings) if absent_ok and not fake else None
-    client = RefusingClient(reason) if reason is not None else None
+    client: Any | None = None
+    if not fake:
+        client = RefusingClient(reason) if reason is not None else build_client(settings)
     if search:
         store = open_store(settings, embedder=embedder, fake=fake)
     else:
         store = build_store(settings, fake=fake)
 
     return Deps(
+        client=client,
         embedder=embedder,
         store=store,
         extractor=build_extractor(settings, fake=fake, run=run, client=client),
@@ -123,4 +130,24 @@ def build_deps(
         revisions=RevisionCache(settings.revisions_cache),
         run=run,
         fake=fake,
+    )
+
+
+def with_models(deps: Deps, settings: Settings) -> Deps:
+    """``deps`` with the four stages asking the models ``settings`` names.
+
+    The client stays: a backend or a key edited meanwhile takes a restart. So do the store and
+    the embedder, which no Claude model touches. The fakes ask nobody, so they stay as well.
+    """
+    if deps.fake:
+        return deps
+
+    run, client = deps.run, deps.client
+
+    return replace(
+        deps,
+        extractor=build_extractor(settings, run=run, client=client),
+        evaluator=build_evaluator(settings, run=run, client=client),
+        composer=build_composer(settings, run=run, client=client),
+        polisher=build_polisher(settings, run=run, client=client),
     )

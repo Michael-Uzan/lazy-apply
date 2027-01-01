@@ -8,8 +8,10 @@ test records the calls instead of launching Preview.
 
 Settings changed while the app runs give a new session through ``retuned``,
 not a rebuilt one: the evidence is loaded and embedded once per run, and a
-change to a threshold is no reason to do it again. So only what a setting
-decides is replaced, and every other object is the same one.
+change to a threshold or a model is no reason to do it again. So only what a
+setting decides is replaced, and every other object is the same one. The
+stages that ask Claude were left out of that once, so a changed model would
+have shown on the screen and answered nothing until a restart.
 """
 
 from __future__ import annotations
@@ -25,7 +27,8 @@ from lazyapply_core.config import Settings
 from lazyapply_core.domain import Evidence, Job, Profile
 from lazyapply_core.embed.base import EmbeddingError
 from lazyapply_core.jobs.store import JobStore
-from lazyapply_core.service import Deps
+from lazyapply_core.models import chosen
+from lazyapply_core.service import Deps, with_models
 from lazyapply_core.tui.tabs.needs import ALL_THERE, Needs, rechecked
 
 
@@ -83,13 +86,15 @@ def reason_to_wait(error: Exception, needs: Needs) -> str:
 
 
 def retuned(session: Session, settings: Settings) -> Session:
-    """``session`` with ``settings`` in force: the thresholds, the limits and
-    the output folder, and ``claude`` looked for again. Nothing is reloaded, and
-    the folder is not looked at, so a missing drive cannot hold the other
-    settings back.
+    """``session`` with ``settings`` in force: the thresholds, the limits,
+    the models and the output folder, and ``claude`` looked for again. Nothing is
+    reloaded, and the folder is not looked at, so a missing drive cannot hold the
+    other settings back. The stages are built again only when a model changed.
     """
     out_dir = profile_folder(settings, session.profile.profile_id)
     deps = replace(session.deps, thresholds=settings.thresholds, limits=settings.limits)
+    if chosen(settings) != chosen(session.settings):
+        deps = with_models(deps, settings)
 
     return replace(session, settings=settings, deps=deps, out_dir=out_dir, needs=needs_now(session))
 

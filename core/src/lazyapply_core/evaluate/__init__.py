@@ -13,6 +13,7 @@ from lazyapply_core.evaluate.base import EvaluationError, Evaluator
 from lazyapply_core.evaluate.cache import CachingEvaluator
 from lazyapply_core.evaluate.engine import evaluate_fit
 from lazyapply_core.evaluate.verifier import CitationError
+from lazyapply_core.models import resolve
 from lazyapply_core.telemetry import Run
 
 __all__ = [
@@ -49,9 +50,10 @@ def build_evaluator(
     from lazyapply_core.llm import build_client
 
     context = run or Run.off()
+    model = resolve(settings.judgment_model)
     judge = ClaudeEvaluator(
         client=client if client is not None else build_client(settings),
-        model=settings.judgment_model,
+        model=model,
         telemetry=context.telemetry,
         command=context.command,
         run=context.id,
@@ -59,6 +61,4 @@ def build_evaluator(
     if not cached:
         return judge
 
-    return CachingEvaluator(
-        judge, directory=settings.judgments_cache, model_id=settings.judgment_model, run=context
-    )
+    return CachingEvaluator(judge, directory=settings.judgments_cache, model_id=model, run=context)

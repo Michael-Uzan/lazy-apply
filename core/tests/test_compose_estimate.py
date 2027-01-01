@@ -12,12 +12,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import estimate_cv_cost
 from lazyapply_core.compose.keys import position_key
-from lazyapply_core.telemetry.pricing import UnknownModelError
 
 MODEL = "claude-haiku-4-5"
 
@@ -100,13 +97,14 @@ class TestTheArithmetic:
 
 
 class TestUnknownModels:
-    def test_an_unpriced_model_raises(self, content_fixtures: dict[str, Any]) -> None:
-        """Catches an estimate that treats an unknown model as free. The cost
-        report already refuses to guess; a spend gate that silently prices a
-        newly-configured model at $0 would wave through exactly the run worth
-        stopping."""
-        with pytest.raises(UnknownModelError):
-            run(content_fixtures, model="claude-not-a-real-model")
+    def test_an_unpriced_model_has_no_worst_case(self, content_fixtures: dict[str, Any]) -> None:
+        """Catches an estimate that treats an unknown model as free, or that
+        raises and so stops a CV nobody set a limit on. ``compose_cv`` refuses
+        a limit it cannot check; see ``test_compose_repair``."""
+        estimate = run(content_fixtures, model="claude-not-a-real-model")
+
+        assert estimate.worst_case_usd is None
+        assert estimate.summary() == f"{estimate.calls} calls, no known price"
 
     def test_the_fake_composer_costs_nothing(self, content_fixtures: dict[str, Any]) -> None:
         """``fake`` is in FREE_MODELS because it makes no request. Catches an

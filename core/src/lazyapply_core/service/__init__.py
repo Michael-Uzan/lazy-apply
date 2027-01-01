@@ -12,7 +12,7 @@ from lazyapply_core.service.application import (
     folder_name,
     pdf_file_name,
 )
-from lazyapply_core.service.deps import USER_ERRORS, Deps, build_deps
+from lazyapply_core.service.deps import USER_ERRORS, Deps, build_deps, with_models
 from lazyapply_core.service.fit import FitCheck, check_fit
 from lazyapply_core.service.generate import generate_cv
 from lazyapply_core.service.moves import Moves, TargetMoves, available_moves
@@ -42,4 +42,5 @@ __all__ = [
     "redo_cv",
     "revise_cv",
     "undo_cv",
+    "with_models",
 ]

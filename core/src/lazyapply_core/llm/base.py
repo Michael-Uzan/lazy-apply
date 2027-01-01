@@ -31,6 +31,17 @@ class UsageLimitError(ClaudeCodeError):
     exception's ``__cause__`` chain."""
 
 
+class ModelNotFound(ClaudeCodeError):
+    """``claude -p`` was asked for a model that is not offered: retired, or not in the plan."""
+
+
+class ModelUnavailable(Exception):
+    """Claude does not offer the model a job is set to, on either backend.
+
+    The message is for the user, and names the setting to change. The stage errors wrap it, so
+    a caller looks for it along the exception's ``__cause__`` chain, as for ``UsageLimitError``."""
+
+
 @dataclass(frozen=True)
 class RunResult:
     """What one finished run of the binary printed, and how it exited."""

@@ -10,8 +10,9 @@ from lazyapply_core.retrieve.schema import ExtractedRole
 
 
 class FakeExtractor:
-    def __init__(self, result: ExtractedRole) -> None:
+    def __init__(self, result: ExtractedRole, *, cache_tag: str = "") -> None:
         self._result = result
+        self.cache_tag = cache_tag
         self.calls = 0
 
     def extract(self, role_text: str) -> ExtractedRole:

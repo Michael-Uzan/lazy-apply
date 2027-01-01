@@ -61,6 +61,7 @@ from lazyapply_core.evaluate import CitationError, EvaluationError, build_evalua
 from lazyapply_core.ingest.parser import ParseError
 from lazyapply_core.ingest.pipeline import open_store
 from lazyapply_core.ingest.profile import load_profile, profile_id_for, profile_version
+from lazyapply_core.models import resolve
 from lazyapply_core.retrieve import ExtractionError, build_extractor, extract_role
 from lazyapply_core.retrieve.retriever import build_pack
 from lazyapply_core.telemetry import Run
@@ -153,7 +154,7 @@ def eval_(
 
     print_retrieval(retrieval)
     if matching:
-        print_matching(matching, settings.judgment_model)
+        print_matching(matching, resolve(settings.judgment_model))
     print_margins(margins, settings)
 
 
@@ -193,7 +194,7 @@ def _eval_cv(
     ) as exc:
         raise abort(f"{exc}{_drift_hint(fake)}") from exc
 
-    print_cv(metrics, settings.composition_model if real else "fake composer")
+    print_cv(metrics, resolve(settings.composition_model) if real else "fake composer")
     print_revisions(revisions)
 
 

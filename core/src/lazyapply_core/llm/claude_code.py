@@ -49,7 +49,13 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from lazyapply_core.llm.base import ClaudeCodeError, Runner, RunResult, UsageLimitError
+from lazyapply_core.llm.base import (
+    ClaudeCodeError,
+    ModelNotFound,
+    Runner,
+    RunResult,
+    UsageLimitError,
+)
 from lazyapply_core.telemetry.providers import CLAUDE_CODE
 
 RETRY_BACKOFF_S = 2.0
@@ -87,9 +93,19 @@ TRANSIENT_STATUSES = frozenset({429})
 """API statuses worth another try, besides any 5xx: rate limits recover. A
 login or a bad model id will not, and retrying them only delays the message."""
 
+MODEL_NOT_FOUND = (404, "not_found_error")
+"""The status and the error type the CLI passes on from the API when the model does not exist.
+Both, because a proxy between them can answer 404 for reasons of its own."""
+
 SCHEMA_GIVE_UP = "error_max_structured_output_retries"
 """The CLI's result when the model never produced output matching the schema.
 A schema miss, not a failure of the CLI, so it is answered like one."""
+
+
+INPUT_COUNTS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+"""The three parts the CLI splits a prompt's tokens into. It caches prompts by itself, and then
+``input_tokens`` alone is 2. Counted at the full price, though the cached parts are billed a
+little above or far below it: close enough for calls that nobody is billed for."""
 
 
 _running: set[subprocess.Popen[str]] = set()
@@ -147,6 +163,8 @@ class ClaudeCodeUsage:
     """Token counts as the CLI reports them, under the SDK's attribute names."""
 
     input_tokens: int
+    """All of the prompt, whether or not it went through the prompt cache."""
+
     output_tokens: int
 
 
@@ -252,6 +270,8 @@ class _Messages:
             if body.get("subtype") == SCHEMA_GIVE_UP:
                 return body  # no structured output, so the caller sees a schema miss
             status = body.get("api_error_status")
+            if (status, body.get("api_error_type")) == MODEL_NOT_FOUND:
+                raise ModelNotFound(message)
             transient = isinstance(status, int) and (status in TRANSIENT_STATUSES or status >= 500)
             raise _Transient(message) if transient else ClaudeCodeError(message)
 
@@ -275,7 +295,7 @@ def _response(body: dict[str, Any], output_format: type[BaseModel]) -> ClaudeCod
 
     usage = body.get("usage") or {}
     counts = ClaudeCodeUsage(
-        input_tokens=int(usage.get("input_tokens") or 0),
+        input_tokens=sum(int(usage.get(name) or 0) for name in INPUT_COUNTS),
         output_tokens=int(usage.get("output_tokens") or 0),
     )
 
