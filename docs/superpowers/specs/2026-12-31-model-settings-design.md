@@ -182,7 +182,11 @@ a subscription pays nothing per call. The newer versions (5.6, and Haiku 5.5) we
 - **Room for thinking** is 6,000 tokens: the longest answer, 3,855, is under half of the smallest cap with it.
 - **Time**: no newer version took over 17 seconds. Haiku 4.5 took 33.8 once, against a timeout of 60.
 
-Not measured: the API path, real postings and real evidence, effort above low for anything but Haiku 5.5 judging, and
+**The API path** ran once with a key and the new defaults: the fitting posting read, judged and written to a one-page
+CV, and one story polished. Every call was accepted, none took over 6 seconds, and it cost $0.09. `--max-spend` put
+the worst case for the writing alone at $0.33.
+
+Not measured: real postings and real evidence, effort above low for anything but Haiku 5.5 judging, and
 Opus for judging or writing. The runs are few, so they show what fails often and not small differences.
 
 ## Tests
