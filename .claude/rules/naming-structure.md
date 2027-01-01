@@ -31,8 +31,9 @@
 
 - A user might tune it → `config.py`.
 - Only one module cares → a module constant beside it, with a docstring.
-- It is a published fact that can go stale (a price, a model id) → `telemetry/pricing.py`, with
-  the date it was checked. An unrecognised model raises rather than costing nothing.
+- It is a published price → `telemetry/pricing.py`, with the date it was checked. A model with no
+  price is reported as such, never as free.
+- It is a Claude version → `models.py`. Settings hold the word, and the code sends `resolve(word)`.
 - It identifies a cached artefact → `compose/keys.py`. Prompt text is hashed into the keys by
   `compose/fingerprints.py`, so a new prompt constant goes in one of its groups (a test fails
   until it does). Bump by hand only what cannot be hashed: `BRIEF_VERSION` /

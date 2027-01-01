@@ -13,6 +13,7 @@ from textual.widgets import Input
 
 from dashboard_fixtures import Harness
 from lazyapply_core import preferences
+from lazyapply_core.models import VERSIONS
 from lazyapply_core.settings_file import OFFERED
 from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.settings_screen import SettingsChanged, SettingsScreen
@@ -241,6 +242,7 @@ def test_a_refused_reset_says_why(home: Path, seeded_cache: Path) -> None:
     [
         ("MAX_POSITIONS", "5", "max_positions"),
         ("DEFAULT_MODE", "quick", "default_mode"),
+        ("COMPOSITION_MODEL", "sonnet", "composition_model"),
         ("THRESHOLDS", '{"min_score": 60}', "thresholds.min_score"),
     ],
 )
@@ -325,7 +327,100 @@ def test_the_help_follows_the_cursor(home: Path, seeded_cache: Path) -> None:
             await pilot.press("down")
 
     on_settings(seeded_cache, scenario)
-    assert warned == ["max_years_back", "max_positions", "min_projects"]
+    assert warned == [
+        "max_years_back",
+        "max_positions",
+        "min_projects",
+        "extraction_model",
+        "judgment_model",
+        "composition_model",
+    ]
+
+
+def test_the_warning_names_who_is_billed(
+    home: Path, seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches the subscription named to someone who pays per call, on the
+    model rows or on the older ones that show the same line."""
+    monkeypatch.setenv("MODEL_BACKEND", "api")
+
+    async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
+        for name in ("max_years_back", "composition_model"):
+            screen.select(name)
+            assert "which is billed to your API key." in screen.help_text()
+            assert "subscription" not in screen.help_text()
+
+    on_settings(seeded_cache, scenario)
+
+
+def test_enter_steps_through_the_models_and_saves(home: Path, seeded_cache: Path) -> None:
+    """Catches a text field for a choice of three, and a step that changes the
+    row and not the file."""
+    steps = []
+
+    async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
+        await go_to(pilot, "extraction_model")
+        assert "opus" in screen.row_text("extraction_model").split()
+        for _ in range(3):
+            await pilot.press("enter")
+            await pilot.pause()
+            assert open_fields(screen) == []
+            word = saved(home)["extraction_model"]
+            assert screen.row_text("extraction_model").split()[-2:] == [word, "changed"]
+            steps.append(word)
+
+    on_settings(seeded_cache, scenario)
+    assert steps == ["haiku", "sonnet", "opus"]
+
+
+def test_the_help_names_the_version_in_use(home: Path, seeded_cache: Path) -> None:
+    """Catches help that names the default's version, whatever is chosen, and
+    a version line on a row that is no model."""
+
+    async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
+        await go_to(pilot, "judgment_model")
+        assert f"default haiku. Now: {VERSIONS['haiku']}." in screen.help_text()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert f"default haiku. Now: {VERSIONS['sonnet']}." in screen.help_text()
+        screen.select("max_revisions")
+        assert "Now:" not in screen.help_text()
+
+    on_settings(seeded_cache, scenario)
+
+
+def test_an_exact_name_from_env_is_shown_and_comes_back(home: Path, seeded_cache: Path) -> None:
+    """Catches an exact name shown as the nearest word, and one lost for good
+    once the row was changed: ``d`` must bring it back."""
+    (home / ".env").write_text("COMPOSITION_MODEL=claude-opus-9\n")
+
+    async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
+        await go_to(pilot, "composition_model")
+        assert screen.row_text("composition_model").split()[-2:] == ["claude-opus-9", ".env"]
+        assert "Now: claude-opus-9." in screen.help_text()
+        await pilot.press("enter")
+        await pilot.pause()
+        assert screen.row_text("composition_model").split()[-2:] == ["haiku", "changed"]
+        await pilot.press("d")
+        await pilot.pause()
+        assert screen.row_text("composition_model").split()[-2:] == ["claude-opus-9", ".env"]
+
+    on_settings(seeded_cache, scenario)
+    assert saved(home) == {}
+
+
+def test_opening_the_tab_does_not_save_an_exact_name(home: Path, seeded_cache: Path) -> None:
+    """Catches a screen that turns what it cannot step to into a word of its
+    own and saves it on a visit."""
+    (home / ".env").write_text("COMPOSITION_MODEL=claude-opus-9\n")
+
+    async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
+        await go_to(pilot, "composition_model")
+        await pilot.press("down", "4", "1")
+        await pilot.pause()
+
+    on_settings(seeded_cache, scenario)
+    assert not (home / "settings.json").exists()
 
 
 def test_a_folder_outside_the_home_warns(home: Path, seeded_cache: Path, tmp_path: Path) -> None:
@@ -435,6 +530,31 @@ def test_the_last_row_is_reached_on_a_small_terminal(home: Path, seeded_cache: P
         assert screen.region.contains_region(screen.query_one("#keys").region)
 
     on_settings(seeded_cache, scenario, size=(80, 24))
+
+
+@pytest.mark.parametrize("backend", ["claude-code", "api"])
+def test_every_row_keeps_its_place_on_a_small_terminal(
+    backend: str, home: Path, seeded_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches the long help of a model row taking the list's lines: at 80 by 24 the
+    row being changed was off the screen, and the keys were cut off. And a scroll done
+    before the longer help has made the list shorter."""
+    monkeypatch.setenv("MODEL_BACKEND", backend)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OUT_DIR", "/CVs" * 20)  # long enough to wrap, so the list must scroll
+    hidden = []
+
+    async def scenario(pilot: Pilot[None], screen: SettingsScreen) -> None:
+        for name in OFFERED:
+            inside = screen.query_one("#rows").region.contains_region(screen.row(name).region)
+            keys = screen.region.contains_region(screen.query_one("#keys").region)
+            if not (inside and keys and screen.row_text(name).startswith("▸")):
+                hidden.append(name)
+            await pilot.press("down")
+            await pilot.pause()
+
+    on_settings(seeded_cache, scenario, size=(80, 24))
+    assert hidden == []
 
 
 def test_a_click_selects_a_row(home: Path, seeded_cache: Path) -> None:

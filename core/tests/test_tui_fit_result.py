@@ -17,6 +17,7 @@ from lazyapply_core.evaluate.cache import CachingEvaluator
 from lazyapply_core.evaluate.fake import OverlapEvaluator
 from lazyapply_core.evaluate.schema import Judgment
 from lazyapply_core.jobs.states import advance, annotate
+from lazyapply_core.settings_file import OFFERED
 from lazyapply_core.tui.app import LazyApplyApp
 from lazyapply_core.tui.failed import FailedScreen
 from lazyapply_core.tui.fit_look import matches_view
@@ -190,7 +191,8 @@ async def _lower_thresholds(pilot: Any) -> None:
     await pilot.press("1")
     await pilot.pause()
     assert isinstance(pilot.app.screen, SettingsScreen)
-    await pilot.press(*["down"] * 6, "enter", "ctrl+a", "ctrl+k", "6", "0", "enter")
+    steps = OFFERED.index("thresholds.generate_at")
+    await pilot.press(*["down"] * steps, "enter", "ctrl+a", "ctrl+k", "6", "0", "enter")
     await pilot.press("down", "enter", "ctrl+a", "ctrl+k", "0", "enter", "4")
     await pilot.pause()
 

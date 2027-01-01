@@ -14,6 +14,10 @@ A folder dragged from Finder arrives as the shell would quote it, with
 backslashes before spaces or in quotes. Saved as is, it names a new folder
 with a backslash in its name; so it is unquoted, but only when it looks
 quoted, which leaves an apostrophe typed into a plain name alone.
+
+A model is stepped through, never typed: three words are quicker to step through than to
+spell, and an exact name belongs in ``.env``. Each row says which version its word means
+today, because the word alone does not.
 """
 
 from __future__ import annotations
@@ -29,6 +33,8 @@ from lazyapply_core.config import COVERAGE_ORDER, Settings, Thresholds, absolute
 from lazyapply_core.domain import Mode
 from lazyapply_core.evaluate.verdict import MUST_HAVE_WEIGHT
 from lazyapply_core.home import home_dir, shown
+from lazyapply_core.models import LABELS as JOB_LABELS
+from lazyapply_core.models import VERSIONS, ModelJob
 
 _MUST = round(100 * MUST_HAVE_WEIGHT)
 """Points of the score that must-haves give, as the help says it."""
@@ -42,6 +48,12 @@ class Item:
     common: str
     rewrites: bool = False
     """A change here can alter a CV's plan, so its next CV may be written again."""
+
+
+def _model(job: ModelJob, help_text: str, *, rewrites: bool = True) -> Item:
+    common = "haiku light on usage · sonnet in between · opus the strongest, heaviest on usage"
+
+    return Item(job.value, JOB_LABELS[job], help_text, common, rewrites)
 
 
 ITEMS: tuple[Item, ...] = (
@@ -84,6 +96,20 @@ ITEMS: tuple[Item, ...] = (
         "After this many, generate the CV again.",
         "10–20 is plenty",
     ),
+    _model(
+        ModelJob.READ,
+        "Lists what a posting asks for. A posting read again may get other requirements, and "
+        "so another verdict.",
+    ),
+    _model(
+        ModelJob.JUDGE,
+        "Compares each requirement with your stories. Another model may change verdicts.",
+    ),
+    _model(
+        ModelJob.WRITE,
+        "Writes the bullets and summary, and makes the changes you ask for on Review.",
+    ),
+    _model(ModelJob.POLISH, "Turns your notes into the story's paragraph.", rewrites=False),
     Item(
         "thresholds.generate_at",
         "Must-haves for a CV",
@@ -112,6 +138,9 @@ ITEMS: tuple[Item, ...] = (
 
 PERCENTAGES = frozenset({"thresholds.generate_at", "thresholds.skip_below"})
 """Kept as a fraction, shown and typed as a percentage."""
+
+MODELS = frozenset(job.value for job in ModelJob)
+"""The rows that pick a model."""
 
 LABELS = {item.name: item.label for item in ITEMS}
 
@@ -143,11 +172,22 @@ def accepts(name: str) -> str:
         return "a full path, or one that starts with ~/"
     if name == "default_mode":
         return "deep or quick"
+    if name in MODELS:
+        *lighter, strongest = VERSIONS
+        return f"{', '.join(lighter)} or {strongest}"
     low, high = _bounds(name)
     if name in PERCENTAGES:
         return f"{shown_value(name, low)} to {shown_value(name, high)}"
 
     return f"{low:g} to {high:g}"
+
+
+def next_model(value: object) -> str:
+    """The word after ``value``, lightest first and round again. An exact name goes to the first."""
+    words = list(VERSIONS)
+    following = words.index(str(value)) + 1 if value in words else 0
+
+    return words[following % len(words)]
 
 
 def parse(name: str, text: str) -> object:

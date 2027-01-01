@@ -17,12 +17,14 @@ from lazyapply_core.domain import (
     Role,
 )
 from lazyapply_core.evaluate.verdict import fit_score
+from lazyapply_core.models import LABELS, VERSIONS, ModelJob
 from lazyapply_core.settings_file import OFFERED
 from lazyapply_core.tui.settings_menu import (
     ITEMS,
     accepts,
     default_text,
     explained,
+    next_model,
     parse,
     shown_value,
 )
@@ -130,6 +132,25 @@ def test_what_is_accepted_and_the_default_come_from_the_fields(_own_home: Path) 
     assert default_text("thresholds.generate_at") == "80%"
     assert default_text("default_mode") == "deep"
     assert default_text("out_dir") == f"{_own_home}/out"
+
+
+def test_the_models_are_stepped_through_lightest_first() -> None:
+    """Catches a step that stops at the end, and one that looks an exact name
+    up in the words and fails: it is in none of them."""
+    assert [next_model(word) for word in ("haiku", "sonnet", "opus")] == ["sonnet", "opus", "haiku"]
+    assert next_model("claude-opus-9") == "haiku"
+
+
+@pytest.mark.parametrize("job", list(ModelJob))
+def test_a_model_row_is_named_as_the_errors_name_it(job: ModelJob) -> None:
+    """Catches a row renamed here alone: "choose another model for ..." would
+    send the user to a row they cannot find. And the words typed twice."""
+    (item,) = [item for item in ITEMS if item.name == job.value]
+
+    assert item.label == LABELS[job]
+    assert accepts(job.value) == "haiku, sonnet or opus"
+    assert all(word in item.common for word in VERSIONS)
+    assert default_text(job.value) in VERSIONS
 
 
 def test_a_bad_pair_is_explained_with_the_labels() -> None:

@@ -145,9 +145,10 @@ lives elsewhere, such as `data/example` in a clone.
 
 ## Which value wins
 
-The TUI's Settings tab (`1`) changes nine settings shared by every profile: the
+The TUI's Settings tab (`1`) changes thirteen settings shared by every profile: the
 output folder, the mode new postings open in, years back, max jobs, minimum
-projects, revisions per CV and the three fit thresholds. They are saved in
+projects, revisions per CV, the Claude model for each of four jobs and the three
+fit thresholds. They are saved in
 `settings.json`, and every command reads them, so the TUI and the CLI agree.
 
 A value can come from five places, and the first that has it wins: a command
@@ -160,6 +161,12 @@ numbers stay comparable.
 The app never writes `.env`, which holds the key. A setting that is out of range,
 or a key in `settings.json` that is not a setting, stops every command with one
 sentence that names the setting and its file, and never its value.
+
+A model is a word, `haiku`, `sonnet` or `opus`, and one table in the app
+(`models.py`) says which version each means, so an app update moves everyone at
+once. An exact name such as `claude-opus-5` works in `.env` or the environment.
+When Claude no longer offers a model, the queue pauses and names the row to
+change; the app never picks another model by itself.
 
 A change counts from the next posting: the one running finishes with the values
 it started with. A posting that did not fit can be tried again with `r`, against
@@ -741,10 +748,12 @@ So two rules:
 raise UnknownModelError(f"no published price for {model!r}")
 ```
 
-An unrecognised model **raises**. The tempting alternative, `PRICES.get(model,
+Asking the price of an unrecognised model **raises**. The tempting alternative, `PRICES.get(model,
 Price(0, 0))`, never crashes and is always wrong: change `judgment_model` in
 `config.py` and the report would say $0.00 forever. A cost report that
-silently under-reports is worse than one that refuses to guess.
+silently under-reports is worse than one that refuses to guess. A model named
+exactly in `.env` may have no price here: its calls are logged with no cost, and
+the report says "no price" and how many calls its total leaves out.
 
 And the cost is **written into each line, not derived on read**. A report of
 what last month cost must not change when a provider changes a price.
