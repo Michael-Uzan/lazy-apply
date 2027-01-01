@@ -12,12 +12,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from lazyapply_core.compose.cache import BulletCache
 from lazyapply_core.compose.estimate import estimate_cv_cost
 from lazyapply_core.compose.keys import position_key
-from lazyapply_core.telemetry.pricing import UnknownModelError
+from lazyapply_core.models import output_cap
 
 MODEL = "claude-haiku-4-5"
 
@@ -66,6 +64,21 @@ class TestTheArithmetic:
 
         assert estimate.output_tokens == estimate.calls * MAX_OUTPUT_TOKENS
 
+    def test_the_estimate_counts_the_room_for_thinking(
+        self, content_fixtures: dict[str, Any]
+    ) -> None:
+        """Catches a bound under what a call may really write: a version that
+        always thinks has a higher cap, and ``--max-spend`` would let through
+        a run that can cost more than the limit."""
+        from lazyapply_core.compose.claude import MAX_OUTPUT_TOKENS
+
+        estimate = run(content_fixtures, model="claude-haiku-5-5")
+
+        assert estimate.output_tokens == estimate.calls * output_cap(
+            "claude-haiku-5-5", MAX_OUTPUT_TOKENS
+        )
+        assert estimate.output_tokens > run(content_fixtures).output_tokens
+
     def test_a_longer_plan_costs_more(self, content_fixtures: dict[str, Any]) -> None:
         """Catches an estimate that ignores the brief and charges a constant
         per call. It would price a one-bullet position the same as a
@@ -100,13 +113,14 @@ class TestTheArithmetic:
 
 
 class TestUnknownModels:
-    def test_an_unpriced_model_raises(self, content_fixtures: dict[str, Any]) -> None:
-        """Catches an estimate that treats an unknown model as free. The cost
-        report already refuses to guess; a spend gate that silently prices a
-        newly-configured model at $0 would wave through exactly the run worth
-        stopping."""
-        with pytest.raises(UnknownModelError):
-            run(content_fixtures, model="claude-not-a-real-model")
+    def test_an_unpriced_model_has_no_worst_case(self, content_fixtures: dict[str, Any]) -> None:
+        """Catches an estimate that treats an unknown model as free, or that
+        raises and so stops a CV nobody set a limit on. ``compose_cv`` refuses
+        a limit it cannot check; see ``test_compose_repair``."""
+        estimate = run(content_fixtures, model="claude-not-a-real-model")
+
+        assert estimate.worst_case_usd is None
+        assert estimate.summary() == f"{estimate.calls} calls, no known price"
 
     def test_the_fake_composer_costs_nothing(self, content_fixtures: dict[str, Any]) -> None:
         """``fake`` is in FREE_MODELS because it makes no request. Catches an

@@ -1,4 +1,4 @@
-"""The settings screen: nine values shared by every profile, changed on the spot.
+"""The settings screen: thirteen values shared by every profile, changed on the spot.
 
 The screen decides nothing about a value. ``settings_menu`` reads what was
 typed and ``preferences`` saves it, checked as a whole; the screen shows what
@@ -47,16 +47,19 @@ from textual.widgets import Input, Static
 from lazyapply_core.config import Settings, Source, absolute_folder, load_settings
 from lazyapply_core.domain import Mode
 from lazyapply_core.home import home_dir, shown
+from lazyapply_core.models import resolve
 from lazyapply_core.preferences import change, reset, sources, value_of
 from lazyapply_core.tui import folder_picker
 from lazyapply_core.tui.key_panel import GUIDE_URL, VOYAGE_URL, KeyPanel
 from lazyapply_core.tui.session import Session, needs_now
 from lazyapply_core.tui.settings_menu import (
     ITEMS,
+    MODELS,
     Item,
     accepts,
     default_text,
     explained,
+    next_model,
     parse,
     shown_value,
 )
@@ -67,10 +70,18 @@ from lazyapply_core.tui.tabs.unready import HEIGHTS
 from lazyapply_core.tui.theme import PALETTE, styled
 
 KEYS = "0-5 tabs   enter change   d back to default   esc leave a field   q quit"
-REWRITES = "The next CV for a posting may be written again, which uses your Claude subscription."
+REWRITES = "The next CV for a posting may be written again, which {payer}."
+PAYERS = {
+    "claude-code": "uses your Claude subscription",
+    "api": "is billed to your API key",
+}
+"""Who pays for a model call, by ``model_backend``."""
 OUTSIDE = "This folder is outside {home}, so it may be synced or readable by other accounts."
 FINDER = "enter opens Finder. Cancel there to type a path or drag a folder in."
 DRAG = "You can drag a folder into the field."
+LOW_HEIGHTS = [(0, "-low"), (30, "-short"), *HEIGHTS[1:]]
+"""Under 30 lines the spacing goes even with nothing missing: a model's help wraps to seven lines
+at 80 columns, and with full spacing it left the list no line of its own."""
 WAITING = "Choose the folder in the Finder window…"
 
 
@@ -153,16 +164,16 @@ class SettingsScreen(Screen[None]):
     SettingRow > .field { width: 1fr; display: none; background: $c-side-panel; }
     SettingRow.editing > .value, SettingRow.editing > .note { display: none; }
     SettingRow.editing > .field { display: block; }
-    #row-thresholds-generate_at { margin-top: 1; }
+    #row-extraction_model, #row-thresholds-generate_at { margin-top: 1; }
     #help { height: auto; padding: 1 2; margin-top: 1; background: $c-side-panel; }
     #keys { height: auto; background: $c-bars; color: $c-muted; padding: 1 2; margin-top: 1; }
-    SettingsScreen.-short.waits #bar { display: none; }
-    SettingsScreen.-short.waits KeyPanel { padding: 0 2; }
-    SettingsScreen.-short.waits #rows { padding: 0 2; min-height: 4; }
-    SettingsScreen.-short.waits #help { padding: 0 2; margin-top: 0; }
-    SettingsScreen.-short.waits #keys { padding: 0 2; margin-top: 0; }
+    SettingsScreen.-low #bar, SettingsScreen.-short.waits #bar { display: none; }
+    SettingsScreen.-low KeyPanel, SettingsScreen.-short.waits KeyPanel { padding: 0 2; }
+    SettingsScreen.-low #rows, SettingsScreen.-short.waits #rows { padding: 0 2; min-height: 4; }
+    SettingsScreen.-low #help, SettingsScreen.-short.waits #help { padding: 0 2; margin-top: 0; }
+    SettingsScreen.-low #keys, SettingsScreen.-short.waits #keys { padding: 0 2; margin-top: 0; }
     """
-    VERTICAL_BREAKPOINTS = HEIGHTS
+    VERTICAL_BREAKPOINTS = LOW_HEIGHTS
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("j,down", "cursor(1)", show=False),
         Binding("k,up", "cursor(-1)", show=False),
@@ -284,17 +295,22 @@ class SettingsScreen(Screen[None]):
                 selected=index == self._index, value=value, note=self._note(item.name)
             )
         self.query_one("#help", Static).update(styled(self._help_markup()))
-        self.row(self._item().name).scroll_visible(animate=False)
+        # After the layout: a longer help leaves the list shorter, and the row may fall below it.
+        self.call_after_refresh(self.row(self._item().name).scroll_visible, animate=False)
 
     def _help_markup(self) -> str:
         item = self._item()
         what = accepts(item.name)
+        about = f"{item.help} {what[:1].upper()}{what[1:]}, default {default_text(item.name)}."
+        if item.name in MODELS:
+            about += f" Now: {resolve(str(value_of(self._settings, item.name)))}."
         lines = [
-            escape(f"{item.help} {what[:1].upper()}{what[1:]}, default {default_text(item.name)}."),
+            escape(about),
             escape(f"Common: {item.common}"),
         ]
         if item.rewrites:
-            lines.append(escape(REWRITES))
+            payer = PAYERS[self._settings.model_backend]
+            lines.append(escape(REWRITES.format(payer=payer)))
         if item.name == "out_dir":
             if self.picking:
                 lines.append(escape(WAITING))
@@ -326,6 +342,9 @@ class SettingsScreen(Screen[None]):
         current = value_of(self._settings, item.name)
         if item.name == "default_mode":
             self._save(item.name, Mode.QUICK if current is Mode.DEEP else Mode.DEEP)
+            return
+        if item.name in MODELS:
+            self._save(item.name, next_model(current))
             return
         if item.name == "out_dir" and folder_picker.available():
             self._pick(absolute_folder(str(current)))

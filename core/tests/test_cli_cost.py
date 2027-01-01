@@ -100,3 +100,29 @@ class TestSubscription:
         log(tmp_path / "usage.jsonl", event())
 
         assert "Claude Code subscription" not in run(cache=tmp_path).output
+
+
+class TestAModelWithNoPrice:
+    def test_the_report_says_no_price(self, tmp_path: Path) -> None:
+        """Catches ``$0.0000`` beside a call that was billed, and a total that leaves it out
+        without saying so."""
+        log(
+            tmp_path / "usage.jsonl",
+            event(),
+            event(model="claude-opus-9", command="cv", cost_usd=None, run="r2"),
+        )
+
+        result = run(cache=tmp_path)
+
+        assert result.exit_code == 0, result.output
+        for name in ("claude-opus-9", "cv "):
+            row = next(line for line in result.output.splitlines() if line.startswith(name))
+            assert row.count("no price") == 2
+            assert "$" not in row
+        assert "1 call(s) with no known price, not in this total" in result.output
+
+    def test_a_priced_log_says_nothing_of_it(self, tmp_path: Path) -> None:
+        """Catches the line printed for everyone, with a zero in it."""
+        log(tmp_path / "usage.jsonl", event())
+
+        assert "no known price" not in run(cache=tmp_path).output

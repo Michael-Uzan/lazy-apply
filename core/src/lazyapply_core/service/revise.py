@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from lazyapply_core.compose.experience import opening_for
+from lazyapply_core.compose.experience import stored_opening
 from lazyapply_core.compose.revise.coverage import must_have_ids, require_covered
 from lazyapply_core.compose.revise.refused import RevisionRefused
 from lazyapply_core.compose.revise.run import Materials, Revised, revise_content
@@ -87,7 +87,7 @@ def revise_cv(
         evidence=evidence,
         composer=deps.composer,
         cache=deps.revisions,
-        opening=opening_for(role, profile, composer=deps.composer, cache=deps.titles),
+        opening=stored_opening(stored.content.summary),
         other_blocks=other_blocks_for(role=role, profile=profile, evidence=evidence, deps=deps),
     )
     revised = revise_content(stored.content, revision, materials=materials)

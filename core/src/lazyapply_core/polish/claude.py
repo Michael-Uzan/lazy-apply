@@ -13,6 +13,9 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from lazyapply_core.llm import ask
+from lazyapply_core.llm.base import ModelUnavailable
+from lazyapply_core.models import ModelJob
 from lazyapply_core.polish.base import PolishError
 from lazyapply_core.polish.prompts import POLISH_SYSTEM
 from lazyapply_core.polish.schema import PolishedStory
@@ -52,16 +55,20 @@ class ClaudePolisher:
     def polish(self, brief: str) -> PolishedStory:
         started = perf_counter()
         try:
-            response = self._client.messages.parse(
+            response = ask(
+                self._client,
+                job=ModelJob.POLISH,
                 model=self._model,
                 max_tokens=MAX_OUTPUT_TOKENS,
                 system=POLISH_SYSTEM,
-                messages=[{"role": "user", "content": brief}],
+                prompt=brief,
                 output_format=PolishedStory,
             )
         except ValidationError:
             # Its message quotes the draft, so neither it nor its traceback goes further.
             raise PolishError(self._unparsed()) from None
+        except ModelUnavailable as exc:
+            raise PolishError(str(exc)) from exc
         except Exception as exc:
             lines = str(exc).strip().splitlines()
             reason = lines[0] if lines else type(exc).__name__

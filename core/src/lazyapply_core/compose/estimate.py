@@ -13,7 +13,7 @@ blind to the cache refuses runs costing a fraction of what it quoted, and
 prints a cold price over a warm run.
 
 Worst case, not a range. Every call is priced as though it filled
-``MAX_OUTPUT_TOKENS``, because a gate wants a bound: the decision it informs
+its cap, room for thinking included, because a gate wants a bound: the decision it informs
 is whether to start. A "typical" figure would need an output-length
 multiplier nobody here has measured, and ``lazyapply cost`` already reports
 what was really spent, from the provider's own token counts.
@@ -43,7 +43,8 @@ from lazyapply_core.compose.keys import position_key
 from lazyapply_core.compose.prompts import POSITION_SYSTEM, SUMMARY_SYSTEM
 from lazyapply_core.domain import Evidence, PositionPlan, Profile, Role, SelectionPlan
 from lazyapply_core.embed.tokens import estimate_tokens
-from lazyapply_core.telemetry.pricing import cost_usd
+from lazyapply_core.models import output_cap
+from lazyapply_core.telemetry.pricing import cost_usd, has_price
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,9 @@ class CostEstimate:
     output_tokens: int
     """The worst case: every call filling its output ceiling."""
 
-    worst_case_usd: float
+    worst_case_usd: float | None
+    """``None`` for a model with no known price. Never zero: a gate would wave
+    through exactly the run worth stopping."""
 
     def summary(self) -> str:
         """One line, for the CLI.
@@ -66,7 +69,10 @@ class CostEstimate:
         the offline path prints $0.0000, which is the truth.
         """
         plural = "s" if self.calls != 1 else ""
-        return f"{self.calls} call{plural}, up to ${self.worst_case_usd:.4f}"
+        usd = self.worst_case_usd
+        price = "no known price" if usd is None else f"up to ${usd:.4f}"
+
+        return f"{self.calls} call{plural}, {price}"
 
 
 def estimate_cv_cost(
@@ -86,8 +92,7 @@ def estimate_cv_cost(
             without a request. ``None`` prices every position.
 
     The system prompt is counted with each brief because it is sent with each
-    brief -- there is no prompt caching here, every system prompt being well
-    under the 2048-token minimum cacheable prefix on Haiku models.
+    brief -- nothing here asks for prompt caching.
 
     The summary's brief is rendered from no bullets, because the bullets do
     not exist when this runs. That understates one call's input by the length
@@ -99,10 +104,8 @@ def estimate_cv_cost(
     uses, so a key either module computes differently shows up as an estimate
     that disagrees with the calls actually made, rather than as silence.
 
-    Raises:
-        UnknownModelError: if ``model`` has no published price. Deliberate: a
-            spend gate that priced an unrecognised model at zero would wave
-            through exactly the run worth stopping.
+    A model with no published price still gets an estimate, with no worst case
+    in it: the calls can be counted, and only a spend limit needs the price.
     """
     briefs = [
         POSITION_SYSTEM + render_position(position, evidence=evidence, role=role)
@@ -114,13 +117,19 @@ def estimate_cv_cost(
 
     calls = len(briefs)
     input_tokens = estimate_tokens(briefs)
-    output_tokens = calls * MAX_OUTPUT_TOKENS
+    output_tokens = calls * output_cap(model, MAX_OUTPUT_TOKENS)
+
+    worst_case = (
+        cost_usd(model, input_tokens=input_tokens, output_tokens=output_tokens)
+        if has_price(model)
+        else None
+    )
 
     return CostEstimate(
         calls=calls,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
-        worst_case_usd=cost_usd(model, input_tokens=input_tokens, output_tokens=output_tokens),
+        worst_case_usd=worst_case,
     )
 
 

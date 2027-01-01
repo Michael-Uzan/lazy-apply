@@ -44,6 +44,7 @@ from pydantic_settings import (
 
 from lazyapply_core.domain import Mode
 from lazyapply_core.home import env_file, home_dir, settings_file, shown
+from lazyapply_core.models import accepted
 from lazyapply_core.settings_file import SettingsFileError, read_saved
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -222,27 +223,29 @@ class Settings(BaseSettings):
 
     # --- Models -------------------------------------------------------------
     # Split by leverage: extraction runs once per role and is cached forever,
-    # so it gets the expensive model. Judgment runs on every check.
-    extraction_model: str = "claude-opus-5"
-    judgment_model: str = "claude-haiku-4-5"
+    # so it gets the strongest model. Judgment and writing run far more often and
+    # had the lightest one, until a comparison found both Haikus failing at least a
+    # third of the time there, and Sonnet never.
+    # Each Claude setting is a word or an exact name; ``models.resolve`` gives
+    # the name to send.
+    extraction_model: str = "opus"
+    judgment_model: str = "sonnet"
     embedding_model: str = "voyage-4-lite"
 
-    composition_model: str = "claude-haiku-4-5"
-    """Writes the CV's bullets and summary. Arrives in the next slice.
+    composition_model: str = "sonnet"
+    """Writes the CV's bullets and summary, and makes the changes asked for on
+    Review, so a CV keeps one voice.
 
-    It exists already because ``compose.keys.plan_key`` folds a model id into
-    a key that identifies *composed bullets*, and the only model setting on
-    hand was ``judgment_model`` -- the fit evaluator's. Threading that one
-    read correctly today purely because the two values coincide, while meaning
-    something false: changing the evaluator's model would have invalidated
-    every stored CV, and changing the composer's would not have invalidated
-    any. Same default, so no key changes when this lands.
+    Apart from ``judgment_model``, though the defaults are the same:
+    ``compose.keys.plan_key`` folds this one into a key that identifies
+    *composed bullets*. With one setting for both, changing the evaluator's
+    model would invalidate every stored CV.
     """
 
-    polish_model: str = "claude-opus-5"
+    polish_model: str = "opus"
     """Turns the owner's notes about one story into its paragraph.
 
-    Not the cheap one: it runs a few times per story, and every later verdict and bullet stands
+    The strongest one: it runs a few times per story, and every later verdict and bullet stands
     on the result.
     """
 
@@ -328,6 +331,12 @@ class Settings(BaseSettings):
         """A key pasted with a line break is refused as a header by the HTTP library, in a
         sentence that quotes it."""
         return key.strip()
+
+    @field_validator("extraction_model", "judgment_model", "composition_model", "polish_model")
+    @classmethod
+    def _model_is_claude(cls, model: str) -> str:
+        """Here, so that every place a value can come from is held to it."""
+        return accepted(model)
 
     @field_validator("out_dir")
     @classmethod

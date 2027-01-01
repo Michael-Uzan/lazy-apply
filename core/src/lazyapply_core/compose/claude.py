@@ -22,6 +22,8 @@ from collections.abc import Mapping
 from time import perf_counter
 from typing import Any, TypeVar
 
+from pydantic import BaseModel
+
 from lazyapply_core.compose.base import CompositionError, ProjectDigest
 from lazyapply_core.compose.brief import (
     render_pick,
@@ -55,10 +57,13 @@ from lazyapply_core.compose.schema import (
     RankedProjects,
 )
 from lazyapply_core.domain import Evidence, Move, PositionPlan, Profile, Role
+from lazyapply_core.llm import ask
+from lazyapply_core.llm.base import ModelUnavailable
+from lazyapply_core.models import VERSIONS, ModelJob
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
-DEFAULT_MODEL = "claude-haiku-4-5"
+DEFAULT_MODEL = VERSIONS["sonnet"]
 
 MAX_OUTPUT_TOKENS = 2000
 """One position's bullets, or one summary. Bounded by the position's entry
@@ -66,7 +71,7 @@ count rather than by the posting's length, and smaller than matching's
 ceiling because the output is prose for a page that holds 55 lines in total.
 """
 
-T = TypeVar("T")
+T = TypeVar("T", bound=BaseModel)
 
 
 class _SchemaError(CompositionError):
@@ -242,13 +247,17 @@ class ClaudeComposer:
         """One request, with telemetry and one failure mode."""
         started = perf_counter()
         try:
-            response = self._client.messages.parse(
+            response = ask(
+                self._client,
+                job=ModelJob.WRITE,
                 model=self._model,
                 max_tokens=MAX_OUTPUT_TOKENS,
                 system=system,
-                messages=[{"role": "user", "content": prompt}],
+                prompt=prompt,
                 output_format=output_format,
             )
+        except ModelUnavailable as exc:
+            raise CompositionError(str(exc)) from exc
         except Exception as exc:
             raise CompositionError(f"{self._model}: {exc}") from exc
 

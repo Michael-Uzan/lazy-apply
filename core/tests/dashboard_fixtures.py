@@ -53,23 +53,26 @@ class Harness:
         return screen
 
     async def settle(self, pilot: Any) -> None:
-        """Until the queue is idle: a finished worker may start another."""
+        """Until the queue is idle: a finished worker may start another, and so may the end of
+        the wait after a model change."""
         for _ in range(1000):
             await pilot.pause(0.02)
-            if not self.app.queue.busy:
+            if not self.app.queue.busy and not self.app.queue.settling:
                 return
         raise AssertionError("the queue never went idle")
 
 
 class Recorder:
-    """Stands in for ``run_job``: records order and overlap, then delegates."""
+    """Stands in for ``run_job``: records order and overlap, then delegates. The first
+    ``fail_first`` runs raise ``error``, the usage limit unless a test names another."""
 
-    def __init__(self, fail_first: int = 0) -> None:
+    def __init__(self, fail_first: int = 0, error: Exception | None = None) -> None:
         self.started: list[str] = []
         self.overlap = 0
         self._running = 0
         self._lock = threading.Lock()
         self._fail_first = fail_first
+        self._error = error or UsageLimitReached("claude: usage limit reached")
 
     def __call__(self, job: Job, posting: str, **kwargs: Any) -> Job:
         with self._lock:
@@ -79,7 +82,7 @@ class Recorder:
             failing = len(self.started) <= self._fail_first
         try:
             if failing:
-                raise UsageLimitReached("claude: usage limit reached")
+                raise self._error
             real: Callable[..., Job] = jobs_run.run_job
             return real(job, posting, **kwargs)
         finally:
@@ -99,15 +102,20 @@ async def paste(pilot: Any, text: str, link: str | None = None) -> None:
 
 
 class Held:
-    """Stands in for ``run_job``: holds the job mid-run until released."""
+    """Stands in for ``run_job``: holds the job mid-run until released. ``error`` is what the
+    first run then raises."""
 
-    def __init__(self) -> None:
+    def __init__(self, error: Exception | None = None) -> None:
         self.started = threading.Event()
         self.release = threading.Event()
+        self._error = error
 
     def __call__(self, job: Job, posting: str, **kwargs: Any) -> Job:
         self.started.set()
         self.release.wait(5)
+        if self._error is not None:
+            error, self._error = self._error, None
+            raise error
         real: Callable[..., Job] = jobs_run.run_job
         return real(job, posting, **kwargs)
 

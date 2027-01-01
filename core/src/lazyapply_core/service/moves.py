@@ -19,7 +19,7 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel, ConfigDict
 
-from lazyapply_core.compose.experience import cached_opening_for
+from lazyapply_core.compose.experience import stored_opening
 from lazyapply_core.compose.revise import apply
 from lazyapply_core.compose.revise.coverage import unanswered
 from lazyapply_core.compose.revise.locate import entry_position, link_position
@@ -82,12 +82,8 @@ def available_moves(
     stored = revisable_cv(plan_key, evidence, deps=deps, profile_id=profile.profile_id)
     content, role = stored.content, stored.manifest.role
     summary_terms = page_terms(content, evidence=evidence, role=role)
-    opening = cached_opening_for(role, profile, composer=deps.composer, cache=deps.titles)
-    phrases = (
-        ()
-        if opening is None
-        else omit_phrases(content, evidence=evidence, profile=profile, opening=opening)
-    )
+    opening = stored_opening(content.summary)
+    phrases = omit_phrases(content, evidence=evidence, profile=profile, opening=opening)
     found = [
         TargetMoves(
             target=Target(kind=TargetKind.SUMMARY),

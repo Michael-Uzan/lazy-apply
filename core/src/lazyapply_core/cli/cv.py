@@ -37,6 +37,7 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
+from lazyapply_core.models import resolve
 from lazyapply_core.service import (
     USER_ERRORS,
     build_deps,
@@ -219,7 +220,7 @@ def plan(
         # composition_model, not judgment_model: the key identifies the bullets
         # a composer will write, not the verdict an evaluator reached.
         cv_plan = plan_cv(
-            check, deps=deps, now=current_month(), model_id=settings.composition_model
+            check, deps=deps, now=current_month(), model_id=resolve(settings.composition_model)
         )
     except USER_ERRORS as exc:
         raise abort(str(exc)) from exc

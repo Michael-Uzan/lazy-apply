@@ -5,12 +5,14 @@ the next record and writes nothing but what the service and the export write;
 saving the record is the caller's, so the state machine is visible in one
 place (the worker) and this stays testable with no store.
 
-Failures split three ways, and the split is the point:
+Failures split four ways, and the split is the point:
 
 - **The usage limit** is raised, not recorded. Every waiting job would hit it
   too, so it is the queue that must stop, not this job that must fail. The
   stage errors wrap the CLI's ``UsageLimitError``, so it is looked for along
   the whole ``__cause__`` / ``__context__`` chain, not just at the top.
+- **A model that is gone** is raised for the same reason: every posting would
+  fail on it until another is chosen on Settings.
 - **A user error** (``USER_ERRORS``, a ``ClaudeCodeError``) fails the job
   with its own sentence, which already says what to do.
 - **Anything else** fails the job too -- one bug must not stop the queue --
@@ -39,7 +41,7 @@ from lazyapply_core.domain import (
 )
 from lazyapply_core.home import require_writable
 from lazyapply_core.jobs.states import IllegalTransition, advance, annotate
-from lazyapply_core.llm.base import ClaudeCodeError, UsageLimitError
+from lazyapply_core.llm.base import ClaudeCodeError, ModelUnavailable, UsageLimitError
 from lazyapply_core.service import USER_ERRORS, Deps, FitCheck, check_fit, generate_cv
 from lazyapply_core.service.stored import current_cv
 
@@ -50,6 +52,10 @@ def _unnoticed(job: Job) -> None:
 
 class UsageLimitReached(Exception):
     """The subscription limit stopped this job. Carries the CLI's message."""
+
+
+class ModelGone(Exception):
+    """Claude does not offer the model a job is set to. Carries the sentence that names it."""
 
 
 def run_job(
@@ -79,6 +85,7 @@ def run_job(
     Raises:
         UsageLimitReached: the limit was hit; ``job`` is left for the caller
             to put back in the queue.
+        ModelGone: the same, for a model Claude does not offer.
     """
     known: dict[str, Any] = {}
     try:
@@ -115,9 +122,11 @@ def run_job(
 
         return export_job(ready, profile=profile, deps=deps, out_dir=out_dir, progress=progress)
     except Exception as exc:
-        limit = _usage_limit(exc)
-        if limit is not None:
-            raise UsageLimitReached(str(limit)) from exc
+        stopper = _stopper(exc)
+        if isinstance(stopper, UsageLimitError):
+            raise UsageLimitReached(str(stopper)) from exc
+        if stopper is not None:
+            raise ModelGone(str(stopper)) from exc
         failed = advance(job, JobState.FAILED, error=_one_line(exc), finished_at=_stamp(), **known)
 
         return failed
@@ -156,12 +165,12 @@ def _matches(check: FitCheck) -> tuple[JobMatch, ...]:
     )
 
 
-def _usage_limit(exc: BaseException) -> UsageLimitError | None:
-    """The ``UsageLimitError`` anywhere in ``exc``'s chain, or None."""
+def _stopper(exc: BaseException) -> UsageLimitError | ModelUnavailable | None:
+    """What in ``exc``'s chain would stop every other posting too, or None."""
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen:
-        if isinstance(current, UsageLimitError):
+        if isinstance(current, UsageLimitError | ModelUnavailable):
             return current
         seen.add(id(current))
         current = current.__cause__ or current.__context__

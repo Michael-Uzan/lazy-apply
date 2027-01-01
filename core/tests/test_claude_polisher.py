@@ -90,7 +90,7 @@ class TestRequest:
 
         assert isinstance(polisher, ClaudePolisher)
         assert polisher.model_id == "claude-sonnet-5"
-        assert Settings.model_fields["polish_model"].default == "claude-opus-5"
+        assert Settings.model_fields["polish_model"].default == "opus"
 
 
 class TestFailures:

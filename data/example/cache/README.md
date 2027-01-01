@@ -2,7 +2,8 @@
 
 The two `roles/*.json` files are real `claude-opus-5` extractions of the
 postings in `../roles/`, keyed by a content hash of the posting text — the
-same cache the app writes at runtime.
+same cache the app writes at runtime. A name with no model in it means `opus`
+read the posting; any other choice is stored beside it, as in `<hash>-sonnet.json`.
 
 They are committed, unlike the rest of `.cache/`, for one reason:
 `core/evals/golden.yaml` labels requirements **by id**, and those ids come

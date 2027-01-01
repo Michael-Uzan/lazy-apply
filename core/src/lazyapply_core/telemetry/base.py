@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
-from lazyapply_core.telemetry.pricing import cost_usd
+from lazyapply_core.telemetry.pricing import cost_usd, has_price
 
 
 @dataclass(frozen=True)
@@ -44,10 +44,16 @@ class Usage:
     at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @property
+    def priced(self) -> bool:
+        """False for a model with no known price, whose ``cost_usd`` says nothing."""
+        return has_price(self.model)
+
+    @property
     def cost_usd(self) -> float:
         """What this call cost. Zero for a cache hit: charging for one would
-        make the cache look worthless in the report meant to prove its value."""
-        if self.cached:
+        make the cache look worthless in the report meant to prove its value.
+        Zero too when it is not ``priced``; whoever shows it has to say so."""
+        if self.cached or not self.priced:
             return 0.0
         return cost_usd(
             self.model, input_tokens=self.input_tokens, output_tokens=self.output_tokens

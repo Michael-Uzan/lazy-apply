@@ -235,7 +235,39 @@ class PricedFake(FakeComposer):
         return "claude-haiku-4-5"
 
 
+class UnpricedFake(FakeComposer):
+    """The offline composer under a name no price is known for, as ``.env`` may hold."""
+
+    @property
+    def model_id(self) -> str:
+        return "claude-opus-9"
+
+
 class TestTheSpendGate:
+    def test_a_cv_is_written_with_a_model_that_has_no_price(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """Catches the estimate, which nobody asked for, stopping the CV."""
+        result = compose_cv(composer=UnpricedFake(), **inputs(fit_fixtures_strong))
+
+        assert result.rendered.page_count == 1
+        assert result.estimate.worst_case_usd is None
+
+    def test_a_spend_limit_it_cannot_check_is_refused(
+        self, fit_fixtures_strong: dict[str, Any]
+    ) -> None:
+        """Catches a limit passed over because there is no number to compare it with: the one
+        run it was set for would go ahead."""
+        composer = UnpricedFake()
+
+        with pytest.raises(CompositionError) as refused:
+            compose_cv(composer=composer, max_spend=100.0, **inputs(fit_fixtures_strong))
+
+        assert str(refused.value) == (
+            "no known price for claude-opus-9, so --max-spend cannot be checked"
+        )
+        assert composer.positions == 0
+
     def test_a_run_over_the_budget_is_refused_before_any_position_is_written(
         self, fit_fixtures_strong: dict[str, Any]
     ) -> None:

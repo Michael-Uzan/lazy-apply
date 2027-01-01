@@ -29,10 +29,10 @@ run `python docs/diagrams/build.py` to rebuild both themes.</sub>
 |---|---|---|
 | Vector store | In memory; Qdrant optional | A profile is a few dozen blocks, so there is nothing to run or install |
 | Embeddings | Voyage `voyage-4-lite` (1024-dim) | ~$0.02/1M tokens; no heavyweight local dependency |
-| Extraction | `claude-opus-5` | Highest-leverage call; runs once per role and is cached |
-| Judgment | `claude-haiku-4-5` | Repeated, well-structured task over pre-retrieved evidence |
+| Extraction | `claude-opus-5-6` | Highest-leverage call; runs once per role and is cached |
+| Judgment | `claude-sonnet-5-6` | Runs for every posting; the lighter Haiku often gave no usable answer |
 | Core | Hand-written, no RAG framework | The mechanics are the point |
-| Composition | `claude-haiku-4-5` | Short prose from chosen evidence, checked by code |
+| Composition | `claude-sonnet-5-6` | Short prose from chosen evidence, checked by code |
 | Composer graph | LangGraph | The repair step is a cycle |
 | PDF | WeasyPrint | Gives back real boxes, so layout is measured |
 
@@ -145,9 +145,10 @@ lives elsewhere, such as `data/example` in a clone.
 
 ## Which value wins
 
-The TUI's Settings tab (`1`) changes nine settings shared by every profile: the
+The TUI's Settings tab (`1`) changes thirteen settings shared by every profile: the
 output folder, the mode new postings open in, years back, max jobs, minimum
-projects, revisions per CV and the three fit thresholds. They are saved in
+projects, revisions per CV, the Claude model for each of four jobs and the three
+fit thresholds. They are saved in
 `settings.json`, and every command reads them, so the TUI and the CLI agree.
 
 A value can come from five places, and the first that has it wins: a command
@@ -161,10 +162,19 @@ The app never writes `.env`, which holds the key. A setting that is out of range
 or a key in `settings.json` that is not a setting, stops every command with one
 sentence that names the setting and its file, and never its value.
 
+A model is a word, `haiku`, `sonnet` or `opus`, and one table in the app
+(`models.py`) says which version each means, so an app update moves everyone at
+once. An exact name such as `claude-opus-5-6` works in `.env` or the environment.
+When Claude no longer offers a model, the queue pauses and names the row to
+change; the app never picks another model by itself.
+
 A change counts from the next posting: the one running finishes with the values
 it started with. A posting that did not fit can be tried again with `r`, against
-the thresholds in force now; its judgments come from the cache, so only a CV, if
-it now fits, costs a model call.
+the thresholds in force now. Its judgments come from the cache unless the evidence or
+the judging model changed, so usually only a CV, if it now fits, costs a model call.
+
+Each `enter` on a model row saves the next model, so the queue waits two seconds
+after the last change before it starts a posting.
 
 ## Where evidence is searched
 
@@ -223,7 +233,7 @@ filtered search does not scan the collection. Every search filters on
 
 ## Reading a job posting
 
-A posting is prose; the fit engine needs checkable claims. One `claude-opus-5`
+A posting is prose; the fit engine needs checkable claims. One `claude-opus-5-6`
 call turns one into the other, cached forever by a hash of the posting text.
 
 ```
@@ -259,8 +269,8 @@ not the same kind of work.
 
 | Step | Input | Output | Model | How often | Cost |
 |---|---|---|---|---|---|
-| **Extraction** (this step) | job posting | requirements | Opus 5 | once per posting, cached | ~$0.05 |
-| **Matching** (slice 8) | requirement + retrieved evidence | STRONG / PARTIAL / NONE | Haiku 4.5 | every check | ~$0.01 |
+| **Extraction** (this step) | job posting | requirements | Opus 5.6 | once per posting, cached | ~$0.03 |
+| **Matching** (slice 8) | requirement + retrieved evidence | STRONG / PARTIAL / NONE | Sonnet 5.6 | every check | ~$0.02 |
 
 Extraction reads prose and makes two calls nothing downstream can repair: the
 must-have split (coverage counts must-haves only — reading "fintech a plus" as
@@ -270,8 +280,10 @@ The years are dropped, and nothing compares them with yours: they never block a
 verdict.
 
 Matching is bounded — evidence already found, schema fixed, three possible
-labels — and repeats forever, so it gets the cheap model. Whether Haiku agrees
-with a human is measured in slice 9, not assumed.
+labels — and runs far more often, so it gets a lighter model. Not the lightest:
+compared on the two example postings, Haiku 4.5 and Haiku 5.5 failed to give a
+usable answer in 4 and 5 of 12 tries, and Sonnet 5.6 in none. Whether the judge
+agrees with a human is measured by `lazyapply eval`, not assumed.
 
 **Neither model produces the verdict.** Code turns those labels into coverage
 and a GENERATE / BORDERLINE / SKIP decision.
@@ -370,7 +382,7 @@ question the user asked.
 
 ```
 EvidencePack + profile.json
-  └─ judge     claude-haiku-4-5, one request for the whole role
+  └─ judge     claude-sonnet-5-6, one request for the whole role
      │           → STRONG | PARTIAL | NONE, cited ids, one sentence each
      └─ verify  every cited id must be in the pack we sent
         │         → a bad citation is a hard failure, not a warning
@@ -631,7 +643,8 @@ a provider call happens
 ```
 
 One line per call, append-only, never rewritten. You can `tail -f` it while a
-command runs. (Recorded before the move to `voyage-4-lite`, which costs the same.)
+command runs. (Recorded with the models of the time: Opus 5, Haiku 4.5 and
+`voyage-3-lite`.)
 
 ```json
 {"command": "fit", "model": "voyage-3-lite",    "input_tokens": 100,  "output_tokens": 0,   "latency_ms": 459,  "cost_usd": 0.000002, "run": "9a0c470f6ff7"}
@@ -664,8 +677,8 @@ voyage-3-lite        1   $0.0000   $0.0000        459ms
 | Extract requirements (Opus 5) | **$0.0241** | once per posting, cached forever |
 | Check fit (Haiku 4.5 + Voyage) | **$0.0067** | once per posting and evidence, then cached |
 
-That ratio is the whole model-choice argument, measured: the expensive model
-runs **3.6× dearer** and runs **once**. Matching runs again only when the
+The stronger model ran **3.6× dearer** and ran **once**. With today's defaults,
+Opus 5.6 and Sonnet 5.6, the two cost about $0.03 and $0.02. Matching runs again only when the
 evidence, the facts or its own prompt change.
 
 The judgment cache was added for correctness more than cost. Asked four times
@@ -725,12 +738,12 @@ sites, none of which can forget a `None` check that does not exist.
 ### Prices are the one thing that cannot be wrong quietly
 
 ```python
-CHECKED = "2026-11-19"          # every entry carries the date it was verified
+CHECKED = "2027-01-01"          # every entry carries the date it was verified
 
 PRICES = {
-    "claude-opus-5":    Price(5.0, 25.0, CHECKED),   # $5 in / $25 out per MTok
-    "claude-haiku-4-5": Price(1.0,  5.0, CHECKED),
-    "voyage-4-lite":    Price(0.02, 0.0, "2026-12-28"),
+    "claude-opus-5-6":   Price(4.0, 20.0, CHECKED),  # $4 in / $20 out per MTok
+    "claude-sonnet-5-6": Price(2.0, 10.0, CHECKED),
+    "voyage-4-lite":     Price(0.02, 0.0, "2026-12-28"),
 }
 ```
 
@@ -741,10 +754,12 @@ So two rules:
 raise UnknownModelError(f"no published price for {model!r}")
 ```
 
-An unrecognised model **raises**. The tempting alternative, `PRICES.get(model,
+Asking the price of an unrecognised model **raises**. The tempting alternative, `PRICES.get(model,
 Price(0, 0))`, never crashes and is always wrong: change `judgment_model` in
 `config.py` and the report would say $0.00 forever. A cost report that
-silently under-reports is worse than one that refuses to guess.
+silently under-reports is worse than one that refuses to guess. A model named
+exactly in `.env` may have no price here: its calls are logged with no cost, and
+the report says "no price" and how many calls its total leaves out.
 
 And the cost is **written into each line, not derived on read**. A report of
 what last month cost must not change when a provider changes a price.

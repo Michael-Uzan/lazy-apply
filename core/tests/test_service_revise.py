@@ -11,12 +11,14 @@ from pathlib import Path
 
 import pytest
 
+from lazyapply_core.compose.experience import stored_opening
 from lazyapply_core.compose.render import loop
 from lazyapply_core.compose.revise.refused import RevisionRefused
+from lazyapply_core.compose.schema import PickedTitle
 from lazyapply_core.config import CvLimits
-from lazyapply_core.domain import Move, Revision, TargetKind, Violation, ViolationKind
+from lazyapply_core.domain import Move, Revision, Target, TargetKind, Violation, ViolationKind
 from lazyapply_core.service import revise_cv
-from service_fixtures import Started
+from service_fixtures import CountingComposer, Started
 
 
 @pytest.fixture
@@ -112,6 +114,39 @@ def test_drop_makes_no_model_call(started: Started) -> None:
         len(revised.content.all_bullets)
         == len(started.deps.cvs.get(started.key, 1).content.all_bullets) - 1
     )
+
+
+@pytest.mark.parametrize("entry", [None, 2])
+def test_another_writing_model_keeps_the_opening_of_a_stored_cv(
+    started: Started, entry: int | None
+) -> None:
+    """Catches the opening picked again by the model that writes now. Another answer made a
+    dropped bullet rewrite the whole summary and lose the title and the years, and a model that
+    is gone would have failed a move that needs none."""
+
+    class Picks(CountingComposer):
+        def pick_title(self, *args, **kwargs):
+            self.calls += 1
+            return PickedTitle(entry=entry)
+
+    stored = started.deps.cvs.get(started.key)
+    assert stored is not None
+    opening = stored_opening(stored.content.summary)
+    assert opening
+    other = Picks(started.composer, "claude-opus-9")
+    started.deps = dataclasses.replace(started.deps, composer=other)
+    droppable = next(
+        t.target
+        for t in started.moves().targets
+        if t.target.kind is TargetKind.BULLET and Move.DROP in t.moves
+    )
+
+    dropped = started.revise(Revision(target=droppable, move=Move.DROP))
+    shorter = started.revise(Revision(target=Target(kind=TargetKind.SUMMARY), move=Move.SHORTER))
+
+    assert dropped.content.summary.startswith(opening)
+    assert shorter.content.summary.startswith(opening)
+    assert other.calls == 0
 
 
 def test_a_refused_revision_leaves_current_where_it_was(started: Started) -> None:

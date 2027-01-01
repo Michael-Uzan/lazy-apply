@@ -17,8 +17,8 @@ in `~/LazyApply`. There is no API and no web app.
 ## Stack
 
 Python 3.12 · uv workspace · pydantic v2 + pydantic-settings · LangGraph · typer ·
-In-memory vector search, Qdrant server optional · Voyage `voyage-4-lite` (embeddings) · Claude (`claude-opus-5` extraction,
-`claude-haiku-4-5` judgment and composition), called through `claude -p` by default or the
+In-memory vector search, Qdrant server optional · Voyage `voyage-4-lite` (embeddings) · Claude (by default `opus` reads postings
+and polishes, `sonnet` judges and writes), called through `claude -p` by default or the
 Anthropic SDK with `MODEL_BACKEND=api` · WeasyPrint (PDF) · Textual (TUI) · pytest · ruff · mypy (strict)
 
 ## Structure
@@ -30,7 +30,9 @@ core/src/lazyapply_core/
   checks.py       what `init` reports: renderer, claude, keys. No model call, never shows a key
   config.py       settings, thresholds, model ids — every knob lives here. Values come from an
                   option, the environment, settings.json, .env, the default, first one wins
-  settings_file.py  settings.json: read, write in one step, and the nine names it may hold
+  settings_file.py  settings.json: read, write in one step, and the thirteen names it may hold
+  models.py       the four Claude jobs, and the version each word (haiku, sonnet, opus) means. A new
+                  version is one line here
   preferences.py  change or reset one setting: reread, alter, load the whole, then write
   profile_file.py  writes profile.json: refuses if the file changed since it was read
                   (fingerprint), one atomic step, keeps top-level keys the model does not know
@@ -49,7 +51,8 @@ core/src/lazyapply_core/
                   level the owner did not say, tags.py builds the tags. Questions come once, with
                   the first draft
   llm/            who answers a model call: build_client picks claude -p (ClaudeCodeClient,
-                  isolated from the user's Claude Code settings, thinking off) or the SDK. refusing.py stands
+                  isolated from the user's Claude Code settings, thinking off) or the SDK. asking.py is the
+                  one call every stage makes, and turns a retired model into one sentence. refusing.py stands
                   in when the TUI starts with no Anthropic key: it refuses when called
   embed/          Embedder protocol, Voyage client, content-hash cache, refusing.py for a TUI start with
                   no Voyage key (every other command stops with an error line)
@@ -168,7 +171,7 @@ own spec and gates:
 2. TUI — built (`jobs/`, `tui/`): paste queue, review, revise, undo/redo, export
 3. Home folder — built (`home.py`, `scaffold.py`): `~/LazyApply`, several profiles, `lazyapply init`,
    in-memory search with no Docker, `uv tool install` from GitHub
-3½. Settings screen — built (`settings_file.py`, `preferences.py`, `tui/settings_*`): nine values
+3½. Settings screen — built (`settings_file.py`, `preferences.py`, `tui/settings_*`): thirteen values
    shared by every profile in `~/LazyApply/settings.json`, used from the next posting on
 4. Dropped, 2026-12-27: an `inbox/` batch run. The paste queue already runs a round of 10-15
    postings unattended, and a drop folder would only be a second way to add jobs
@@ -180,5 +183,5 @@ own spec and gates:
    `u` goes back. Later: more templates
 5½. Tabs — built (`tui/tabs/`, `tui/info/`, `tui/key_panel.py`): six tabs, the steps in order, an Info
    page, and a start without a Voyage key, which stays required (`docs/voyage-key.md`).
-   Next: the Claude models on the Settings tab
+   The Claude models on the Settings tab — built (`models.py`, `llm/asking.py`)
 6. Later: local embeddings (no Voyage key), onboarding (CV upload → evidence, interview-style)

@@ -9,11 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from lazyapply_core.config import REPO_ROOT
+from conftest import EXAMPLE_CACHE, EXAMPLE_DIR
+from lazyapply_core.config import REPO_ROOT, Settings
 from lazyapply_core.domain import RequirementCategory, RequirementKind
+from lazyapply_core.models import reading_tag
+from lazyapply_core.retrieve import build_extractor
 from lazyapply_core.retrieve.fake import FakeExtractor
 from lazyapply_core.retrieve.requirements import ExtractionError, extract_role
 from lazyapply_core.retrieve.schema import ExtractedRequirement, ExtractedRole
+from stage_fixtures import RaisingClient
 
 ROLE_TEXT = (REPO_ROOT / "data/example/roles/strong-match.txt").read_text()
 
@@ -152,3 +156,68 @@ class TestCaching:
         role = extract_role(ROLE_TEXT, extractor=canned, cache_dir=tmp_path, store=False)
 
         assert [r.id for r in role.requirements] == ["react"]
+
+
+class TestWhoReadIt:
+    """The stored reading names the kind of model it came from."""
+
+    def test_a_posting_read_by_opus_is_read_again_by_sonnet(self, tmp_path: Path) -> None:
+        """Catches a file named by the posting alone: another model chosen for reading would
+        change nothing for a posting already read, and nothing would say so."""
+        opus = FakeExtractor(extracted(req("by_opus")), cache_tag=reading_tag("opus"))
+        sonnet = FakeExtractor(extracted(req("by_sonnet")), cache_tag=reading_tag("sonnet"))
+
+        extract_role(ROLE_TEXT, extractor=opus, cache_dir=tmp_path)
+        role = extract_role(ROLE_TEXT, extractor=sonnet, cache_dir=tmp_path)
+
+        assert [r.id for r in role.requirements] == ["by_sonnet"]
+        assert (opus.calls, sonnet.calls) == (1, 1)
+
+    def test_going_back_costs_nothing(self, tmp_path: Path) -> None:
+        """Catches one file per posting written over by whoever read it last."""
+        opus = FakeExtractor(extracted(req("by_opus")), cache_tag=reading_tag("opus"))
+        sonnet = FakeExtractor(extracted(req("by_sonnet")), cache_tag=reading_tag("sonnet"))
+
+        for extractor in (opus, sonnet):
+            extract_role(ROLE_TEXT, extractor=extractor, cache_dir=tmp_path)
+        role = extract_role(ROLE_TEXT, extractor=opus, cache_dir=tmp_path)
+
+        assert [r.id for r in role.requirements] == ["by_opus"]
+        assert opus.calls == 1
+
+    @pytest.mark.parametrize(
+        ("value", "tag"),
+        [
+            ("opus", ""),
+            ("claude-opus-5-6", ""),
+            ("sonnet", "sonnet"),
+            ("claude-sonnet-5-6", "sonnet"),
+            ("claude-3-5-haiku-20241022", "haiku"),
+            ("claude-fable-5-2", "claude-fable-5-2"),
+        ],
+    )
+    def test_a_new_version_reuses_the_reading(self, value: str, tag: str) -> None:
+        """Catches the exact name in the file's name: an app update would read every posting
+        again, and the requirements a stored verdict stands on would change unasked."""
+        assert reading_tag(value) == tag
+
+    @pytest.mark.parametrize("posting", ["strong-match.txt", "bad-match.txt"])
+    def test_the_committed_example_readings_are_found(self, posting: str) -> None:
+        """Catches a tag for ``opus``: the two committed readings, and every one stored before
+        there was a choice, would be paid for again."""
+        client = RaisingClient(AssertionError("Claude was asked"))
+        extractor = build_extractor(Settings(extraction_model="opus"), client=client)
+
+        role = extract_role(
+            (EXAMPLE_DIR / "roles" / posting).read_text(),
+            extractor=extractor,
+            cache_dir=EXAMPLE_CACHE,
+        )
+
+        assert role.requirements and not client.calls
+
+    def test_the_real_extractor_names_the_model_chosen(self) -> None:
+        """Catches the tag worked out for the fakes and never by the one that reads."""
+        extractor = build_extractor(Settings(extraction_model="haiku"), client=object())
+
+        assert extractor.cache_tag == "haiku"

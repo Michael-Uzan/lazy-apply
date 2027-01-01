@@ -2,8 +2,15 @@
 
 from pathlib import Path
 
+import pytest
+
 from lazyapply_core.compose.cache import TitleCache
-from lazyapply_core.compose.experience import join_summary, opening_for, summary_opening
+from lazyapply_core.compose.experience import (
+    join_summary,
+    opening_for,
+    stored_opening,
+    summary_opening,
+)
 from lazyapply_core.compose.fake import FakeComposer
 from lazyapply_core.compose.schema import PickedTitle
 from lazyapply_core.domain import Profile, Role, TargetRole
@@ -199,3 +206,19 @@ class TestFakePick:
         opening_for(ROLE, looking_for(*ENTRIES), composer=composer)
 
         assert composer.sent == (FULL_STACK, "QA Engineer")
+
+
+@pytest.mark.parametrize("title", ["Full-Stack & AI Engineer", "Node.js Engineer (Lead)"])
+@pytest.mark.parametrize("rest", ["building React apps.", "Rebuilt a dashboard with 3 teams.", ""])
+def test_the_opening_is_read_back_from_the_summary_it_was_joined_to(title: str, rest: str) -> None:
+    """Catches a change to the words of the opening that leaves the reader of stored CVs behind,
+    and a title with a dot in it cut short."""
+    opening = summary_opening(title, 8)
+
+    assert stored_opening(join_summary(opening, rest)) == opening
+
+
+def test_a_summary_with_no_opening_has_none() -> None:
+    """Catches years in the middle of the prose taken for the opening, which would lock every
+    word before them."""
+    assert stored_opening("Engineer who builds React apps. Worked with 3 teams.") == ""

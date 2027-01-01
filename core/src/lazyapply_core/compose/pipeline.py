@@ -198,7 +198,8 @@ def compose_cv(
 
     Raises:
         CompositionError: if the verdict is not GENERATE, if the run would
-            cost more than ``max_spend``, if a bullet cannot be placed, if
+            cost more than ``max_spend`` or has no known price to hold to
+            it, if a bullet cannot be placed, if
             content verification could not be satisfied within the repair
             bound, or if the page could not be made to fit.
     """
@@ -251,9 +252,14 @@ def compose_cv(
         model=composer.model_id,
         cache=cache,
     )
-    if max_spend is not None and estimate.worst_case_usd > max_spend:
+    worst_case = estimate.worst_case_usd
+    if max_spend is not None and worst_case is None:
         raise CompositionError(
-            f"this CV would cost up to ${estimate.worst_case_usd:.4f} "
+            f"no known price for {composer.model_id}, so --max-spend cannot be checked"
+        )
+    if max_spend is not None and worst_case is not None and worst_case > max_spend:
+        raise CompositionError(
+            f"this CV would cost up to ${worst_case:.4f} "
             f"({estimate.calls} calls), over the --max-spend of ${max_spend:.4f}"
         )
 

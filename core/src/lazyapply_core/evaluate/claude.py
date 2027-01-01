@@ -17,10 +17,13 @@ from lazyapply_core.evaluate.base import EvaluationError
 from lazyapply_core.evaluate.prompts import MATCHING_SYSTEM, MATCHING_USER
 from lazyapply_core.evaluate.render import render_facts, render_pack
 from lazyapply_core.evaluate.schema import Judgment
+from lazyapply_core.llm import ask
+from lazyapply_core.llm.base import ModelUnavailable
+from lazyapply_core.models import VERSIONS, ModelJob
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
-DEFAULT_MODEL = "claude-haiku-4-5"
+DEFAULT_MODEL = VERSIONS["sonnet"]
 
 MAX_OUTPUT_TOKENS = 4000
 """One status, a few ids and one sentence per requirement. Smaller than
@@ -56,13 +59,17 @@ class ClaudeEvaluator:
 
         started = perf_counter()
         try:
-            response = self._client.messages.parse(
+            response = ask(
+                self._client,
+                job=ModelJob.JUDGE,
                 model=self._model,
                 max_tokens=MAX_OUTPUT_TOKENS,
                 system=MATCHING_SYSTEM,
-                messages=[{"role": "user", "content": prompt}],
+                prompt=prompt,
                 output_format=Judgment,
             )
+        except ModelUnavailable as exc:
+            raise EvaluationError(str(exc)) from exc
         except Exception as exc:
             raise EvaluationError(f"{self._model}: {exc}") from exc
 

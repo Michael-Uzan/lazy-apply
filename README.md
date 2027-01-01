@@ -26,7 +26,7 @@ Code subscription, from the command line or the terminal UI.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/check-dark.svg">
-  <img alt="role.txt goes to Claude Opus 5 which returns a requirement list. Each requirement is embedded by Voyage and searched in the vector store to build an EvidencePack. The pack plus profile.json go to Claude Haiku 4.5, which returns a status per requirement. Our own code then verifies the citations and computes the verdict, producing a FitReport." src="docs/diagrams/check-light.svg">
+  <img alt="role.txt goes to Claude Opus 5.6 which returns a requirement list. Each requirement is embedded by Voyage and searched in the vector store to build an EvidencePack. The pack plus profile.json go to Claude Sonnet 5.6, which returns a status per requirement. Our own code then verifies the citations and computes the verdict, producing a FitReport." src="docs/diagrams/check-light.svg">
 </picture>
 
 Retrieval decides what evidence exists. The model decides whether it is enough. Code decides
@@ -39,8 +39,7 @@ the verdict.
   <img alt="compose_cv refuses any verdict but GENERATE, builds the plan, returns a stored PDF on a plan_key hit and checks the spend cap. The graph then runs select, compose, summarize, assemble and verify, repairs failed positions at most once, renders with a trim loop, rechecks coverage and persists only a clean page. Only compose and summarize call a model." src="docs/diagrams/compose-light.svg">
 </picture>
 
-Only on a GENERATE verdict. The model writes bullets; code checks every one, lays out the
-page, and trims it to exactly one.
+Only on a GENERATE verdict. The model writes bullets; code checks each and trims the page to one.
 
 ## Stack
 
@@ -49,11 +48,11 @@ page, and trims it to exactly one.
 | 🐍 | Python 3.12 · uv · pydantic v2 | the engine, typed end to end |
 | 🧭 | in memory, or [Qdrant](docs/how-it-works.md#where-evidence-is-searched) | vector store for evidence blocks |
 | 🔢 | Voyage `voyage-4-lite` | embeddings, 1024-dim |
-| 🧠 | Claude `claude-opus-5` | reads the posting into requirements, once per role, cached; polishes a story when you ask |
-| ⚖️ | Claude `claude-haiku-4-5` | judges each requirement, writes CV prose |
+| 🧠 | Claude `claude-opus-5-6` | reads the posting into requirements, once per role, cached; polishes a story when you ask |
+| ⚖️ | Claude `claude-sonnet-5-6` | judges each requirement, writes CV prose |
 | 🔁 | LangGraph | the CV pipeline, with its one repair loop |
 | 📄 | WeasyPrint | PDF rendering, with real measured layout |
-| ✅ | pytest · ruff · mypy strict | 2,700+ offline tests, no API key |
+| ✅ | pytest · ruff · mypy strict | 2,800+ offline tests, no API key |
 
 ## Run it
 
@@ -92,7 +91,8 @@ user is led to the one that is missing. Switching a tab never loses what you typ
 survives a quit. `enter` opens the result; a posting that does not fit shows its gaps. **Deep** mode
 waits for your review before writing to `out/`, **quick** exports at once.
 **`5` Review** changes the CV line by line, with undo, redo and export. **`1` Settings** are shared
-by every profile, and show how to get the Voyage key while it is missing.
+by every profile: the output folder, the limits, and which Claude model (`haiku`, `sonnet` or `opus`)
+does each job. They show how to get the Voyage key while it is missing.
 
 <img src="docs/images/tui-hard-facts.png" alt="The Facts tab for Dana Levi: a section list on the left, the contact and position fields in the middle, and help on the right. A banner reads: no AI on this tab." width="760">
 
@@ -131,8 +131,7 @@ Everything here is the committed, fictional sample in `data/example/`, run with 
 }
 ```
 
-`looking_for` is optional: the jobs you want, with your years. When one fits the posting, the summary
-opens "Full-Stack & AI Engineer with 8+ years of experience". The model only picks the entry.
+`looking_for` is optional: the jobs you want, with your years. The one that fits opens the summary.
 
 `evidence/*.md` holds the stories. Each `##` block is one searchable, citable unit:
 
@@ -183,7 +182,8 @@ none      ee_ce_degree  [must-have]
 Each requirement gets a status: **STRONG** (1 point) when the evidence directly shows it, **PARTIAL**
 (0.5) when it is adjacent, smaller or older than asked, **NONE** (0) when nothing supports it.
 **Coverage** counts must-haves only. **Score** is 80% must-haves, 20% nice-to-haves.
-The limits below are the defaults; Settings changes them.
+The limits below are the defaults; Settings changes them. For an exact Claude version, put a line such
+as `COMPOSITION_MODEL=claude-opus-5-6` in `~/LazyApply/.env`; a model picked on Settings wins over it.
 
 | Coverage | Score | Verdict | What happens |
 |---|---|---|---|

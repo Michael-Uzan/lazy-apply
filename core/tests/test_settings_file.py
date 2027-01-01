@@ -22,6 +22,7 @@ from lazyapply_core.config import (
     source_of,
 )
 from lazyapply_core.domain import Mode
+from lazyapply_core.models import ModelJob
 from lazyapply_core.settings_file import (
     OFFERED,
     SettingsFileError,
@@ -418,7 +419,13 @@ def test_every_offered_name_is_a_setting() -> None:
         for part in name.split("."):
             value = getattr(value, part)
         assert value is not None
-    assert len(OFFERED) == 9
+    assert len(OFFERED) == 13
+
+
+def test_every_job_has_a_row() -> None:
+    """Catches a fifth job added to ``ModelJob`` that nobody can choose a model
+    for: its error would send the user to a row that is not there."""
+    assert [name for name in OFFERED if name in set(ModelJob)] == [job.value for job in ModelJob]
 
 
 def test_no_file_is_no_settings() -> None:

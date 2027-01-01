@@ -17,6 +17,11 @@ class ExtractionError(Exception):
 
 
 class Extractor(Protocol):
+    @property
+    def cache_tag(self) -> str:
+        """The kind of model that reads, for the name of a stored result; ``""`` for the one
+        whose results carry none. See ``models.reading_tag``."""
+
     def extract(self, role_text: str) -> ExtractedRole:
         """Turn a job posting into structured requirements."""
 

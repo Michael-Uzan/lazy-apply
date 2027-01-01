@@ -186,3 +186,19 @@ class TestSubscription:
         summary = summarise((usage(provider="claude-code", cached=True),))
 
         assert summary.subscription_usd == 0.0
+
+
+class TestAModelWithNoPrice:
+    def test_only_requests_are_counted_as_unpriced(self) -> None:
+        """Catches a cache hit counted as spend nobody can name: it spent nothing."""
+        summary = summarise(
+            (usage(), usage(model="claude-opus-9"), usage(model="claude-opus-9", cached=True))
+        )
+
+        assert summary.unpriced_calls == 1
+        assert {row.model: row.unpriced_calls for row in summary.by_model} == {
+            "claude-haiku-4-5": 0,
+            "claude-opus-9": 1,
+        }
+        assert summary.total_usd == pytest.approx(0.006)
+        assert summary.saved_usd == 0.0

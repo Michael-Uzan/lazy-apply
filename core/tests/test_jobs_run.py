@@ -27,10 +27,10 @@ from lazyapply_core.domain import (
 from lazyapply_core.evaluate import EvaluationError
 from lazyapply_core.ingest.loader import load_evidence_dir
 from lazyapply_core.ingest.profile import load_profile
-from lazyapply_core.jobs.run import UsageLimitReached, export_job, run_job
+from lazyapply_core.jobs.run import ModelGone, UsageLimitReached, export_job, run_job
 from lazyapply_core.jobs.states import advance
 from lazyapply_core.jobs.store import JobStore
-from lazyapply_core.llm.base import UsageLimitError
+from lazyapply_core.llm.base import ModelUnavailable, UsageLimitError
 from lazyapply_core.service import Deps, build_deps, revise_cv
 from lazyapply_core.service.stored import current_cv
 from lazyapply_core.telemetry import Run
@@ -169,6 +169,23 @@ def test_a_usage_limit_deep_in_the_chain_is_raised_not_failed(world: World) -> N
 
     with pytest.raises(UsageLimitReached, match="usage limit reached"):
         world.run("strong-match.txt")
+
+
+def test_a_missing_model_is_not_a_failed_posting(world: World) -> None:
+    """Catches a retired model recorded as this posting's failure: the next one would fail the
+    same way, and each would need its own ``r`` after the model is changed."""
+    said = "Claude does not offer claude-opus-9 to you: choose another"
+    try:
+        raise ModelUnavailable(said)
+    except ModelUnavailable as cause:
+        wrapped = EvaluationError(said)
+        wrapped.__cause__ = cause
+    world.deps = dataclasses.replace(world.deps, evaluator=Raising(wrapped))
+
+    with pytest.raises(ModelGone) as stopped:
+        world.run("strong-match.txt")
+
+    assert str(stopped.value) == said
 
 
 def test_any_other_failure_fails_only_this_job(world: World) -> None:

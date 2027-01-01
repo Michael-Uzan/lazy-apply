@@ -39,6 +39,7 @@ from lazyapply_core.tui.confirm import Confirm
 from lazyapply_core.tui.profile import polish_menu
 from lazyapply_core.tui.profile.polish_call import Polished, call
 from lazyapply_core.tui.profile.polish_questions import QuestionBoxes
+from lazyapply_core.tui.session import Session
 from lazyapply_core.tui.tabs.bar import TabBar, TypingChanged
 from lazyapply_core.tui.tabs.names import Tab
 
@@ -114,6 +115,11 @@ class PolishScreen(Screen[dict[str, str] | None]):
     @property
     def title_of_story(self) -> str:
         return self._request.title
+
+    def use(self, session: Session) -> None:
+        """Settings changed: the next draft is asked for with ``session``. A model may be
+        changed on Settings just because the one here is gone."""
+        self._deps = session.deps
 
     def dirty(self) -> bool:
         """True when a quit would lose something the owner wrote: an answer, sent already or

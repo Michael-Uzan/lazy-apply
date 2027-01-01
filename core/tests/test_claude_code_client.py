@@ -8,9 +8,9 @@ import time
 
 import pytest
 
-from claude_code_fixtures import FakeRunner, errored, failed, ok
+from claude_code_fixtures import FakeRunner, errored, failed, model_missing, ok
 from lazyapply_core.domain import RequirementCategory, RequirementKind
-from lazyapply_core.llm.base import ClaudeCodeError, RunResult, UsageLimitError
+from lazyapply_core.llm.base import ClaudeCodeError, ModelNotFound, RunResult, UsageLimitError
 from lazyapply_core.llm.claude_code import (
     ClaudeCodeClient,
     ClaudeCodeResponse,
@@ -145,6 +145,18 @@ class TestResponse:
         assert response.usage.input_tokens == 10
         assert response.usage.output_tokens == 5
         assert response.provider == "claude-code"
+
+    def test_tokens_in_the_prompt_cache_are_counted(self) -> None:
+        """Catches ``input_tokens`` read alone: for a cached prompt the CLI puts nearly all of
+        it under two other names, so the cost report counted 2 tokens of 650."""
+        structured = ok(
+            STRUCTURED,
+            input_tokens=2,
+            cache_creation_input_tokens=632,
+            cache_read_input_tokens=100,
+        )
+
+        assert _parse(_client(FakeRunner([structured]))).usage.input_tokens == 734
 
     def test_output_that_misses_the_schema_is_none_not_an_error(self) -> None:
         """Catches a client that raises on a schema mismatch. The composer's
@@ -292,6 +304,24 @@ class TestFailure:
         runner = FakeRunner([failed("rate limited", status=429), ok(STRUCTURED)])
 
         assert _parse(_client(runner, max_retries=1)).parsed_output == RESULT
+
+    def test_a_missing_model_is_its_own_error_and_is_asked_for_once(self) -> None:
+        """Catches a retired model reported like any failure, so that the queue fails one
+        posting after another, or retried, though no wait brings it back."""
+        runner = FakeRunner([model_missing()])
+
+        with pytest.raises(ModelNotFound):
+            _parse(_client(runner, max_retries=3))
+        assert len(runner.calls) == 1
+
+    def test_another_404_is_not_a_missing_model(self) -> None:
+        """Catches the status read alone: a proxy's 404 would tell the user to pick another
+        model, which changes nothing."""
+        runner = FakeRunner([failed("page not found", status=404)])
+
+        with pytest.raises(ClaudeCodeError) as caught:
+            _parse(_client(runner))
+        assert not isinstance(caught.value, ModelNotFound)
 
 
 class TestSubprocessRunner:

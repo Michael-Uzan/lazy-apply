@@ -11,6 +11,9 @@ from time import perf_counter
 from typing import Any
 
 from lazyapply_core.embed.tokens import estimate_tokens, schema_text
+from lazyapply_core.llm import ask
+from lazyapply_core.llm.base import ModelUnavailable
+from lazyapply_core.models import VERSIONS, ModelJob, reading_tag
 from lazyapply_core.retrieve.base import ExtractionError
 from lazyapply_core.retrieve.prompts import EXTRACTION_SYSTEM, EXTRACTION_USER
 from lazyapply_core.retrieve.schema import ExtractedRole
@@ -18,7 +21,7 @@ from lazyapply_core.telemetry import Run
 from lazyapply_core.telemetry.base import NullTelemetry, Telemetry
 from lazyapply_core.telemetry.providers import record_anthropic
 
-DEFAULT_MODEL = "claude-opus-5"
+DEFAULT_MODEL = VERSIONS["opus"]
 
 MAX_OUTPUT_TOKENS = 8000
 """Headroom for a long posting: 12 requirements with restated text and ids.
@@ -50,6 +53,10 @@ class ClaudeExtractor:
         self._run = run
         self._saved = Run(telemetry=self._telemetry, command=command, id=run)
 
+    @property
+    def cache_tag(self) -> str:
+        return reading_tag(self._model)
+
     def reused(self, role_text: str, result: ExtractedRole) -> None:
         sent = [
             EXTRACTION_SYSTEM,
@@ -65,13 +72,17 @@ class ClaudeExtractor:
     def extract(self, role_text: str) -> ExtractedRole:
         started = perf_counter()
         try:
-            response = self._client.messages.parse(
+            response = ask(
+                self._client,
+                job=ModelJob.READ,
                 model=self._model,
                 max_tokens=MAX_OUTPUT_TOKENS,
                 system=EXTRACTION_SYSTEM,
-                messages=[{"role": "user", "content": EXTRACTION_USER.format(role_text=role_text)}],
+                prompt=EXTRACTION_USER.format(role_text=role_text),
                 output_format=ExtractedRole,
             )
+        except ModelUnavailable as exc:
+            raise ExtractionError(str(exc)) from exc
         except Exception as exc:
             raise ExtractionError(f"{self._model}: {exc}") from exc
 
